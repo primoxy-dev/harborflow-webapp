@@ -197,14 +197,38 @@
 .hfo-new-person [data-person-save-status],.hfo-person-expanded [data-person-save-status]{display:block;margin-top:10px;color:#0e7265;font-size:12px}
 .hfo-new-person [data-person-save-status].hfo-save-error,.hfo-person-expanded [data-person-save-status].hfo-save-error{color:#b42338}
 
-.hfo-hotel-form{padding:18px;margin:16px 0;border:1px solid var(--line);border-radius:10px;background:#f5fafb}
-.hfo-hotel-guests{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0;border:1px solid var(--line);border-radius:8px;padding:14px}
-.hfo-hotel-guests label{display:flex;align-items:center;gap:6px}
+.hfo-hotel-form{margin:16px 0;border:1px solid #c9dadf;border-radius:12px;background:#f4f8fa;min-width:0;container-type:inline-size}
+.hfo-hotel-editor-head,.hfo-hotel-editor-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#e9f2f5;padding:10px 14px}
+.hfo-hotel-editor-head{border-radius:11px 11px 0 0}
+.hfo-hotel-editor-foot{border-radius:0 0 11px 11px}
+.hfo-hotel-editor-head h4,.hfo-hotel-editor-section h5{margin:0;color:#183e50}
+.hfo-hotel-editor-body{padding:14px}
+.hfo-hotel-editor-columns,.hfo-hotel-editor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.hfo-hotel-editor-section{min-width:0;margin:0;padding:12px;border:1px solid #d6e1eb;border-radius:9px;background:#fff}
+.hfo-hotel-editor-section h5,.hfo-hotel-guests legend{font-size:14px;font-weight:700;color:#183e50}
+.hfo-hotel-editor-grid{margin-top:9px;gap:10px}
+.hfo-hotel-editor-grid .hfo-field{min-width:0;align-content:start}
+.hfo-hotel-editor-grid .hfo-field :is(input,select){box-sizing:border-box;width:100%;min-width:0;height:40px}
+.hfo-hotel-editor-grid .hfo-field textarea{min-height:72px}
+.hfo-hotel-editor-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.hfo-hotel-nights{font-size:12px;font-weight:700;color:#1e625b;background:#eef6f5;border-radius:12px;padding:3px 8px;white-space:nowrap}
+.hfo-hotel-wide{grid-column:1/-1}
+.hfo-hotel-guest-count{margin:0 0 8px;color:#526579;font-size:12px}
+.hfo-hotel-guest-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:7px}
+.hfo-hotel-guests label{display:flex;align-items:flex-start;gap:8px;padding:8px;border-radius:7px;border:1px solid #dbe5ed;min-width:0;overflow-wrap:anywhere;cursor:pointer}
+.hfo-hotel-guests label:has(input:checked){background:#edf7f5;border-color:#98c8be}
+.hfo-hotel-guests input{flex:none;accent-color:#0a716b}
+.hfo-hotel-editor-foot>div{display:flex;align-items:baseline;gap:5px 9px;flex-wrap:wrap;color:#334d61}
+.hfo-hotel-editor-foot small{color:#526579}
 .hfo-hotel-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
 .hfo-hotel-card{padding:16px;border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}
 .hfo-hotel-card h4{margin:0}.hfo-hotel-card p{margin:10px 0}
-.hfo-hotel-form output{display:block;padding:10px;font-weight:700}
-@media(max-width:600px){.hfo-hotel-list{grid-template-columns:1fr}.hfo-hotel-form{padding:12px}.hfo-hotel-guests{flex-direction:column}}
+@media(max-width:600px){.hfo-hotel-list{grid-template-columns:1fr}}
+@container (max-width:760px){.hfo-hotel-editor-columns{grid-template-columns:1fr}}
+@container (max-width:420px){
+  .hfo-hotel-editor-grid{grid-template-columns:1fr}
+  .hfo-hotel-editor-foot .hfo-btn{width:100%}
+}
 
 .hfo-hotel-search{position:relative;min-width:0}
 .hfo-hotel-search>small{display:block;margin-top:4px;font-size:11px}
