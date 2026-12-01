@@ -215,6 +215,23 @@
   }
   let embassies=[],missionModel;
   const missionFields=[['name','ชื่อสถานทูต'],['address','ที่อยู่'],['phone','โทรศัพท์'],['fax','แฟกซ์'],['general','Email · general inquiries'],['visa','Email · visa inquiries']];
+  function missionFieldValue(mission,key){
+    return ['general','visa'].includes(key)?mission?.emails?.[key]?.join(' / ')||'':mission?.[key]||'';
+  }
+  function missionSummary(ctx){
+    const entry=ctx.embassySnapshot;
+    if(!entry)return ctx.embassy==='other'?'กรอกรายละเอียดการติดต่อใน Document details':'เลือกสถานทูตเพื่อดูรายละเอียดการติดต่อ';
+    const contacts=missionFields.slice(1).filter(([key])=>missionFieldValue(entry,key));
+    const list=contacts.length?`<dl>${contacts.map(([key,label])=>`<div><dt>${escape(label)}</dt><dd>${escape(missionFieldValue(entry,key))}</dd></div>`).join('')}</dl>`:'';
+    const source=missionModel?.missionSourceUrl(entry.sourceUrl);
+    const canFill=missionModel?.canFillMissionContacts(entry,missionModel?.selectedMission(ctx.embassy,null,embassies));
+    return `<strong>${escape(entry.name)}</strong>${list}
+      <small>${entry.status==='verified'?'ตรวจจากแหล่งทางการ '+escape(displayDate(entry.verifiedAt)):'ตรวจช่องว่างและรายละเอียดก่อนใช้'}</small>
+      <div class="hfd-mission-links">
+        ${source?`<a id="hfdEmbassySource" href="${escape(source)}" target="_blank" rel="noopener noreferrer">แหล่งข้อมูลทางการ ↗</a>`:''}
+        ${canFill?'<button class="hfo-btn" type="button" data-fill-mission>เติมช่องว่างจากทำเนียบ</button>':''}
+      </div>`;
+  }
   function missionLines(ctx){
     const lines=missionModel?.missionContactLines(ctx.embassySnapshot);
     return lines?.length?lines:[ctx.embassy==='other'?ctx.customEmbassy:ctx.embassy].filter(Boolean);
@@ -244,6 +261,7 @@
       const key=el.dataset.permitCell||el.dataset.permitTitle||el.dataset.permitHeader||el.dataset.permitAdd||el.dataset.permitRemove||el.dataset.table;el.disabled=!host._hfdCanEdit[['on','off'].includes(key)?'crew':'visitor'];
     }
     for(const el of host.querySelectorAll('[data-oktb-person],[data-select-crew],[data-flight-group],#hfdLoiPerson,[data-loi-field]'))el.disabled=!host._hfdCanEdit.crew;
+    for(const el of host.querySelectorAll('[data-mission-field],[data-fill-mission]'))el.disabled=!host._hfdCanEdit.common;
     for(const id of ['hfdIssueDate','hfdArrivalInput','hfdPermitDate','hfdPermitSubject','hfdEmbassy','hfdCustomEmbassy','hfdLoiTitle']){const el=host.querySelector('#'+id);if(el)el.disabled=!host._hfdCanEdit.common;}
   }
   function refreshPermit(host,ctx){
@@ -300,12 +318,13 @@
     const logo='<div class="hfd-oktb-logo" role="img" aria-label="GAC"></div>';
     const value=key=>escape(person?.[key]||'[not set]');
     const form = `<p class="hfd-notice">${escape(preview.notice)}</p>
-      <div class="hfd-oktb-editor hfd-loi-editor">
+      <div class="hfd-oktb-editor hfd-loi-editor"><div class="hfd-loi-recipient-fields">
         <label>To · สถานทูตไทย<select id="hfdEmbassy"><option value="">เลือกสถานทูต</option>${embassies.map(item=>`<option value="${escape(item.id)}" ${ctx.embassy===item.id?'selected':''}>${escape(item.name)}${item.status==='incomplete'?' · ข้อมูลติดต่อยังไม่ครบ':''}</option>`).join('')}<option value="other" ${ctx.embassy==='other'?'selected':''}>สถานทูตอื่น · ระบุชื่อ</option></select></label>
         <label id="hfdCustomEmbassyLabel" ${ctx.embassy==='other'?'':'hidden'}>ชื่อสถานทูตและเมือง/ประเทศ<input id="hfdCustomEmbassy" maxlength="200" value="${escape(ctx.customEmbassy||'')}"></label>
         <label>ลูกเรือสำหรับ LOI · หนึ่งคนต่อฉบับ<select id="hfdLoiPerson"><option value="">เลือกลูกเรือ</option>${preview.people.map(p=>`<option value="${escape(p.id)}" ${p.id===ctx.loiPersonId?'selected':''}>${escape(p.name)} · ${escape(p.category)}</option>`).join('')}</select></label>
-      </div><details class="hfd-oktb-settings hfd-loi-settings"><summary>Document details</summary><div class="hfd-oktb-editor hfd-loi-editor">
-        ${missionFields.map(([key,label])=>`<label>${label}<input data-mission-field="${key}" maxlength="1000" value="${escape(['general','visa'].includes(key)?ctx.embassySnapshot?.emails?.[key]?.join(' / ')||'':ctx.embassySnapshot?.[key]||'')}"></label>`).join('')}
+      </div><section class="hfd-mission-summary" id="hfdMissionSummary" aria-label="รายละเอียดสถานทูต">${missionSummary(ctx)}</section></div>
+      <details class="hfd-oktb-settings hfd-loi-settings"><summary>Document details</summary><div class="hfd-oktb-editor hfd-loi-editor">
+        ${missionFields.map(([key,label])=>`<label>${label}<input data-mission-field="${key}" maxlength="1000" value="${escape(missionFieldValue(ctx.embassySnapshot,key))}"></label>`).join('')}
         <label>Date · วันที่ออกเอกสาร<input id="hfdIssueDate" type="date" value="${ctx.issueDate}"></label>
         <label>Contact person<input id="hfdContact" maxlength="200" value="${escape(saved.contact||'')}" ${disabled}></label>
         <label>เบอร์โทร<input id="hfdPhone" maxlength="200" value="${escape(saved.phone||'')}" ${disabled}></label>
@@ -313,8 +332,6 @@
         <label>ตำแหน่งผู้ลงนาม<input id="hfdLoiTitle" maxlength="200" value="${escape(ctx.loiTitle||'Operations Coordinator, Shipping Services')}"></label>
         <label>ภาพลายเซ็นสำหรับตรวจร่าง<input id="hfdSignature" type="file" accept="image/png,image/jpeg" ${disabled}>${profile.canSave?'<button type="button" class="hfo-btn" data-clear-signature>ลบลายเซ็นที่จำไว้</button>':''}</label>
       </div></details>
-      <p id="hfdMissionStatus" class="hfd-notice">${ctx.embassySnapshot?.status==='verified'?'ตรวจแหล่งทางการ '+escape(ctx.embassySnapshot.verifiedAt):'ข้อมูลติดต่อยังตรวจไม่ครบ · กรุณาตรวจและกรอกช่องที่ขาดก่อนใช้'} · ตรวจเขตรับผิดชอบกับสถานทูตก่อนใช้</p>
-      <a id="hfdEmbassySource" target="_blank" rel="noopener noreferrer" ${ctx.embassySnapshot?.sourceUrl?`href="${escape(ctx.embassySnapshot.sourceUrl)}"`:'hidden'}>เว็บไซต์ทางการของสถานทูตที่เลือก</a>
       <details class="hfd-oktb-settings" data-loi-personal ${ctx.loiPersonalOpen?'open':''}><summary>ตรวจ Personal Detail · ${escape(person?.name||'ยังไม่ได้เลือก')}</summary>
         <p>กรอก Surname และ Given name ให้ตรงหนังสือเดินทาง ไม่แยกชื่ออัตโนมัติ · ช่องเพิ่มเติมใช้ในร่างนี้ ไม่แก้ Crew members</p>
         <div class="hfd-oktb-editor">${loiFields.map(([key,label])=>`<label>${label}<input data-loi-field="${key}" maxlength="200" value="${escape(person?.[key]||'')}" ${person?'':'disabled'}></label>`).join('')}</div>
@@ -350,10 +367,9 @@
     const custom=ctx.embassy==='other',text=ctx.embassySnapshot?.name||(custom?ctx.customEmbassy:ctx.embassy);
     host.querySelector('#hfdCustomEmbassyLabel').hidden=!custom;
     host.querySelector('#hfdEmbassyOut').innerHTML=missionLines(ctx).map(escape).join('<br>')||'[select embassy]';
-    const source=host.querySelector('#hfdEmbassySource'),entry=ctx.embassySnapshot;
-    source.hidden=!entry?.sourceUrl;if(entry?.sourceUrl)source.href=entry.sourceUrl;else source.removeAttribute('href');
-    host.querySelector('#hfdMissionStatus').textContent=(entry?.status==='verified'?'ตรวจแหล่งทางการ '+entry.verifiedAt:'ข้อมูลติดต่อยังตรวจไม่ครบ · กรุณาตรวจและกรอกช่องที่ขาดก่อนใช้')+' · ตรวจเขตรับผิดชอบกับสถานทูตก่อนใช้';
-    for(const input of host.querySelectorAll('[data-mission-field]')){const key=input.dataset.missionField;input.value=['general','visa'].includes(key)?entry?.emails?.[key]?.join(' / ')||'':entry?.[key]||'';}
+    host.querySelector('#hfdMissionSummary').innerHTML=missionSummary(ctx);
+    for(const input of host.querySelectorAll('[data-mission-field]'))input.value=missionFieldValue(ctx.embassySnapshot,input.dataset.missionField);
+    setDocumentEditability(host);
     setPdfAvailability(host,'loi',loiPdfHint(ctx.loiPersonId,text));
   }
   function bindPdfPreview(host, signal) {
@@ -490,6 +506,14 @@
     host.addEventListener('click', async event => {
       const target = event.target.closest('button');
       if (!target) return;
+      if(target.hasAttribute('data-fill-mission')){
+        if(!host._hfdCanEdit?.common)return;
+        const latest=missionModel.selectedMission(ctx.embassy,null,embassies);
+        ctx.embassySnapshot=missionModel.fillMissingMissionContacts(ctx.embassySnapshot,latest);
+        updateLoiEmbassy(host,ctx);
+        queueDocument(host,ctx,options);
+        return;
+      }
       if(target.dataset.permitChoice){
         const table=ctx.permitDraft.tables.find(t=>t.key===target.dataset.table),r=table.rows.find(r=>r.id===target.dataset.row),person=permitModel.tablePeople(table,preview.people).find(p=>p.id===target.dataset.permitChoice);
         permitModel.choosePerson(table,r,person);repaintPermitEditors(host,preview,ctx);refreshPermit(host,ctx);queueDocument(host,ctx,options);host.querySelector(`[data-permit-name="${table.key}"][data-row="${r.id}"]`)?.focus();return;
