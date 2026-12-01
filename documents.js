@@ -241,19 +241,67 @@
   function permitPaperTables(ctx) {
     return permitModel.visiblePermitTables(ctx.permitDraft).map(table=>`<section class="hfd-permit-table-block"><h3>${escape(table.title)}</h3><table><thead><tr>${table.headers.map(h=>'<th>'+escape(h)+'</th>').join('')}</tr></thead><tbody>${table.rows.map(r=>'<tr>'+r.cells.map((c,i)=>'<td'+(table.fields[i]==='name'?' class="hfd-permit-name"':'')+'>'+escape(c||'\u00a0')+'</td>').join('')+'</tr>').join('')}</tbody></table></section>`).join('');
   }
-  function permitEditors(preview,ctx) {
-    return ctx.permitDraft.tables.filter(t=>['on','off'].includes(t.key)?preview.scope?.crewView:preview.scope?.visitorView).map(table=>{
-      return `<details class="hfd-permit-editor-table" data-permit-table="${table.key}" ${ctx.openPermitTables?.includes(table.key)?'open':''}><summary>${escape(table.title||'Boarding Officer / Driver')} · ${table.rows.length} แถว</summary><label>ชื่อหัวข้อของตาราง<input data-permit-title="${table.key}" maxlength="120" value="${escape(table.title)}"></label><div class="hfd-permit-edit-scroll"><table><thead><tr>${table.headers.map((h,i)=>'<th><input aria-label="'+escape(table.key+' header '+(i+1))+'" data-permit-header="'+table.key+'" data-col="'+i+'" maxlength="80" value="'+escape(h)+'"></th>').join('')}<th>แถว</th></tr></thead><tbody>${table.rows.map((r,n)=>'<tr>'+r.cells.map((c,i)=>'<td class="'+(table.fields[i]==='name'?'hfd-name-cell':'')+'"><input aria-label="'+escape(table.fields[i]==='name'?'Name - Surname '+table.key+' แถว '+(n+1):table.key+' row '+r.id+' column '+(i+1))+'" data-permit-cell="'+table.key+'" data-row="'+r.id+'" data-col="'+i+'" maxlength="300" value="'+escape(c)+'" '+(table.fields[i]==='name'?'data-permit-name="'+table.key+'" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="names-'+r.id+'" autocomplete="off"':'')+'>'+(table.fields[i]==='name'?'<div class="hfd-name-options" role="listbox" id="names-'+r.id+'" hidden></div>':'')+'</td>').join('')+'<td><button type="button" class="hfo-btn danger" data-permit-remove="'+table.key+'" data-row="'+r.id+'" aria-label="ลบ '+escape(table.title||table.key)+' แถว '+(n+1)+'">− ลบ</button></td></tr>').join('')}</tbody></table></div><button type="button" class="hfo-btn" data-permit-add="${table.key}">+ เพิ่มแถว</button></details>`;
-    }).join('');
+  function permitEditorTitle(table) {
+    return table.title.trim() || permitModel.PERMIT_TABLES.find(group=>group.key===table.key)?.title || 'Boarding Officer / Driver';
   }
-  function repaintPermitEditors(host,preview,ctx){
-    ctx.openPermitTables=[...host.querySelectorAll('[data-permit-table][open]')].map(t=>t.dataset.permitTable);
-    host.querySelector('#hfdPermitEditors').innerHTML=permitEditors(preview,ctx);setDocumentEditability(host);
+  function permitEditorRow(table,row,index) {
+    const defaultHeaders=permitModel.PERMIT_TABLES.find(group=>group.key===table.key).headers;
+    return `<fieldset class="hfd-permit-row">
+      <legend>แถว ${index+1}</legend>
+      <div class="hfd-permit-row-fields">${row.cells.map((value,column)=>{
+        const isName=table.fields[column]==='name';
+        const id=`permit-${table.key}-${row.id}-${column}`;
+        return `<div class="hfd-permit-field ${isName?'hfd-name-cell':''}">
+          <label for="${id}" data-permit-column-label="${column}">${escape(table.headers[column] || defaultHeaders[column])}</label>
+          <input id="${id}" data-permit-cell="${table.key}" data-row="${row.id}" data-col="${column}" maxlength="300" value="${escape(value)}"
+            ${isName?`data-permit-name="${table.key}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="names-${row.id}" autocomplete="off" placeholder="ค้นหาหรือพิมพ์ชื่อ"`:''}>
+          ${isName?`<div class="hfd-name-options" role="listbox" id="names-${row.id}" hidden></div>`:''}
+        </div>`;
+      }).join('')}</div>
+      <button type="button" class="hfo-btn danger" data-permit-remove="${table.key}" data-row="${row.id}" aria-label="ลบแถว ${index+1}">ลบแถว</button>
+    </fieldset>`;
+  }
+  function permitEditor(table,columnsOpen=false) {
+    return `<section class="hfd-permit-editor-table" data-permit-table="${table.key}" aria-labelledby="hfdPermitGroupTitle">
+      <header class="hfd-permit-group-header">
+        <div><h3 id="hfdPermitGroupTitle">${escape(permitEditorTitle(table))}</h3><span class="hfd-permit-row-count">${table.rows.length} แถว</span></div>
+        <button type="button" class="hfo-btn hfd-permit-add" data-permit-add="${table.key}">+ เพิ่มแถว</button>
+      </header>
+      <div class="hfd-permit-group-body">
+          <details class="hfd-permit-column-settings" ${columnsOpen?'open':''}>
+            <summary>แก้ชื่อและหัวคอลัมน์</summary>
+            <div class="hfd-permit-column-fields">
+              <label>ชื่อหัวข้อของตาราง<input data-permit-title="${table.key}" maxlength="120" value="${escape(table.title)}"></label>
+              ${table.headers.map((value,column)=>`<label>คอลัมน์ ${column+1}<input data-permit-header="${table.key}" data-col="${column}" maxlength="80" value="${escape(value)}"></label>`).join('')}
+            </div>
+          </details>
+        ${table.rows.map((row,index)=>permitEditorRow(table,row,index)).join('') || '<p class="hfd-permit-empty">ยังไม่มีแถว</p>'}
+      </div>
+    </section>`;
+  }
+  function permittedEditorTables(preview,ctx) {
+    return ctx.permitDraft.tables.filter(table=>['on','off'].includes(table.key)?preview.scope?.crewView:preview.scope?.visitorView);
+  }
+  function repaintPermitEditor(host,table){
+    const panel=host.querySelector('#hfdPermitEditors');
+    const columnsOpen=Boolean(panel.querySelector(`[data-permit-table="${table.key}"] .hfd-permit-column-settings[open]`));
+    panel.innerHTML=permitEditor(table,columnsOpen);
+    for(const button of host.querySelectorAll('[data-permit-group]')){
+      const active=button.dataset.permitGroup===table.key;
+      button.setAttribute('aria-pressed',String(active));
+      if(active)button.querySelector('.hfd-permit-count').textContent=table.rows.length;
+    }
+    setDocumentEditability(host);
   }
   function nameSuggestions(host,input,preview,ctx){
     const table=ctx.permitDraft.tables.find(t=>t.key===input.dataset.permitName),list=host.querySelector('#'+input.getAttribute('aria-controls'));
     const choices=permitModel.personChoices(table,preview.people,input.value);list.innerHTML=choices.map((p,i)=>`<button type="button" role="option" id="${list.id}-${i}" data-permit-choice="${escape(p.id)}" data-table="${table.key}" data-row="${input.dataset.row}">${escape(p.label)}</button>`).join('');
     list.hidden=!choices.length;input.setAttribute('aria-expanded',String(choices.length>0));input.dataset.choiceIndex='-1';input.removeAttribute('aria-activedescendant');
+  }
+  function closePermitNames(host,input){
+    host.querySelector('#'+input.getAttribute('aria-controls')).hidden=true;
+    input.setAttribute('aria-expanded','false');
+    input.removeAttribute('aria-activedescendant');
   }
   function setDocumentEditability(host){
     if(!host._hfdCanEdit)return;
@@ -274,6 +322,9 @@
     if(ctx.permitScope!==scope){ctx.permitDraft=permitModel.applyPermitDefaults(permitModel.newPermitDraft(),preview.scope?.visitorView?ctx.permitDefaults?.defaults:null);ctx.permitScope=scope;}
     ctx.permitDraft=permitModel.revalidateDraft(ctx.permitDraft||permitModel.newPermitDraft(),preview.people);
     permitModel.normalizePermitHeaders(ctx.permitDraft);
+    const tables=permittedEditorTables(preview,ctx);
+    const activeTable=tables.find(table=>table.key===ctx.activePermitTable)||tables[0];
+    ctx.activePermitTable=activeTable?.key;
     const saved=profile.values,disabled=profile.canSave?'':'disabled';
     const form = `<p class="hfd-notice">ร่างทดลอง · ใช้รายชื่อสมมติที่ได้รับสิทธิ์ดู · การแก้ตารางไม่เปลี่ยน Crew members หรือ Job</p>
       <details class="hfd-oktb-settings hfd-permit-settings"><summary>Document details</summary><div class="hfd-oktb-editor hfd-permit-editor">
@@ -287,7 +338,17 @@
         <label>ชื่อผู้ลงนาม<input id="hfdSigner" maxlength="200" value="${escape(saved.signer||'')}" ${disabled}></label>
         <label>ภาพลายเซ็นสำหรับตรวจร่าง<input id="hfdSignature" type="file" accept="image/png,image/jpeg" ${disabled}>${profile.canSave?'<button type="button" class="hfo-btn" data-clear-signature>ลบลายเซ็นที่จำไว้</button>':''}</label>
       </div></details><p id="hfdSaveStatus" role="status">ข้อมูลผู้ติดต่อใช้ค่าที่จำไว้ตามบัญชี</p>
-      <details class="hfd-oktb-settings"><summary>People and tables</summary><div id="hfdPermitEditors" class="hfd-section-content">${permitEditors(preview,ctx)}</div></details>
+      <details class="hfd-oktb-settings hfd-permit-people" ${ctx.permitPeopleOpen!==false?'open':''}>
+        <summary class="hfd-permit-disclosure"><span>People and tables</span><span class="hfd-permit-count">${tables.length} กลุ่ม</span></summary>
+        ${activeTable?`<div class="hfd-permit-workbench">
+          <div class="hfd-permit-group-list" role="group" aria-label="เลือกกลุ่มข้อมูล">
+            ${tables.map(table=>`<button type="button" data-permit-group="${table.key}" aria-controls="hfdPermitEditors" aria-pressed="${table===activeTable}">
+              <span class="hfd-permit-group-title">${escape(permitEditorTitle(table))}</span><span class="hfd-permit-count">${table.rows.length}</span>
+            </button>`).join('')}
+          </div>
+          <div id="hfdPermitEditors">${permitEditor(activeTable)}</div>
+        </div>`:'<p class="hfd-permit-empty">ไม่มีตารางที่เปิดดูได้</p>'}
+      </details>
       <p class="hfd-warning">ร่างยังไม่อนุมัติ ห้ามใช้ยื่นจริง · หัวข้อและแถวที่แก้ใช้ในร่างนี้ ไม่บันทึกข้อมูลบุคคลกลับ Job</p>`;
     const paper = `<article class="hfd-oktb-page hfd-permit-page" aria-label="Terminal Permit draft">
         <div class="hfd-loi-letterhead"><div class="hfd-oktb-logo" role="img" aria-label="GAC"></div><div><b>บริษัท กัลฟ เอเจนซี่ คัมปะนี (ประเทศไทย) จำกัด</b><p>GULF AGENCY COMPANY (THAILAND) LTD.</p><p>26/30-31 9th Floor, Orakarn Building, Soi Chidlom, Ploenchit Road, Lumpinee, Pathumwan, Bangkok 10330</p><p>Tel +66-2-650 7400 &nbsp; Fax +66-2-650 7401 &nbsp; E-mail shipping.thailand@gac.com</p></div></div>
@@ -437,11 +498,21 @@
     if(host._hfdBindings){host._hfdBindings.abort();activeBindings.delete(host._hfdBindings);}
     const controller=new AbortController();host._hfdBindings=controller;activeBindings.add(controller);
     bindPdfPreview(host,controller.signal);
+    host.querySelector('.hfd-permit-people')?.addEventListener('toggle',event=>{ctx.permitPeopleOpen=event.target.open;},{signal:controller.signal});
     host.addEventListener('focusin',event=>{if(event.target.dataset.permitName&&!event.target.disabled)nameSuggestions(host,event.target,preview,ctx);},{signal:controller.signal});
+    host.addEventListener('focusout',event=>{
+      const input=event.target;
+      if(!input.dataset.permitName||input.closest('.hfd-name-cell').contains(event.relatedTarget))return;
+      closePermitNames(host,input);
+    },{signal:controller.signal});
     host.addEventListener('pointerdown',event=>{if(event.target.closest('[data-permit-choice]'))event.preventDefault();},{signal:controller.signal});
     host.addEventListener('keydown',event=>{
       const input=event.target;if(!input.dataset.permitName)return;const list=host.querySelector('#'+input.getAttribute('aria-controls'));
-      if(event.key==='Escape'){list.hidden=true;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');return;}
+      if(event.key==='Escape'){closePermitNames(host,input);return;}
+      if(list.hidden){
+        if(!['ArrowDown','ArrowUp'].includes(event.key))return;
+        nameSuggestions(host,input,preview,ctx);
+      }
       const choices=[...list.querySelectorAll('button')];if(!choices.length)return;
       let index=Number(input.dataset.choiceIndex??-1);
       if(['ArrowDown','ArrowUp'].includes(event.key)){event.preventDefault();index=(index+(event.key==='ArrowDown'?1:-1)+choices.length)%choices.length;input.dataset.choiceIndex=String(index);choices.forEach((b,i)=>b.setAttribute('aria-selected',String(i===index)));input.setAttribute('aria-activedescendant',choices[index].id);}
@@ -453,8 +524,18 @@
         if(target.id==='hfdPermitSubject'){ctx.permitDraft.subject=target.value;refreshPermit(host,ctx);}
         if(target.id==='hfdPermitDate'){ctx.permitDate=target.value;host.querySelector('#hfdPermitDateOut').textContent=displayDate(target.value);host._hfdPermitMail?.refresh();}
         const key=target.dataset.permitTitle||target.dataset.permitHeader||target.dataset.permitCell;
-        if(key){const table=ctx.permitDraft.tables.find(t=>t.key===key);if(target.dataset.permitTitle)table.title=target.value;
-          else if(target.dataset.permitHeader)table.headers[Number(target.dataset.col)]=target.value;
+        if(key){const table=ctx.permitDraft.tables.find(t=>t.key===key);
+          if(target.dataset.permitTitle){
+            table.title=target.value;
+            const title=permitEditorTitle(table);
+            host.querySelector('#hfdPermitGroupTitle').textContent=title;
+            host.querySelector(`[data-permit-group="${key}"] .hfd-permit-group-title`).textContent=title;
+          }else if(target.dataset.permitHeader){
+            const column=Number(target.dataset.col);
+            table.headers[column]=target.value;
+            const label=target.value || permitModel.PERMIT_TABLES.find(group=>group.key===key).headers[column];
+            for(const item of target.closest('[data-permit-table]').querySelectorAll(`[data-permit-column-label="${column}"]`))item.textContent=label;
+          }
           else table.rows.find(r=>r.id===target.dataset.row).cells[Number(target.dataset.col)]=target.value;
           if(target.dataset.permitName){permitModel.setManualName(table,table.rows.find(r=>r.id===target.dataset.row),target.value);nameSuggestions(host,target,preview,ctx);}
           refreshPermit(host,ctx);
@@ -506,6 +587,14 @@
     host.addEventListener('click', async event => {
       const target = event.target.closest('button');
       if (!target) return;
+      if(target.dataset.permitGroup){
+        const table=permittedEditorTables(preview,ctx).find(table=>table.key===target.dataset.permitGroup);
+        if(table&&ctx.activePermitTable!==table.key){
+          ctx.activePermitTable=table.key;
+          repaintPermitEditor(host,table);
+        }
+        return;
+      }
       if(target.hasAttribute('data-fill-mission')){
         if(!host._hfdCanEdit?.common)return;
         const latest=missionModel.selectedMission(ctx.embassy,null,embassies);
@@ -516,13 +605,21 @@
       }
       if(target.dataset.permitChoice){
         const table=ctx.permitDraft.tables.find(t=>t.key===target.dataset.table),r=table.rows.find(r=>r.id===target.dataset.row),person=permitModel.tablePeople(table,preview.people).find(p=>p.id===target.dataset.permitChoice);
-        permitModel.choosePerson(table,r,person);repaintPermitEditors(host,preview,ctx);refreshPermit(host,ctx);queueDocument(host,ctx,options);host.querySelector(`[data-permit-name="${table.key}"][data-row="${r.id}"]`)?.focus();return;
+        permitModel.choosePerson(table,r,person);repaintPermitEditor(host,table);refreshPermit(host,ctx);queueDocument(host,ctx,options);
+        const input=host.querySelector(`[data-permit-name="${table.key}"][data-row="${r.id}"]`);
+        if(input){input.focus();closePermitNames(host,input);}
+        return;
       }
       if(target.dataset.permitAdd||target.dataset.permitRemove){
         const table=ctx.permitDraft.tables.find(t=>t.key===(target.dataset.permitAdd||target.dataset.permitRemove));
-        if(target.dataset.permitAdd){if(table.rows.length>=100){message(host,'จำกัด 100 แถวต่อกลุ่มในช่วงทดลอง',true);return;}table.rows.push(permitModel.blankRow(table,table.rows.length));}
+        let addedRow;
+        if(target.dataset.permitAdd){if(table.rows.length>=100){message(host,'จำกัด 100 แถวต่อกลุ่มในช่วงทดลอง',true);return;}addedRow=permitModel.blankRow(table,table.rows.length);table.rows.push(addedRow);}
         else table.rows=table.rows.filter(r=>r.id!==target.dataset.row);
-        repaintPermitEditors(host,preview,ctx);refreshPermit(host,ctx);queueDocument(host,ctx,options);return;
+        repaintPermitEditor(host,table);refreshPermit(host,ctx);queueDocument(host,ctx,options);
+        const group=host.querySelector(`[data-permit-table="${table.key}"]`);
+        const field=addedRow && (group.querySelector(`[data-permit-name][data-row="${addedRow.id}"]`) || group.querySelector(`[data-permit-cell][data-row="${addedRow.id}"]`));
+        (field||group.querySelector('[data-permit-add]')).focus();
+        return;
       }
       if(target.hasAttribute('data-download-permit')||target.hasAttribute('data-save-permit')||target.hasAttribute('data-compose-permit')){
         const composing=target.hasAttribute('data-compose-permit');let outlook=null,url='',includeBody=true;
@@ -685,7 +782,7 @@
       setDocumentEditability(host);
       if(!options.localTransport){
         const status=document.createElement('p');status.id='hfdDocSaveStatus';status.role='status';status.textContent='โหลดข้อมูลส่วนกลางแล้ว';(host.querySelector('.hfd-document-form') || host).prepend(status);
-        if(!Object.values(data.canEdit).some(Boolean))host.querySelectorAll('input:not([readonly]),select,textarea,button:not([data-pdf-zoom],[data-download-oktb],[data-save-oktb],[data-download-permit],[data-save-permit],[data-download-loi],[data-save-loi])').forEach(el=>el.disabled=true);
+        if(!Object.values(data.canEdit).some(Boolean))host.querySelectorAll('input:not([readonly]),select,textarea,button:not([data-pdf-zoom],[data-download-oktb],[data-save-oktb],[data-download-permit],[data-save-permit],[data-download-loi],[data-save-loi],[data-permit-group])').forEach(el=>el.disabled=true);
         host._hfdSourceFingerprint=data.sourceFingerprint;
         host._hfdScope=data.preview.scope;
         host._hfdQueuedSections=formState.encodeDocumentContext(ctx,options.type);
