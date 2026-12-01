@@ -804,35 +804,64 @@
     return `<label class="hfo-field hfo-trip-datetime"><span>${escape(label)} · 24 hr</span><div><input type="date" data-trip-date="${name}" value="${escape(date)}" ${editable?'':'disabled'}><span class="hfo-time-entry"><input type="text" inputmode="numeric" maxlength="5" pattern="(?:[01]\\d|2[0-3]):[0-5]\\d" placeholder="HH:MM" aria-label="${escape(label)} time in 24 hour format" data-trip-time="${name}" value="${escape(time.slice(0,5))}" ${editable?'':'disabled'}>${editable?`<button type="button" data-open-time-picker="${name}" aria-label="Choose ${escape(label)} time in 24 hour format">◷</button><span class="hfo-time-picker" data-time-picker-panel="${name}" hidden><select data-time-hour="${name}" aria-label="Hour, 00 to 23">${clockOptions(24,hour||'00')}</select><b>:</b><select data-time-minute="${name}" aria-label="Minute, 00 to 59">${clockOptions(60,minute||'00')}</select></span>`:''}</span></div><input type="hidden" name="${name}" value="${escape(value||'')}"></label>`;
   }
   function placeField(label,target,value,editable) {
-    return `<div class="hfo-place-field"><label class="hfo-field"><span>${label}</span><input name="${target}" data-place-field="${target}" value="${escape(value||'')}" placeholder="Search a place or pin it on the map" autocomplete="off" ${editable?'':'disabled'}></label>${editable?`<div class="hfo-place-actions"><button type="button" class="hfo-btn" data-place-search="${target}">Search</button><button type="button" class="hfo-btn" data-pin-target="${target}">Pin ${label}</button></div><div class="hfo-place-results" data-place-results="${target}" hidden></div>`:''}</div>`;
+    return `<div class="hfo-place-field"><label class="hfo-field"><span>${label}</span><input name="${target}" data-place-field="${target}" value="${escape(value||'')}" placeholder="Search a place or pin it on the map" autocomplete="off" ${editable?'':'disabled'}></label>${editable?`<div class="hfo-place-actions"><button type="button" class="hfo-btn" data-place-search="${target}">Search</button></div><div class="hfo-place-results" data-place-results="${target}" hidden></div>`:''}</div>`;
+  }
+  function tripCard(trip,editable) {
+    const d=trip.data,status=d.status||"Planned";
+    const open=state.tripDraft?.id===trip.id;
+    const passengerCount=d.personIds?.length||0;
+    const cargoCount=Array.isArray(d.cargoItems)?d.cargoItems.filter(v=>String(v).trim()).length:Number(Boolean(d.cargo));
+    const load=[passengerCount&&`${passengerCount} passenger${passengerCount===1?"":"s"}`,cargoCount&&`${cargoCount} cargo item${cargoCount===1?"":"s"}`].filter(Boolean).join(" · ");
+    const route=Number(d.routeDistanceMeters)||Number(d.routeDurationSeconds)?routeText(d):"";
+    const tone=/complete|arrived|delivered/i.test(status)?"done":/cancel|delay/i.test(status)?"attention":"planned";
+    return `<article class="hfo-travel-card${open?" is-editing":""}">
+      <div class="hfo-travel-card-main">${routePlaces(d)}${route?`<span class="hfo-travel-estimate">${escape(route)}</span>`:""}</div>
+      <dl class="hfo-travel-schedule"><div><dt>Departure</dt><dd>${escape(formatTravelDateTime(d.plannedDeparture))}</dd></div><div><dt>Arrival</dt><dd>${escape(formatTravelDateTime(d.plannedArrival))}</dd></div></dl>
+      <div class="hfo-travel-assignment">${d.provider?`<b>${escape(d.provider)}</b>`:""}${d.vehicle?`<span>${escape(d.vehicle)}</span>`:""}
+        ${load?`<details><summary>${escape(load)}</summary><div class="hfo-travel-load-detail">${escape(tripLoadText(d))}</div></details>`:"<small>No passengers or cargo</small>"}</div>
+      <div class="hfo-travel-card-tools"><span class="hfo-trip-status ${tone}">${escape(status)}</span><div>
+        <button type="button" class="hfo-btn" data-edit-trip="${escape(trip.id)}" ${open?"disabled":""}>${open?"Editing":editable?"Edit trip":"View trip"}</button>
+        ${editable?`<button type="button" class="hfo-btn danger" data-remove-trip="${escape(trip.id)}" aria-label="Remove trip" title="Remove trip">×</button>`:""}</div></div>
+    </article>`;
   }
   function tripsHtml(s) {
     if (!state.grant?.crewView || !state.grant?.visitorView) return '<div class="hfo-section hfo-alert">Travel with linked passengers requires both separate Crew and Visitor view grants.</div>';
-    const list=state.trips.filter(t=>t.service_id===s.id), edit=mayEditService(s)&&state.grant.crewEdit&&state.grant.visitorEdit;
-    return `<div class="hfo-section"><div class="hfo-toolbar"><h3>Car and Boat Travel</h3>${edit?'<button class="hfo-btn" data-add-trip>+ Add trip</button>':''}</div>
-      ${['car','boat'].map(kind=>`<h4>${kind==='car'?'Cars':'Boats'}</h4><div class="hfo-table-wrap"><table class="hfo-table hfo-travel-table"><thead><tr><th>#</th><th>Origin → destination</th><th>Planned departure<small>DD-MMM-YY · 24 hr</small></th><th>Planned arrival<small>DD-MMM-YY · 24 hr</small></th><th>Distance / time</th><th>Provider</th><th>Vehicle / boat</th><th>Passengers / cargo</th><th>Status</th><th></th></tr></thead><tbody>
-       ${list.filter(t=>t.data.kind===kind).map((t,i)=>`<tr><td>${i+1}</td><td>${routePlaces(t.data)}</td><td class="hfo-travel-datetime">${escape(formatTravelDateTime(t.data.plannedDeparture))}</td><td class="hfo-travel-datetime">${escape(formatTravelDateTime(t.data.plannedArrival))}</td><td>${escape(routeText(t.data))}</td><td>${escape(t.data.provider)}</td><td>${escape(t.data.vehicle)}</td><td>${escape(tripLoadText(t.data))}</td><td>${escape(t.data.status||'Planned')}</td><td><button class="hfo-btn" data-edit-trip="${t.id}">Open</button> ${edit?`<button class="hfo-btn danger" data-remove-trip="${t.id}">×</button>`:''}</td></tr>`).join('')}</tbody></table></div>`).join('')}
-      ${state.tripDraft?tripForm():''}</div>`;
+    const list=state.trips.filter(t=>t.service_id===s.id),editable=mayEditService(s)&&state.grant.crewEdit&&state.grant.visitorEdit;
+    return `<section class="hfo-section hfo-travel-workspace">
+      <header class="hfo-travel-header"><div><h3>Car and Boat Travel</h3><p>${list.length} ${list.length===1?"trip":"trips"} · Local time, 24 hr</p></div>${editable?'<button type="button" class="hfo-btn primary" data-add-trip>+ Add trip</button>':""}</header>
+      ${state.tripDraft?tripForm():""}
+      ${[["car","Cars"],["boat","Boats"]].map(([kind,label])=>{
+        const trips=list.filter(t=>t.data.kind===kind);
+        return `<section class="hfo-travel-group" aria-label="${label}"><h4>${label} <span>${trips.length}</span></h4>
+          ${trips.length?trips.map(t=>tripCard(t,editable)).join(""):`<p class="hfo-travel-empty">No ${kind} trips scheduled.</p>`}</section>`;
+      }).join("")}
+    </section>`;
   }
   function tripForm() {
-    const t=state.tripDraft, d=t.data, edit=mayEditService(service())&&state.grant.crewEdit&&state.grant.visitorEdit;
-    const cargoItems=Array.isArray(d.cargoItems)?d.cargoItems:(d.cargo?[d.cargo]:edit?['']:[]);
-    return `<form id="hfoTripForm" class="hfo-section hfo-nested"><div class="hfo-toolbar"><h3>${t.id?'Edit':'Add'} trip</h3><button type="button" class="hfo-btn" data-close-trip>Close</button></div>
-      <div class="hfo-form-grid">${sel('Type',d.kind||'car','kind',['car','boat'],edit?'':'disabled')}
-      ${placeField('Origin','origin',d.origin,edit)}${placeField('Destination','destination',d.destination,edit)}
-      ${plannedDateTime('Planned departure',d.plannedDeparture,'plannedDeparture',edit)}
-      ${plannedDateTime('Planned arrival',d.plannedArrival,'plannedArrival',edit)}
-      ${f('Provider',d.provider,'provider','text',edit?'':'disabled')}${f('Vehicle / boat',d.vehicle,'vehicle','text',edit?'':'disabled')}
-      ${f('Purpose',d.purpose,'purpose','text',edit?'':'disabled')}${f('Status',d.status,'status','text',edit?'':'disabled')}
-      ${area('Notes',d.notes,'notes',edit?'':'disabled')}</div>
-      ${['originLat','originLon','destinationLat','destinationLon','routeDistanceMeters','routeDurationSeconds'].map(name=>`<input type="hidden" name="${name}" value="${escape(d[name]??'')}">`).join('')}
-      <div class="hfo-route-summary"><b>Route</b><output id="hfoRouteSummary">${escape(routeText(d))}</output></div>
-      <div class="hfo-trip-map-tools"><button type="button" class="hfo-btn active" data-pin-target="origin">Pin Origin</button><button type="button" class="hfo-btn" data-pin-target="destination">Pin Destination</button><span>Choose a pin button, then tap the map.</span></div>
-      <div id="hfoTripMap" class="hfo-trip-map" aria-label="Travel route map"></div><small class="hfo-map-attribution">Place suggestions via Photon · map © OpenStreetMap contributors · route estimate via OSRM; verify before dispatch.</small>
-      <fieldset class="hfo-multi-picker"><legend>Passengers · select multiple</legend>${state.people.length?state.people.map(p=>`<label><input type="checkbox" name="personIds" value="${p.id}" ${(d.personIds||[]).includes(p.id)?'checked':''} ${edit?'':'disabled'}><span><b>${escape(p.data.name)}</b><small>${escape(p.data.category||p.kind)}</small></span></label>`).join(''):'<small>No Crew/Visitor records available.</small>'}</fieldset>
-      <fieldset class="hfo-cargo-picker"><legend>Cargo · add multiple items</legend><div data-cargo-items>${cargoItems.map((item,index)=>`<div class="hfo-cargo-row"><input name="cargoItems" value="${escape(item)}" placeholder="Cargo / quantity / reference" ${edit?'':'disabled'}>${edit?`<button type="button" class="hfo-btn danger" data-remove-cargo-item="${index}" aria-label="Remove cargo item ${index+1}">×</button>`:''}</div>`).join('')}</div>${edit?'<button type="button" class="hfo-btn" data-add-cargo-item>+ Add cargo</button>':''}</fieldset>
-      <div class="hfo-selected-load"><b>Passengers / cargo</b><output id="hfoPassengerCargoSummary">${escape(tripLoadText(d))}</output></div>
-      ${edit?'<button class="hfo-btn primary">Save trip</button>':''}</form>`;
+    const t=state.tripDraft, d=t.data, edit=mayEditService(service())&&state.grant.crewEdit&&state.grant.visitorEdit,disabled=edit?"":"disabled";
+    const cargoItems=Array.isArray(d.cargoItems)?d.cargoItems:(d.cargo?[d.cargo]:edit?[""]:[]);
+    return `<form id="hfoTripForm" class="hfo-travel-editor" aria-labelledby="hfoTripTitle">
+      <header class="hfo-travel-editor-head"><h4 id="hfoTripTitle" tabindex="-1">${t.id?(edit?"Edit trip":"Trip details"):"New trip"}</h4><button type="button" class="hfo-btn" data-close-trip>Close</button></header>
+      <div class="hfo-travel-editor-body"><div class="hfo-travel-route-grid">
+        <section class="hfo-travel-fields"><h5>Route & schedule</h5>
+          ${placeField("Origin","origin",d.origin,edit)}${placeField("Destination","destination",d.destination,edit)}
+          <div class="hfo-travel-date-grid">${plannedDateTime("Planned departure",d.plannedDeparture,"plannedDeparture",edit)}${plannedDateTime("Planned arrival",d.plannedArrival,"plannedArrival",edit)}</div>
+        </section>
+        <section class="hfo-travel-map-panel"><div class="hfo-route-summary"><b>Route estimate</b><output id="hfoRouteSummary">${escape(routeText(d))}</output></div>
+          ${edit?`<div class="hfo-trip-map-tools"><button type="button" class="hfo-btn" data-pin-target="origin">Pin Origin</button><button type="button" class="hfo-btn" data-pin-target="destination">Pin Destination</button><span>Select a point on the map.</span></div>`:""}
+          <div id="hfoTripMap" class="hfo-trip-map" aria-label="Travel route map"></div><small class="hfo-map-attribution">Place search via Photon · map © OpenStreetMap contributors · estimated by OSRM</small>
+        </section>
+      </div>
+      <section class="hfo-travel-fields"><h5>Transport details</h5><div class="hfo-travel-dispatch-grid">
+        ${sel("Type",d.kind||"car","kind",["car","boat"],disabled)}${f("Status",d.status,"status","text",disabled)}
+        ${f("Provider",d.provider,"provider","text",disabled)}${f("Vehicle / boat",d.vehicle,"vehicle","text",disabled)}
+        ${f("Purpose",d.purpose,"purpose","text",disabled)}<div class="hfo-travel-notes">${area("Notes",d.notes,"notes",disabled)}</div>
+      </div></section>
+      ${["originLat","originLon","destinationLat","destinationLon","routeDistanceMeters","routeDurationSeconds"].map(name=>`<input type="hidden" name="${name}" value="${escape(d[name]??"")}">`).join("")}
+      <div class="hfo-travel-load-grid"><fieldset class="hfo-multi-picker"><legend>Passengers</legend>${state.people.length?state.people.map(p=>`<label><input type="checkbox" name="personIds" value="${escape(p.id)}" ${(d.personIds||[]).includes(p.id)?"checked":""} ${disabled}><span><b>${escape(p.data.name)}</b><small>${escape(p.data.category||p.kind)}</small></span></label>`).join(""):"<small>No Crew/Visitor records available.</small>"}</fieldset>
+      <fieldset class="hfo-cargo-picker"><legend>Cargo</legend><div data-cargo-items>${cargoItems.map((item,index)=>`<div class="hfo-cargo-row"><input name="cargoItems" value="${escape(item)}" aria-label="Cargo item ${index+1}" placeholder="Cargo / quantity / reference" ${disabled}>${edit?`<button type="button" class="hfo-btn danger" data-remove-cargo-item="${index}" aria-label="Remove cargo item ${index+1}">×</button>`:""}</div>`).join("")}</div>${edit?'<button type="button" class="hfo-btn" data-add-cargo-item>+ Add cargo</button>':""}</fieldset></div></div>
+      <footer class="hfo-travel-editor-foot"><div class="hfo-selected-load"><b>Passengers / cargo</b><output id="hfoPassengerCargoSummary">${escape(tripLoadText(d))}</output></div>${edit?'<button class="hfo-btn primary" type="submit">Save trip</button>':""}</footer>
+    </form>`;
   }
   async function mapApi(action,params={}) {
     const response=await fetch('/api/maps?'+new URLSearchParams({action,...params}),{credentials:'same-origin'});
@@ -936,7 +965,8 @@
     if(tripMap){tripMap.remove();tripMap=null;}tripMarkers={};tripRouteLayer=null;
     tripMap=window.L.map(container,{zoomControl:true}).setView([13.2,100.9],7);
     window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(tripMap);
-    tripMap.on('click',event=>void setTripPlace(tripPinTarget,{lat:event.latlng.lat,lon:event.latlng.lng},true));
+    if(container.closest('form').querySelector('[data-pin-target]'))tripMap.on('click',event=>void setTripPlace(tripPinTarget,{lat:event.latlng.lat,lon:event.latlng.lng},true));
+    updatePinButtons();
     drawTripMarkers();
     if(validCoordinate(state.tripDraft.data.originLat)&&validCoordinate(state.tripDraft.data.destinationLat))void calculateTripRoute();
     setTimeout(()=>tripMap?.invalidateSize(),0);
@@ -1500,8 +1530,8 @@ if(b.dataset.openService){state.editingJobId=null;state.openServiceId=b.dataset.
     if(b.dataset.openTimePicker){const picker=document.querySelector(`[data-time-picker-panel="${b.dataset.openTimePicker}"]`);if(picker)picker.hidden=!picker.hidden;return;}
     if(b.hasAttribute('data-add-cargo-item')){captureTripDraft();state.tripDraft.data.cargoItems.push('');render();return;}
     if(b.hasAttribute('data-remove-cargo-item')){captureTripDraft();state.tripDraft.data.cargoItems.splice(Number(b.dataset.removeCargoItem),1);render();return;}
-    if(b.hasAttribute('data-add-trip')){state.tripDraft={data:{kind:'car',origin:'',destination:'',personIds:[],cargoItems:['']}};render();return;}
-    if(b.dataset.editTrip){const t=state.trips.find(x=>x.id===b.dataset.editTrip);state.tripDraft={id:t.id,data:structuredClone(t.data)};render();return;}
+    if(b.hasAttribute('data-add-trip')){state.tripDraft={data:{kind:'car',origin:'',destination:'',personIds:[],cargoItems:['']}};render();document.getElementById('hfoTripTitle')?.focus();return;}
+    if(b.dataset.editTrip){const t=state.trips.find(x=>x.id===b.dataset.editTrip);state.tripDraft={id:t.id,data:structuredClone(t.data)};render();document.getElementById('hfoTripTitle')?.focus();return;}
     if(b.dataset.removeTrip){const reason=prompt('Reason for removing this trip:');if(reason)await perform('removeTrip',{id:b.dataset.removeTrip,reason},()=>{state.trips=state.trips.filter(x=>x.id!==b.dataset.removeTrip);render();});return;}
     if(b.hasAttribute('data-close-trip')){state.tripDraft=null;render();return;}
     if(b.dataset.history){await loadHistory(b.dataset.history,b.dataset.historyId);return;}
