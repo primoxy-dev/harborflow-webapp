@@ -3,61 +3,73 @@
     "id": "5d68eb817daf3002276bc3c9",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Buenos Aires",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "Vuelta de Obligado 1947 - Piso 12, Capital Federal (C1428ADC), Buenos Aires, ARGENTINA",
+    "phone": "(54-11) 4780-0555,4783- 6412",
+    "fax": "(54-11) 4782-1616",
     "emails": {
-      "general": [],
+      "general": [
+        "thaiembassy.bua@mfa.go.th"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://buenos-aires.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://image.mfa.go.th/mfa/0/GH2PYnujXi/%E0%B9%80%E0%B8%AD%E0%B8%81%E0%B8%AA%E0%B8%B2%E0%B8%A3/List_of_eligible_countries-territories_for_TIPP_and_AITC_programmes_1.pdf#page=13",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68ec687daf300135618b2d",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Canberra",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "111 Empire Circuit,Yarralumla, A.C.T. 2600 Canberra",
+    "phone": "+61 2 6206 0100 / +61 2 6206 0100 Ext. 120 or 122",
+    "fax": "+61 2 6206 0123",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaiembassy.can@mfa.go.th"
+      ],
+      "visa": [
+        "visa.can@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://canberra.thaiembassy.org/",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://canberra.thaiembassy.org/en/page/royal-thai-embassy?menu=640af9e43d3f86442e731e53",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68ecc87daf3003d04dfb73",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Vienna",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "Cottagegasse 48, A-1180 Vienna, Austria",
+    "phone": "+43 (0)1 4783335; Consular: +43 (0)1 4783335 19 / +43 (0)1 4783335 21",
+    "fax": "+43 (0) 1 478 3335 30",
     "emails": {
-      "general": [],
+      "general": [
+        "embassy@thaivienna.at"
+      ],
       "visa": []
     },
-    "sourceUrl": "http://thaiembassy.at",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://www.thaiembassy.at/th/contact-us.html",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68eeb57daf3003c37f79e3",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Manama",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "Villa No. 132, Road 66, Zinj Area, Block 360, P.O. Box 26475 Manama, Bahrain.",
+    "phone": "+973 17233588 / +973 17243535",
+    "fax": "+973 17272714",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaiembassy.mnm@mfa.go.th"
+      ],
+      "visa": [
+        "visa.mnm@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://manama.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://image.mfa.go.th/mfa/0/GH2PYnujXi/%E0%B9%80%E0%B8%AD%E0%B8%81%E0%B8%AA%E0%B8%B2%E0%B8%A3/List_of_eligible_countries-territories_for_TIPP_and_AITC_programmes_1.pdf#page=5",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68ef0a7daf300281329b36",
@@ -82,226 +94,275 @@
     "id": "5d68ef3c7daf300135618b2e",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Brussels",
-    "address": "",
-    "phone": "",
+    "address": "Chau. de Waterloo 876, 1000 Bruxelles, Belgium",
+    "phone": "02 640 6810",
     "fax": "",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaiembassy.brs@mfa.go.th"
+      ],
+      "visa": [
+        "visa.brs@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://brussels.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://brussels.thaiembassy.org/en/page/contact-us",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68ef857daf300279209135",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Brasilia",
-    "address": "",
-    "phone": "",
+    "address": "SEN-Avenida das Nações, Lote 10, CEP: 70.800-912, Brasília, DF, Brazil",
+    "phone": "(55-61) 3224-6943",
     "fax": "",
     "emails": {
-      "general": [],
+      "general": [
+        "thaiembassy.bra@mfa.go.th"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://brasilia.thaiembassy.org/",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://image.mfa.go.th/mfa/0/GH2PYnujXi/%E0%B9%80%E0%B8%AD%E0%B8%81%E0%B8%AA%E0%B8%B2%E0%B8%A3/List_of_eligible_countries-territories_for_TIPP_and_AITC_programmes_1.pdf#page=13",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68efe27daf3002df7b3935",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Bandar Seri Begawan",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "No. 15, Simpang 42, Jalan Elia Fatimah, Kampong Kiarong, BE1318, Bandar Seri Begawan, Brunei Darussalam",
+    "phone": "(+673) 265-3108, (+673) 265-3109",
+    "fax": "(+673) 265-3032",
     "emails": {
-      "general": [],
+      "general": [
+        "thaiembassy.bwn@mfa.go.th"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://bsb.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://image.mfa.go.th/mfa/0/GH2PYnujXi/%E0%B9%80%E0%B8%AD%E0%B8%81%E0%B8%AA%E0%B8%B2%E0%B8%A3/List_of_eligible_countries-territories_for_TIPP_and_AITC_programmes_1.pdf#page=2",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68efff7daf3003c37f79e4",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Phnom Penh",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "No. 196 Preah Norodom Boulevard, Sangkat Tonle Bassac, Khan Chamkarmon, Phnom Penh, Cambodia",
+    "phone": "+855 23 726 307–8",
+    "fax": "+855 23 726 303",
     "emails": {
-      "general": [],
+      "general": [
+        "thaiembassy.pnh@mfa.go.th"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://phnompenh.thaiembassy.org/",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://phnompenh.thaiembassy.org/en/page/cate-7965-contact-us?menu=5d73b14515e39c46f4007703",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68f02c7daf3002e41713d9",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Ottawa",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "180 Island Park Drive Ottawa, Ontario, K1Y 0A2",
+    "phone": "+1 (613) 722-4444",
+    "fax": "+1 (613) 722-6624",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "contact@thaiembassy.ca"
+      ],
+      "visa": [
+        "visa@thaiembassy.ca"
+      ]
     },
-    "sourceUrl": "https://ottawa.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://image.mfa.go.th/mfa/0/GH2PYnujXi/%E0%B9%80%E0%B8%AD%E0%B8%81%E0%B8%AA%E0%B8%B2%E0%B8%A3/List_of_eligible_countries-territories_for_TIPP_and_AITC_programmes_1.pdf#page=12",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68f0607daf300279209136",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Santiago",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "Americo Vespucio Sur 100, Piso 15, Las Condes, Santiago, Chile",
+    "phone": "(56-2) 2717-0959",
+    "fax": "(56-2) 2717-3758",
     "emails": {
-      "general": [],
+      "general": [
+        "rte.santiago@gmail.com"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://santiago.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://image.mfa.go.th/mfa/0/GH2PYnujXi/%E0%B9%80%E0%B8%AD%E0%B8%81%E0%B8%AA%E0%B8%B2%E0%B8%A3/List_of_eligible_countries-territories_for_TIPP_and_AITC_programmes_1.pdf#page=12",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68f0857daf3002df7b3937",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Beijing",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "21 Guang Hua Road, Chaoyang District, Beijing 100600 P.R.C.",
+    "phone": "+86 10 8531 8700; Visa and consular: +86 10 8531 8769",
+    "fax": "+86 10 8531 8714",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaibej@mfa.go.th"
+      ],
+      "visa": [
+        "visa.pek@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://thaiembbeij.org/th",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://thaiembbeij.org/th/home/",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68f0a57daf3003c37f79e5",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Prague",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "Romaina Rollanda 481/3, 16000 Prague 6- Bubenec",
+    "phone": "(420) 220570055, 220571435",
+    "fax": "(420) 220570049",
     "emails": {
-      "general": [],
+      "general": [
+        "info@thaiembassy.cz"
+      ],
       "visa": []
     },
-    "sourceUrl": "http://www.thaiembassy.cz/",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://image.mfa.go.th/mfa/0/GH2PYnujXi/%E0%B9%80%E0%B8%AD%E0%B8%81%E0%B8%AA%E0%B8%B2%E0%B8%A3/List_of_eligible_countries-territories_for_TIPP_and_AITC_programmes_1.pdf#page=10",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68f0cc7daf300135618b30",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Copenhagen",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "Norgesmindevej 18 2900 Hellerup Copenhagen Denmark",
+    "phone": "+45 39 62 50 10",
+    "fax": "+45 39 62 50 59",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "info@thaiembassy.dk"
+      ],
+      "visa": [
+        "visa@thaiembassy.dk"
+      ]
     },
-    "sourceUrl": "https://copenhagen.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://image.mfa.go.th/mfa/0/GH2PYnujXi/%E0%B9%80%E0%B8%AD%E0%B8%81%E0%B8%AA%E0%B8%B2%E0%B8%A3/List_of_eligible_countries-territories_for_TIPP_and_AITC_programmes_1.pdf#page=10",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68f13b7daf3003d04dfb74",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Cairo",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "Villa No.19, Abdallah El-Kateb Street, Dokki, Giza",
+    "phone": "+202 3760-3553/4, +202 3336-7005",
+    "fax": "+202 3760-5076, 3760-0137",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaiembassy.cai@mfa.go.th"
+      ],
+      "visa": [
+        "consular.cai@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://cairo.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://cairo.thaiembassy.org/en/page/35444-contact?menu=5d81bfb315e39c24dc0034e8",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68f1677daf3002df7b3938",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Helsinki",
-    "address": "",
-    "phone": "",
+    "address": "Lönnrotin Puistikko 5 A 2, 00120 Helsinki (Consular)",
+    "phone": "+ 358 96 122 6415 (Consular Affairs)",
     "fax": "",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "chancery@thaiembassy.fi"
+      ],
+      "visa": [
+        "visa@thaiembassy.fi"
+      ]
     },
-    "sourceUrl": "https://helsinki.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://helsinki.thaiembassy.org/en/page/26683-contact-information?menu=5d80876d15e39c3354007bbf",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68f1947daf3002e41713db",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Paris",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "8, rue Greuze 75116 Paris",
+    "phone": "+33 1 56 26 50 50 (ext. 100)",
+    "fax": "+33 1 56 26 04 45",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "contact.par@mfa.go.th"
+      ],
+      "visa": [
+        "visa.par@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://www.thaiembassy.fr/",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://www.thaiembassy.fr/contact/contact-us/",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68f1b87daf3000ae1b8619",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Berlin",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "Lepsiusstrasse 64/66, 12163 Berlin",
+    "phone": "+49 030 794 810/ +49 030 794 811 17 (visa inquiries)",
+    "fax": "+49 030 794 811 18/ +49 030 79 48 11 18 (visa inquiries)",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "general@thaiembassy.de"
+      ],
+      "visa": [
+        "visa@thaiembassy.de"
+      ]
     },
-    "sourceUrl": "https://berlin.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://image.mfa.go.th/mfa/0/GH2PYnujXi/%E0%B9%80%E0%B8%AD%E0%B8%81%E0%B8%AA%E0%B8%B2%E0%B8%A3/List_of_eligible_countries-territories_for_TIPP_and_AITC_programmes_1.pdf#page=9",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68f1ff7daf3002df7b3939",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Athens",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "25 Marathonodromou Str. P.Psychiko Athens 15452",
+    "phone": "(30) 210 6710 155, 210 6749 065, (30) 210 6756 978 (Visa)",
+    "fax": "(30) 210 6749 508",
     "emails": {
-      "general": [],
+      "general": [
+        "thaiath@otenet.gr",
+        "thai-con@otenet.gr"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://athens.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://image.mfa.go.th/mfa/0/GH2PYnujXi/%E0%B9%80%E0%B8%AD%E0%B8%81%E0%B8%AA%E0%B8%B2%E0%B8%A3/List_of_eligible_countries-territories_for_TIPP_and_AITC_programmes_1.pdf#page=9",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68fd517daf3003c37f79e7",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Budapest",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "Budapest, Orbánhegyi út 49, 1126 Hungary",
+    "phone": "(36-1) 438-4020",
+    "fax": "(36-1) 438-4023",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "info@thaiembassy.hu"
+      ],
+      "visa": [
+        "vizum@thaiembassy.hu"
+      ]
     },
-    "sourceUrl": "https://budapest.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://budapest.thaiembassy.org/en/page/17157-contact?menu=5d6634ee15e39c439c0004b8",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68fd6d7daf3002276bc3ce",
@@ -326,481 +387,583 @@
     "id": "5d68fd8b7daf3000ae1b861a",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Jakarta",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "JI. DR Ide Anak Agung Gde Agung kav.NO. 3.3 (Lot 8.8), Kawasan Mega Kuningan, Jakarta Indonesia 12950.",
+    "phone": "+62 21 2932 8190 – 94",
+    "fax": "+62 21 2932 8199, +62 21 2932 8201, +62 21 2932 8213",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaijkt@thaiembassy.co.id"
+      ],
+      "visa": [
+        "consular.jkt@mfa.go.th"
+      ]
     },
-    "sourceUrl": "http://www.thaiembassyjakarta.com",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://www.thaiembassyjakarta.com/en/consular-services/important-information-on-visa-application/",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68fdb97daf300281329b3c",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Tehran",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "No. 5, Esteghlal, Ibn Sina St., Tehran, The Islamic Republic of Iran",
+    "phone": "(+98) 21 7764 3295",
+    "fax": "(+98) 21 7753 2022",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaiembassy.thr@mfa.go.th"
+      ],
+      "visa": [
+        "visa.thr@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://tehran.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://image.mfa.go.th/mfa/0/GH2PYnujXi/%E0%B9%80%E0%B8%AD%E0%B8%81%E0%B8%AA%E0%B8%B2%E0%B8%A3/List_of_eligible_countries-territories_for_TIPP_and_AITC_programmes_1.pdf#page=4",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68fdd67daf300281329b3d",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Tel Aviv",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "Ackerstein Tower A, 11th Fl. 11 Hamenofim Street, Herzliya Pituach, 4672562",
+    "phone": "(972-9) 954-8412, 954-8413",
+    "fax": "(972-9) 954-8417",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaiembassy.tav@mfa.go.th"
+      ],
+      "visa": [
+        "visa.tav@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://telaviv.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://telaviv.thaiembassy.org/en/page/17272-address-map-contact-information?menu=5d75197c15e39c3598006f3a",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68fdf87daf300279209138",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Rome",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "Via Nomentana 132, 00162 Rome",
+    "phone": "+39 (06) 8622-051",
+    "fax": "+39 (06) 8622-0555",
     "emails": {
-      "general": [],
+      "general": [
+        "info@ambthai.it",
+        "consolato@ambthai.it"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://rome.thaiembassy.org/",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://image.mfa.go.th/mfa/0/GH2PYnujXi/%E0%B9%80%E0%B8%AD%E0%B8%81%E0%B8%AA%E0%B8%B2%E0%B8%A3/List_of_eligible_countries-territories_for_TIPP_and_AITC_programmes_1.pdf#page=8",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68fe1d7daf30042d15a254",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Tokyo",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "3-14-6 Kami-Osaki, Shinagawa-ku, Tokyo 141-0021",
+    "phone": "(+81) 3 5789 2433",
+    "fax": "(03) 3442-6750",
     "emails": {
-      "general": [],
+      "general": [
+        "infosect@thaiembassy.jp"
+      ],
       "visa": []
     },
-    "sourceUrl": "http://www.thaiembassy.jp",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://image.mfa.go.th/mfa/0/GH2PYnujXi/%E0%B9%80%E0%B8%AD%E0%B8%81%E0%B8%AA%E0%B8%B2%E0%B8%A3/List_of_eligible_countries-territories_for_TIPP_and_AITC_programmes_1.pdf#page=2",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68fe397daf3002df7b393c",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Amman",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "No. 8, Ahmad Ya'Koub Awamleh Street, Abdoun, Amman, Jordan",
+    "phone": "(+962) 6 590 3888, 592 5788",
+    "fax": "(+962) 6 590 3899",
     "emails": {
-      "general": [],
+      "general": [
+        "thaiembassy.amm@mfa.go.th"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://amman.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://image.mfa.go.th/mfa/0/GH2PYnujXi/%E0%B9%80%E0%B8%AD%E0%B8%81%E0%B8%AA%E0%B8%B2%E0%B8%A3/List_of_eligible_countries-territories_for_TIPP_and_AITC_programmes_1.pdf#page=4",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68fe557daf3003c37f79e9",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Astana",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "16th Floor, Astana Tower Business Center, 12, Samal microdistrict, Saryarkynskiy District, Astana, Republic of Kazakhstan, zipcode 010000",
+    "phone": "+7-7172-79-77-53",
+    "fax": "+7-7172-79-77-60",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaiembassy.tse@mfa.go.th"
+      ],
+      "visa": [
+        "consular.tse@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://astana.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://astana.thaiembassy.org/en/page/contact-us?menu=5d7e342a15e39c3db8002995",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68fe797daf3002276bc3d0",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Nairobi",
-    "address": "",
-    "phone": "",
+    "address": "Rose Avenue (Off Denis Pritt Rd), P.O. Box 58349-00200 City Square Nairobi, Kenya",
+    "phone": "(+254) 20 291 9100 / (+254) 20 291 9111-13 (Visa)",
     "fax": "",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaiembassy.nib@mfa.go.th"
+      ],
+      "visa": [
+        "visa.nib@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://nairobi.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://image.mfa.go.th/mfa/0/GH2PYnujXi/%E0%B9%80%E0%B8%AD%E0%B8%81%E0%B8%AA%E0%B8%B2%E0%B8%A3/List_of_eligible_countries-territories_for_TIPP_and_AITC_programmes_1.pdf#page=7",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68fe927daf3002276bc3d1",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Kuwait",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "Villa 3, Street 21, Block 6, Bayan, P.O. Box 66647 Bayan 43757 Kuwait",
+    "phone": "(+965) 25385050",
+    "fax": "(+965) 25381695",
     "emails": {
-      "general": [],
+      "general": [
+        "thaiembassy.kwi@mfa.go.th"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://kuwait.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://kuwait.thaiembassy.org/en/page/17183-location?menu=5d75318815e39c4128007a40",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68feaa7daf3002276bc3d2",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Vientiane",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "Kaysone Phomvihane avenue, Sibounheuang Village, Chanthabouly District, Vientiane Capital, Lao PDR",
+    "phone": "(856-21) 214 581-3 / (+856-21) 453-916/ (+856 20) 5551-2228",
+    "fax": "(856-21) 214 580",
     "emails": {
-      "general": [],
+      "general": [
+        "thaiembassy.vte@mfa.go.th"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://vientiane.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://image.mfa.go.th/mfa/0/GH2PYnujXi/%E0%B9%80%E0%B8%AD%E0%B8%81%E0%B8%AA%E0%B8%B2%E0%B8%A3/List_of_eligible_countries-territories_for_TIPP_and_AITC_programmes_1.pdf#page=1",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68fee17daf3002561ab09b",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Kuala Lumpur",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "206 Jalan Ampang 50450, Kuala Lumpur",
+    "phone": "(+60) 3-2145-8004/ (+60) 3-2148-8420/ (+60) 3-2148-8222 (Consular)",
+    "fax": "(+60) 3-2148-6615/ (+60) 3-2148-6573 (Consular)",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaiembassy.kul@mfa.go.th"
+      ],
+      "visa": [
+        "visa.kul@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://kualalumpur.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://kualalumpur.thaiembassy.org/en/page/contact?menu=5d75510d15e39c1e60004867",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68fefa7daf300281329b3e",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Mexico City",
-    "address": "",
-    "phone": "",
+    "address": "Alpes 365, Lomas - Virreyes, Lomas de Chapultepec, Miguel Hidalgo, 11000 Mexico City, CDMX, Mexico",
+    "phone": "(52-55) 5540-4551, 5540-4529, 5540-4711, 5540-4674",
     "fax": "",
     "emails": {
-      "general": [],
+      "general": [
+        "thaiembassy.mex@mfa.go.th"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://mexico.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://mexico.thaiembassy.org/en",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68ff137daf3002561ab09c",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Rabat",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "33 Avenue Lalla Meriem, Souissi, Rabat, Kingdom of Morocco",
+    "phone": "+212 5 37 634 603 / 604",
+    "fax": "+212 5 37 63 46 07",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaiembassy.rab@mfa.go.th"
+      ],
+      "visa": [
+        "consular.rab@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://rabat.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://rabat.thaiembassy.org/th/page/organization-detail?menu=5d8051a215e39c319c007f7c",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68ff2b7daf30042d15a256",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Maputo",
-    "address": "",
-    "phone": "",
+    "address": "Avenida Julius Nyerere Nr.4317 Maputo, Mozambique",
+    "phone": "+258 21 483 961 / +258 87 788 9906",
     "fax": "",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaiembassy.mpm@mfa.go.th"
+      ],
+      "visa": [
+        "visa.mpm@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://maputo.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://maputo.thaiembassy.org/en",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68ff467daf3003c37f79ea",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Yangon",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "No. 94, Pyay Road, Dagon township, Yangon",
+    "phone": "(951) 222-784, 226-721, 226-728",
+    "fax": "(951) 221-713",
     "emails": {
-      "general": [],
+      "general": [
+        "thaiembassyygn@gmail.com"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://yangon.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://yangon.thaiembassy.org/en/page/18982-address?menu=5d7d27c315e39c2e64001f42",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68ff5d7daf3003c37f79eb",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Kathmandu",
-    "address": "",
-    "phone": "",
+    "address": "167/4 Ward No.3, Maharajgunj, Bansbari Road, P.O. Box3333, Kathmandu",
+    "phone": "(977 1) 4371410, 43711411",
     "fax": "",
     "emails": {
-      "general": [],
+      "general": [
+        "thaiembassy.ktm@mfa.go.th"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://kathmandu.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://kathmandu.thaiembassy.org/en/page/address-map?menu=6115ee66ebd7980a711a94c2",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68ff767daf30027920913a",
     "kind": "embassy",
     "name": "Royal Thai Embassy, The Hague",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "Laan Copes van Cattenburch 123, 2585 EZ, The Hague",
+    "phone": "(31-70) 3450766",
+    "fax": "+31 70 345 1929",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thehague@thaiembassy.nl"
+      ],
+      "visa": [
+        "consular@thaiembassy.nl"
+      ]
     },
-    "sourceUrl": "https://hague.thaiembassy.org/",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://hague.thaiembassy.org/en/page/organization-detail?menu=5d81cce815e39c2eb8004f60",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68ff8e7daf30027920913b",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Wellington",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "110 Molesworth Street,Thorndon Wellington 6011 Postal Address: PO. Box 12-247,Thorndon Wellington 6144",
+    "phone": "(64 4) 496-2900, (64 4) 476-8616",
+    "fax": "(64-4) 476-8610",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "secretary@thaiembassynz.org.nz"
+      ],
+      "visa": [
+        "visa@thaiembassynz.org.nz"
+      ]
     },
-    "sourceUrl": "https://wellington.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://image.mfa.go.th/mfa/0/GH2PYnujXi/%E0%B9%80%E0%B8%AD%E0%B8%81%E0%B8%AA%E0%B8%B2%E0%B8%A3/List_of_eligible_countries-territories_for_TIPP_and_AITC_programmes_1.pdf#page=13",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68ffa57daf30027920913c",
     "kind": "embassy",
     "name": "Royal Thai Embassy, ABUJA",
-    "address": "",
-    "phone": "",
+    "address": "34 Rhine Street, Maitama, FCT Abuja, NIGERIA",
+    "phone": "(+234) 706 308 0501",
     "fax": "",
     "emails": {
-      "general": [],
+      "general": [
+        "thaiembassy.abj@mfa.go.th"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://abuja.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://image.mfa.go.th/mfa/0/GH2PYnujXi/%E0%B9%80%E0%B8%AD%E0%B8%81%E0%B8%AA%E0%B8%B2%E0%B8%A3/List_of_eligible_countries-territories_for_TIPP_and_AITC_programmes_1.pdf#page=8",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68ffbd7daf300135618b34",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Oslo",
-    "address": "",
-    "phone": "",
+    "address": "Eilert Sundts Gate 4, 0259 Oslo",
+    "phone": "+47 2212 8660 (general enquiries)/ +47 2212 8669 (Consular)",
     "fax": "",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "admin.osl@mfa.go.th"
+      ],
+      "visa": [
+        "visa.osl@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://oslo.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://image.mfa.go.th/mfa/0/GH2PYnujXi/%E0%B9%80%E0%B8%AD%E0%B8%81%E0%B8%AA%E0%B8%B2%E0%B8%A3/List_of_eligible_countries-territories_for_TIPP_and_AITC_programmes_1.pdf#page=11",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68ffd67daf300281329b3f",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Muscat",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "Villa No. 1339, Way No. 3017, Shatti Al Qurum, P.O. Box 60, P.C. 115 M.S.Q., Muscat, Oman",
+    "phone": "+968 2460 2684–85",
+    "fax": "+968 2460 5714",
     "emails": {
-      "general": [],
+      "general": [
+        "thaiembassy.mus@mfa.go.th"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://muscat.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://muscat.thaiembassy.org/th/page/organization-detail?menu=5d808ef915e39c39f8000bc5",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d68ffec7daf30044b679d32",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Islamabad",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "Plots No.1 - 20 Diplomatic Enclave-1 Sector G-5/4 Islamabad, Pakistan",
+    "phone": "+92 51 843 1270–80 (Visa extensions 1122 or 1166)",
+    "fax": "+92 51 843 1288 / 843 1291",
     "emails": {
-      "general": [],
+      "general": [
+        "office.isb@mfa.go.th"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://islamabad.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://islamabad.thaiembassy.org/en/publicservice/contact-us",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d69000a7daf30044b679d33",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Lima",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "678 Coronel Portillo Avenue, San Isidro, Lima, PERU",
+    "phone": "+51 1 637 5620 – 1",
+    "fax": "+51 1 638 4073",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaiembassy.lim@mfa.go.th"
+      ],
+      "visa": [
+        "visa.lim@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://lima.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://lima.thaiembassy.org/en/page/contact-us?menu=5d846a0415e39c31dc005fea",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6900207daf30027920913d",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Manila",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "107 Thailand (Rada) Street, Legaspi Village, Makati City, Metro Manila",
+    "phone": "(632) 8810-3833 loc. 102 or 103",
+    "fax": "(632) 8817-4262",
     "emails": {
-      "general": [],
+      "general": [
+        "thaiembassy.mnl@mfa.go.th"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://www.thaiembassymnl.ph/",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://image.mfa.go.th/mfa/0/GH2PYnujXi/%E0%B9%80%E0%B8%AD%E0%B8%81%E0%B8%AA%E0%B8%B2%E0%B8%A3/List_of_eligible_countries-territories_for_TIPP_and_AITC_programmes_1.pdf#page=1",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6900367daf30027920913e",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Warsaw",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "Ul.Willowa 7, 00-790 Warsaw",
+    "phone": "(48-22) 849-26-55, 849-64-14, 849-14-06",
+    "fax": "(48-22) 849-26-30",
     "emails": {
-      "general": [],
+      "general": [
+        "contact@thaiemb.pl"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://warsaw.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://image.mfa.go.th/mfa/0/GH2PYnujXi/%E0%B9%80%E0%B8%AD%E0%B8%81%E0%B8%AA%E0%B8%B2%E0%B8%A3/List_of_eligible_countries-territories_for_TIPP_and_AITC_programmes_1.pdf#page=11",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d69004e7daf30027920913f",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Lisbon",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "Rua de Alcolena 12, Restelo, 1400-005, Lisboa, Portugal",
+    "phone": "(+351) 21 301 4848",
+    "fax": "(+351) 21 301 8181",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thai.consul.lisbon@gmail.com",
+        "rte.lisbon@gmail.com"
+      ],
+      "visa": [
+        "visa.lib@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://lisbon.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://image.mfa.go.th/mfa/0/GH2PYnujXi/%E0%B9%80%E0%B8%AD%E0%B8%81%E0%B8%AA%E0%B8%B2%E0%B8%A3/List_of_eligible_countries-territories_for_TIPP_and_AITC_programmes_1.pdf#page=11",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d69006b7daf3002276bc3d6",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Doha",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "P.O. Box 22474 Villa 2, Street 532, Zone 66 Doha, State of Qatar",
+    "phone": "+974 4493 4432, +974 4493 4426 (ext. 20, 12, 13, 21)",
+    "fax": "+974 4493 0514",
     "emails": {
-      "general": [],
+      "general": [
+        "thaidoh@qatar.net.qa"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://doha.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://image.mfa.go.th/mfa/0/GH2PYnujXi/%E0%B9%80%E0%B8%AD%E0%B8%81%E0%B8%AA%E0%B8%B2%E0%B8%A3/List_of_eligible_countries-territories_for_TIPP_and_AITC_programmes_1.pdf#page=5",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6900847daf30042d15a257",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Seoul",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "42 Daesagwan-ro, Hannam-dong, Yongsan-gu, Seoul, Republic of Korea",
+    "phone": "02-790-2955 / 02-795-0095 / 02-795-3098; Consular: 02-795-3253 / 02-795-1593 / 02-795-1594 / 02-795-0981",
+    "fax": "02-798-3448",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaiembassy.sel@mfa.go.th"
+      ],
+      "visa": [
+        "visa.sel@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://seoul.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://seoul.thaiembassy.org/en/page/30552-embassy-map?menu=5d661ce415e39c3018005397",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d69009a7daf300279209140",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Bucharest",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "12 Vasile Conta Street, Sector 2, Bucharest 020953, ROMANIA",
+    "phone": "+ 40 21 311 0031",
+    "fax": "+ 40 21 311 0044",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaiembassy.buh@mfa.go.th"
+      ],
+      "visa": [
+        "visa.buh@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://bucharest.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://image.mfa.go.th/mfa/0/GH2PYnujXi/%E0%B9%80%E0%B8%AD%E0%B8%81%E0%B8%AA%E0%B8%B2%E0%B8%A3/List_of_eligible_countries-territories_for_TIPP_and_AITC_programmes_1.pdf#page=10",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6900b27daf3002561ab09e",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Moscow",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "Serpov Lane, 6, Moscow 119121",
+    "phone": "+7 (495) 109-3918 / +7 (495) 109-1199 (Consular Section)",
+    "fax": "+7 (495) 109-3925",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaiembassy.mow@mfa.go.th"
+      ],
+      "visa": [
+        "visa.rtemoscow@gmail.com"
+      ]
     },
-    "sourceUrl": "https://moscow.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://image.mfa.go.th/mfa/0/GH2PYnujXi/%E0%B9%80%E0%B8%AD%E0%B8%81%E0%B8%AA%E0%B8%B2%E0%B8%A3/List_of_eligible_countries-territories_for_TIPP_and_AITC_programmes_1.pdf#page=6",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6900ca7daf300279209142",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Riyadh",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "3328 Al Idrisi Street, Assafarat District, Riyadh 12513, Saudi Arabia",
+    "phone": "+966 11 488 1174 / +966 11 488 0797 / +966 11 488 1507",
+    "fax": "+966 11 488 1179",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaiembassy.ruh@mfa.go.th"
+      ],
+      "visa": [
+        "thaivisariyadh@gmail.com"
+      ]
     },
-    "sourceUrl": "https://riyadh.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://riyadh.thaiembassy.org/en/page/address?menu=5d80b47015e39c0a50006540",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6900e67daf3002276bc3d7",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Dakar",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "10 Rue Leon G. Damas, Angle F., Fann Residence, B.P. 3721. Dakar",
+    "phone": "(221) 33 869-3290",
+    "fax": "(221) 33 824-8458, (221) 33 825-6360",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaiembassy.dar@mfa.go.th"
+      ],
+      "visa": [
+        "visa.dar@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://dakar.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://dakar.thaiembassy.org/en/page/19792-contact?menu=5d7dbbc215e39c3adc005930",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6901017daf3002561ab09f",
@@ -825,600 +988,734 @@
     "id": "5d69011b7daf3002276bc3d8",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Pretoria",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "248 Pretorius/Hill Street Arcadia, Pretoria 0083 South Africa",
+    "phone": "(27-12) 342-5470",
+    "fax": "(27-12) 342-3986",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaiembassy.pre@mfa.go.th"
+      ],
+      "visa": [
+        "visa.pre@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://pretoria.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://image.mfa.go.th/mfa/0/GH2PYnujXi/%E0%B9%80%E0%B8%AD%E0%B8%81%E0%B8%AA%E0%B8%B2%E0%B8%A3/List_of_eligible_countries-territories_for_TIPP_and_AITC_programmes_1.pdf#page=7",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6901357daf30042d15a25a",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Madrid",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "Calle Joaquin Costa, 29, 28002 Madrid",
+    "phone": "+34 915632903 ext. 101, 102, 103",
+    "fax": "(34) 91 564 0033",
     "emails": {
-      "general": [],
+      "general": [
+        "contacto@thaiembmadrid.es"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://madrid.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://madrid.thaiembassy.org/en/page/19467-address?menu=5d7cf78c15e39c3e0400196b",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d69014e7daf30042d15a25b",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Colombo",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "No. 26, Sir Marcus Fernando Road, Colombo 7, Sri Lanka",
+    "phone": "+94 11 7 529500 -3",
+    "fax": "+94 11 7 529504",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaiembassy.cmb@mfa.go.th"
+      ],
+      "visa": [
+        "consular.cmb@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://colombo.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://colombo.thaiembassy.org/en/publicservice/visa-application-guidelines-and-required-documents?cate=5d7cff7115e39c0cf80058c0",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6901647daf30042d15a25c",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Stockholm",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "Floragatan 3 114 31 Stockholm",
+    "phone": "+46 8 588 04 250",
+    "fax": "+46 8 791 73 51",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "info@thaiembassy.se"
+      ],
+      "visa": [
+        "visa@thaiembassy.se"
+      ]
     },
-    "sourceUrl": "http://thaiembassy.se/en/home/",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://www.government.se/contentassets/fbe729b57a7b4cd8a6cc2ebb882fff02/stockholm-diplomatic-list-16-october-2026.pdf#page=160",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6901827daf30042d15a25d",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Bern",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "Kirchstrasse 56, 3097 Liebefeld-Berne",
+    "phone": "(41-31) 970-3030-34 / (41-31) 970 3427",
+    "fax": "(41-31) 970-3035",
     "emails": {
-      "general": [],
+      "general": [
+        "thaiembassy.ben@mfa.go.th"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://www.thaiembassy.ch/",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://image.mfa.go.th/mfa/0/GH2PYnujXi/%E0%B9%80%E0%B8%AD%E0%B8%81%E0%B8%AA%E0%B8%B2%E0%B8%A3/List_of_eligible_countries-territories_for_TIPP_and_AITC_programmes_1.pdf#page=10",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6901997daf30042d15a25e",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Dili",
-    "address": "",
-    "phone": "",
+    "address": "Avenida de Portugal, Motael, Dili, Timor-Leste.",
+    "phone": "(670) 3310609",
     "fax": "",
     "emails": {
-      "general": [],
+      "general": [
+        "thaiembassy.dli@mfa.mail.go.th"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://dili.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://dili.thaiembassy.org/en",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6901b07daf30042d15a25f",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Ankara",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "Gaziosmanpasa Mahallesi, Koza Sk. No. 87, 06700 Çankaya/Ankara",
+    "phone": "(+90) 312 437 4318, 437 5248",
+    "fax": "(+90) 312 437 8495",
     "emails": {
-      "general": [],
+      "general": [
+        "thaiembassy.ank@mfa.go.th"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://ankara.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://ankara.thaiembassy.org/en/page/17100-contact-us?menu=5d7717d715e39c2f34004f33",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6901c87daf30042d15a260",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Abu Dhabi",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "Villa No. 137, Saeed Bin Saif Al Falahi Street, Al Nahyan Area, Abu Dhabi, United Arab Emirates",
+    "phone": "+971 2 557 6551",
+    "fax": "+971 2 557 6552",
     "emails": {
-      "general": [],
+      "general": [
+        "thaiauh@emirates.net.ae"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://abudhabi.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://abudhabi.thaiembassy.org/en/page/19162-government-and-state-enterprise-of-thailand?menu=5d7d136d15e39c1eb80073e2",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6901e67daf30042d15a261",
     "kind": "embassy",
     "name": "Royal Thai Embassy, London",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "29-30 Queen's Gate, London, SW7 5JB",
+    "phone": "+44 (0) 207 589 2944",
+    "fax": "+44 (0) 207 823 7492",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "rtelondon@thaiembassyuk.org.uk"
+      ],
+      "visa": [
+        "visa@thaiembassyuk.org.uk"
+      ]
     },
-    "sourceUrl": "https://london.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://london.thaiembassy.org/en/page/81604-address-numbers-email-addresses?menu=5d6636cd15e39c3bd00072f1",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6902037daf30042d15a262",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Washington",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "1024 Wisconsin Ave. N.W., Washington, DC 20007",
+    "phone": "202-944-3600/ 202-684-8493 (Consular Office)",
+    "fax": "202-944-3611/ 202-483-2308 (Consular Office)",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thai.wsn@thaiembdc.org"
+      ],
+      "visa": [
+        "visa@thaiembdc.org"
+      ]
     },
-    "sourceUrl": "https://washingtondc.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://washingtondc.thaiembassy.org/en/page/contactconsularoffice-eng",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6902267daf30042d15a263",
     "kind": "embassy",
     "name": "Royal Thai Embassy, Hanoi",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "26 Phan Boi Chau Str., Hoan Kiem, Hanoi",
+    "phone": "(84) 24 3823 5092-4",
+    "fax": "(84) 24 38235088",
     "emails": {
-      "general": [],
+      "general": [
+        "thaiembassy.han@mfa.go.th"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://rtehanoi.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://image.mfa.go.th/mfa/0/GH2PYnujXi/%E0%B9%80%E0%B8%AD%E0%B8%81%E0%B8%AA%E0%B8%B2%E0%B8%A3/List_of_eligible_countries-territories_for_TIPP_and_AITC_programmes_1.pdf#page=2",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6ddc007daf30064f20e322",
     "kind": "consulate-general",
     "name": "Royal Thai Consulate-General, Sydney",
-    "address": "",
-    "phone": "",
+    "address": "Level 8, 131 Macquarie Street, Sydney NSW 2000, Australia",
+    "phone": "+61 2 9241 2542 / +61 2 9241 2543",
     "fax": "",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "info@thaiconsulatesydney.org"
+      ],
+      "visa": [
+        "visa@thaiconsulatesydney.org"
+      ]
     },
-    "sourceUrl": "https://sydney.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://sydney.thaiembassy.org/en/page/enquiries?menu=5d847cc415e39c21b80061c6",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "66b04d4b35dae468770e9da3",
     "kind": "consulate-general",
     "name": "Royal Thai Consulate-General, Siem Reap",
-    "address": "",
-    "phone": "",
+    "address": "Rooms 203–205, Tara Angkor Hotel, Preah Sihanouk Avenue (Road to Angkor Wat), Siem Reap, Cambodia",
+    "phone": "+855 63 966 661–2 ext. 204",
     "fax": "",
     "emails": {
-      "general": [],
+      "general": [
+        "thaiconsulatesiemreap@gmail.com"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://siemreap.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://image.mfa.go.th/mfa/0/zE6021nSnu/ITA/2026/o9-3.pdf#page=11",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6ddc1d7daf30064f20e323",
     "kind": "consulate-general",
     "name": "Royal Thai Consulate-General, Vancouver",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "1040 Burrard Street, Vancouver, BC V6Z 2R9, Canada",
+    "phone": "+1 604 687 1143",
+    "fax": "+1 604 687 4434",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "info@thaiconsulatevancouver.ca"
+      ],
+      "visa": [
+        "visa@thaiconsulatevancouver.ca"
+      ]
     },
-    "sourceUrl": "https://vancouver.thaiembassy.org/",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://vancouver.thaiembassy.org/en/page/contact-us?menu=61dfaa33410e2547cf2d47b3",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6ddc387daf30064f20e324",
     "kind": "consulate-general",
     "name": "Royal Thai Consulate-General, Guangzhou",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "No. 36 Youhe Road, Haizhu District, Guangzhou 510310, China",
+    "phone": "+86 20 8385 8988 ext. 310 or 312",
+    "fax": "+86 20 8388 9567",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaiconsulate.gug@mfa.go.th",
+        "gzthaicg@163.com"
+      ],
+      "visa": [
+        "thaievisagz@163.com"
+      ]
     },
-    "sourceUrl": "https://guangzhou.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://guangzhou.thaiembassy.org/th/page/17221-%E0%B8%97%E0%B8%B5%E0%B9%88%E0%B8%95%E0%B8%B1%E0%B9%89%E0%B8%87-%E0%B9%81%E0%B8%9C%E0%B8%99%E0%B8%97%E0%B8%B5%E0%B9%88-%E0%B9%82%E0%B8%97%E0%B8%A3%E0%B8%A8%E0%B8%B1%E0%B8%9E%E0%B8%97%E0%B9%8C-%E0%B8%AD%E0%B8%B5%E0%B9%80%E0%B8%A1%E0%B8%A5%E0%B9%8C?menu=5d74bfbc15e39c2284002623",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6ddc687daf3005921229e3",
     "kind": "consulate-general",
     "name": "Royal Thai Consulate-General, Hong Kong",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "8/F, Fairmont House, 8 Cotton Tree Drive, Central, Hong Kong",
+    "phone": "+852 2521 6481–5",
+    "fax": "+852 2521 8629",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "sthai01@thai-consulate.org.hk"
+      ],
+      "visa": [
+        "visa@thai-consulate.org.hk"
+      ]
     },
-    "sourceUrl": "https://hongkong.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://hongkong.thaiembassy.org/en/page/rtcghk?menu=5d84804a15e39c03c8002813",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6ddc9e7daf3005921229e4",
     "kind": "consulate-general",
     "name": "Royal Thai Consulate-General, Kunming",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "18th Floor, Shuncheng Twin Towers, East Building, Dong Feng Xi Lu Road, Kunming, Yunnan, China",
+    "phone": "+86 871 6314 9296 (General) / +86 871 6316 6616 (Visa)",
+    "fax": "+86 871 6316 6891",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "consular.kmg@mfa.go.th"
+      ],
+      "visa": [
+        "consular.kmg@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://kunming.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://kunming.thaiembassy.org/th/publicservice/17341-visa%7C%E7%AD%BE%E8%AF%81?cate=5d74cc7a15e39c0834004ae9",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6ddcc27daf3005921229e5",
     "kind": "consulate-general",
     "name": "Royal Thai Consulate-General, Shanghai",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "No. 18 Wanshan Road, Changning District, Shanghai 200336, China",
+    "phone": "+86 21 5260 9899 (Visa ext. 888, 812, 854)",
+    "fax": "+86 21 5260 9898",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaiconsulate.sgh@mfa.go.th"
+      ],
+      "visa": [
+        "visa.sgh@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://thaishanghai.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://thaishanghai.thaiembassy.org/th/page/contactus?menu=5f152aca3a35dd7f186ba603",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6ddcde7daf3005921229e6",
     "kind": "consulate-general",
     "name": "Royal Thai Consulate-General, Xian",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "Room 104, 1st Floor, Building A, China Railway First International, No. 9 Yanta North Road, Beilin District, Xi’an, Shaanxi 710000, China",
+    "phone": "+86 29 6125 3668 ext. 801",
+    "fax": "+86 29 6125 3670",
     "emails": {
-      "general": [],
+      "general": [
+        "thaixian@outlook.com"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://xian.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://xian.thaiembassy.org/cn/page/organization-detail?menu=5d832e7515e39c38a800103b",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6ddcfb7daf30063713a693",
     "kind": "consulate-general",
     "name": "Royal Thai Consulate-General, Nanning",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "1st and 2nd Floors, No. 52-1 Jinhu Road, Nanning, Guangxi 530022, China",
+    "phone": "+86 771 552 6942–43 (General) / +86 771 552 6945–46 (Consular)",
+    "fax": "+86 771 552 6949 (General) / +86 771 551 4509 (Consular)",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaiconsulate.nng@mfa.go.th"
+      ],
+      "visa": [
+        "thaiconsularnng@hotmail.com"
+      ]
     },
-    "sourceUrl": "https://nanning.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://nanning.thaiembassy.org/cn/",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6ddd1c7daf3005965d28a4",
     "kind": "consulate-general",
     "name": "Royal Thai Consulate-General, Chengdu",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "12F, Building C, Fund International Plaza, No. 6 Hangkong Road, Chengdu, Sichuan 610041, China",
+    "phone": "+86 28 6689 7861 (Consular ext. 1)",
+    "fax": "+86 28 6689 7863",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaiconsulate.ctu@mfa.go.th"
+      ],
+      "visa": [
+        "visa.ctu@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://chengdu.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://chengdu.thaiembassy.org/th/content/89749-general-information-2?cate=5d81af8215e39c2eb4004adc",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6ddd347daf3005965d28a5",
     "kind": "consulate-general",
     "name": "Royal Thai Consulate-General, Xiamen",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "Building No. 3, City Hotel Xiamen, No. 16 Hu Yuan Road, Xiamen, Fujian 361003, China",
+    "phone": "+86 592 202 7980",
+    "fax": "+86 592 205 8816",
     "emails": {
-      "general": [],
+      "general": [
+        "thaiconsulate.xmn@mfa.go.th"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://xiamen.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://xiamen.thaiembassy.org/",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6ddd477daf30063713a694",
     "kind": "consulate-general",
     "name": "Royal Thai Consulate-General, Qingdao",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "15th Floor, Units 1503–05, Shangri-La Center Tower, No. 9 Xianggang Zhong Road, Qingdao 266071, China",
+    "phone": "+86 532 6887 7038 / +86 532 6887 7039",
+    "fax": "+86 532 6887 7036",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "office.tao@mfa.go.th"
+      ],
+      "visa": [
+        "visa.tao@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://qingdao.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://qingdao.thaiembassy.org/cn/page/organization-detail?menu=5d83003215e39c04240048c8",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6ddd5f7daf30063713a695",
     "kind": "consulate-general",
     "name": "Royal Thai Consulate-General, Frankfurt",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "Kennedyallee 109, 60596 Frankfurt am Main, Germany",
+    "phone": "+49 69 698 68 0 (Consular) / +49 69 698 68 208 (Visa)",
+    "fax": "+49 69 698 68 228",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaiconsulate.fra@mfa.go.th",
+        "info@thaikonfrankfurt.de"
+      ],
+      "visa": [
+        "visa@thaikonfrankfurt.de"
+      ]
     },
-    "sourceUrl": "https://frankfurt.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://frankfurt.thaiembassy.org/de/page/kontakt?menu=5f965499881c8964000b1243",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6ddd817daf300634560e64",
     "kind": "consulate-general",
     "name": "Royal Thai Consulate-General, Munich",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "Törringstraße 20, 81675 München, Germany",
+    "phone": "+49 89 944 677 0 (Chancery) / +49 89 944 677 112 (Visa)",
+    "fax": "+49 89 944 677 107 (Chancery) / +49 89 944 677 115 (Consular)",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaiconsulate.muc@mfa.go.th"
+      ],
+      "visa": [
+        "visa.muc@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://munich.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://munich.thaiembassy.org/de/page/kontakt",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6dde447daf3005921229e7",
     "kind": "consulate-general",
     "name": "Royal Thai Consulate-General, Kolkata",
-    "address": "",
-    "phone": "",
+    "address": "Unit 20/2, 19th Floor, Acropolis Business Towers, 1858/1 Rajdanga Main Road, Kolkata 700 107, India",
+    "phone": "+91 33 4501 8063 (Chancery) / +91 33 2440 7836 (Consular and Visa)",
     "fax": "",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaiconsulate.ccu@mfa.go.th"
+      ],
+      "visa": [
+        "thaivisa.ccu@gmail.com"
+      ]
     },
-    "sourceUrl": "https://kolkata.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://kolkata.thaiembassy.org/en/page/17894-address?menu=6757cb0d698d3c7ee175e773",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6ddf0d7daf3005bc06a546",
     "kind": "consulate-general",
     "name": "Royal Thai Consulate-General, Mumbai",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "12th Floor, Express Towers, Barrister Rajni Patel Marg, Nariman Point, Mumbai 400 021, India",
+    "phone": "+91 22 47129933 (General) / +91 22 47129931 (Visa)",
+    "fax": "+91 22 47129934",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "rtcgmubd@gmail.com"
+      ],
+      "visa": [
+        "thaiconsularmumbai@gmail.com"
+      ]
     },
-    "sourceUrl": "https://mumbai.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://mumbai.thaiembassy.org/en/page/17260-location-map-tel-email?menu=5d750be415e39c0a7c001f3a",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6ddf6f7daf30065a1ba693",
     "kind": "consulate-general",
     "name": "Royal Thai Consulate-General, Chennai",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "No. 116, Chamiers Road, Nandanam, Chennai 600 035, India",
+    "phone": "+91 44 4230 0730 / +91 44 4230 0740 / +91 44 4230 0760 / +91 44 4230 0780",
+    "fax": "+91 44 4202 0900",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaiconsulate.cnn@mfa.go.th"
+      ],
+      "visa": [
+        "enquiries.v26@outlook.com"
+      ]
     },
-    "sourceUrl": "https://chennai.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://chennai.thaiembassy.org/en/page/45090-location-map-tel-email",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6ddfa07daf3005ab643124",
     "kind": "consulate-general",
     "name": "Royal Thai Consulate-General, Osaka",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "4th Floor, Bangkok Bank Building, 1-9-16 Kyutaro-machi, Chuo-ku, Osaka 541-0056, Japan",
+    "phone": "+81 6 6262 9226 / +81 6 6262 9227",
+    "fax": "+81 6 6262 9228",
     "emails": {
       "general": [],
-      "visa": []
+      "visa": [
+        "visa.osa@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://osaka.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://osaka.thaiembassy.org/en/page/enquiries-3?menu=680204329a74a41821723132",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6ddfc07daf30060a063392",
     "kind": "consulate-general",
     "name": "Royal Thai Consulate-General, Fukuoka",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "2nd Floor, Dai Ichi Myojo, 4-1-37 Tenjin, Chuo-ku, Fukuoka 810-0001, Japan",
+    "phone": "+81 92 739 9088 (Office) / +81 92 739 9090 (Consular and Visa)",
+    "fax": "+81 92 739 9089 (Office) / +81 92 739 9091 (Consular)",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaiconsulate.fuk@mfa.go.th"
+      ],
+      "visa": [
+        "visa.fuk@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://fukuoka.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://fukuoka.thaiembassy.org/en/index",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6ddfdd7daf30060a063393",
     "kind": "consulate-general",
     "name": "Royal Thai Consulate-General, Savannakhet",
-    "address": "",
-    "phone": "",
+    "address": "No. 9 Road, Ban Huameuang N, Kaysone Phomvihane City, Savannakhet Province, Lao PDR",
+    "phone": "+856 41 212 370 / +856 41 212 373",
     "fax": "",
     "emails": {
-      "general": [],
+      "general": [
+        "thaiconsulate.svk@mfa.go.th"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://savannakhet.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://savannakhet.thaiembassy.org/th/page/104386-%E0%B8%95%E0%B8%B4%E0%B8%94%E0%B8%95%E0%B9%88%E0%B8%AD?menu=5d84a44c15e39c26b400450a",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6de0297daf30060a063395",
     "kind": "consulate-general",
     "name": "Royal Thai Consulate-General, Kota Bharu",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "4426 Jalan Tok Guru, 15400 Kota Bharu, Kelantan, Malaysia",
+    "phone": "+60 9 744 5266 / +60 9 748 2545 (Chancery) / +60 9 743 0640 (Consular)",
+    "fax": "+60 9 744 9801",
     "emails": {
-      "general": [],
+      "general": [
+        "thaiconsulate.kob@mfa.go.th"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://kotabharu.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://kotabharu.thaiembassy.org/th/page/17232-%E0%B8%97%E0%B8%B5%E0%B9%88%E0%B8%95%E0%B8%B1%E0%B9%89%E0%B8%87-%E0%B9%81%E0%B8%9C%E0%B8%99%E0%B8%97%E0%B8%B5%E0%B9%88-%E0%B9%82%E0%B8%97%E0%B8%A3%E0%B8%A8%E0%B8%B1%E0%B8%9E%E0%B8%97%E0%B9%8C-%E0%B8%AD%E0%B8%B5%E0%B9%80%E0%B8%A1%E0%B8%A5%E0%B9%8C?menu=5d75d58715e39c25a8002679",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6de04e7daf3005921229e8",
     "kind": "consulate-general",
     "name": "Royal Thai Consulate-General, Penang",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "No. 1, Jalan Tunku Abdul Rahman, 10350 Penang, Malaysia",
+    "phone": "+60 4 226 8029 / +60 4 226 9484 / +60 4 228 6784",
+    "fax": "+60 4 226 3121 / +60 4 226 2533",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaiconsulate.pen@gmail.com"
+      ],
+      "visa": [
+        "thaiconsulate.pen@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://penang.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://penang.thaiembassy.org/th/page/cate-3065-visa-requirement",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6de0687daf3005921229e9",
     "kind": "consulate-general",
     "name": "Royal Thai Consulate-General, Karachi",
-    "address": "",
-    "phone": "",
+    "address": "151 Main Khayaban-e-Hafiz, Phase VI, Defence Housing Authority, Karachi, Pakistan",
+    "phone": "+92 21 3585 5406–8 (Visa ext. 101)",
     "fax": "",
     "emails": {
-      "general": [],
+      "general": [
+        "thaiconsulate.khi@mfa.go.th"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://karachi.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://karachi.thaiembassy.org/",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6de0847daf300634560e66",
     "kind": "consulate-general",
     "name": "Royal Thai Consulate-General, Jeddah",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "Building No. 2920, Unit 1, Az Zubir Ibn Al Awam, Ash Sharafiyah, Jeddah 23218-8103, Saudi Arabia",
+    "phone": "+966 12 665 5317 (Visa ext. 100)",
+    "fax": "+966 12 284 4074",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "office.jed@mfa.go.th"
+      ],
+      "visa": [
+        "visa.jed@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://jeddah.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://jeddah.thaiembassy.org/en/page/list-of-diplomatic-officer?menu=63bc11ab6304926e6d2c83e3",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6de09e7daf300634560e67",
     "kind": "consulate-general",
     "name": "Royal Thai Consulate-General, Dubai",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "Villa 35, Al Jali Street, Community 366, Umm Suqeim 3, P.O. Box 51844, Dubai, United Arab Emirates",
+    "phone": "+971 4 348 9550 (Consular ext. 18, 31, 32)",
+    "fax": "+971 4 348 9066 (Office) / +971 4 348 8568 (Consular)",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "thaiconsulate.dxb@mfa.go.th"
+      ],
+      "visa": [
+        "thaidub@gmail.com"
+      ]
     },
-    "sourceUrl": "https://dubai.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://dubai.thaiembassy.org/en/page/85491-contact-us?menu=5d663d8115e39c3a38000431",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6de0df7daf300634560e68",
     "kind": "consulate-general",
     "name": "Royal Thai Consulate-General, Chicago",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "700 North Rush Street, Chicago, IL 60611-2504, USA",
+    "phone": "+1 312 664 3129 (Visa ext. 108)",
+    "fax": "+1 312 664 3230 (Office) / +1 312 219 8663 (Consular)",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "info.chi@mfa.go.th"
+      ],
+      "visa": [
+        "visa.chi@mfa.go.th"
+      ]
     },
-    "sourceUrl": "https://cgchicago.thaiembassy.org/",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://cgchicago.thaiembassy.org/en/page/contact-us?menu=621349d056c0e236ca7070d3",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6de1b87daf3005921229ed",
     "kind": "consulate-general",
     "name": "Royal Thai Consulate-General, Los Angeles",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "611 North Larchmont Boulevard, 2nd Floor, Los Angeles, CA 90004, USA",
+    "phone": "+1 323 962 9574",
+    "fax": "+1 323 962 2128",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "info@thaiconsulatela.org"
+      ],
+      "visa": [
+        "visa@thaiconsulatela.org"
+      ]
     },
-    "sourceUrl": "https://thaiconsulatela.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://thaiconsulatela.thaiembassy.org/en/page/contact-information",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6de1d27daf30060a063396",
     "kind": "consulate-general",
     "name": "Royal Thai Consulate-General, New York",
-    "address": "",
-    "phone": "",
+    "address": "351 East 52nd Street, New York, NY 10022, USA",
+    "phone": "+1 212 754 1770 (Visa ext. 308)",
     "fax": "",
     "emails": {
-      "general": [],
-      "visa": []
+      "general": [
+        "info@thaicgny.com"
+      ],
+      "visa": [
+        "visa@thaicgny.com"
+      ]
     },
-    "sourceUrl": "https://newyork.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://newyork.thaiembassy.org/en/page/contact-us?menu=61ea6a5c02ee0f253c028eb4",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   },
   {
     "id": "5d6de1ed7daf30060a063397",
     "kind": "consulate-general",
     "name": "Royal Thai Consulate-General, Ho Chi Minh",
-    "address": "",
-    "phone": "",
-    "fax": "",
+    "address": "77 Tran Quoc Thao Street, Xuan Hoa Ward, Ho Chi Minh City, Vietnam",
+    "phone": "+84 28 3932 7637 ext. 0",
+    "fax": "+84 28 3932 6002",
     "emails": {
-      "general": [],
+      "general": [
+        "thaiconsulate.hom@mfa.go.th"
+      ],
       "visa": []
     },
-    "sourceUrl": "https://hochiminh.thaiembassy.org",
-    "verifiedAt": "",
-    "status": "incomplete"
+    "sourceUrl": "https://hochiminh.thaiembassy.org/en/page/29143-contact-us-|-li%C3%AAn-l%E1%BA%A1c-v%E1%BB%9Bi-ch%C3%BAng-t%C3%B4i?menu=5d80ab3215e39c2fe800a716",
+    "verifiedAt": "2026-12-01",
+    "status": "verified"
   }
 ]

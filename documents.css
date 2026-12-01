@@ -77,6 +77,18 @@
   border: 1px solid #ccd8e6; border-radius: 7px; background: white; color: #17283b;
 }
 .hfd-loi-editor label[hidden] { display: none; }
+.hfd-loi-recipient-fields { display:grid;align-content:start;gap:12px;min-width:0; }
+.hfd-mission-summary {
+  display:grid;align-content:start;gap:7px;min-width:0;padding:12px;
+  border:1px solid var(--line);border-radius:8px;background:#f4f8fa;
+  color:var(--ink);font-size:12px;overflow-wrap:anywhere;
+}
+.hfd-mission-summary dl,.hfd-mission-summary dd { margin:0; }
+.hfd-mission-summary dl { display:grid;gap:5px; }
+.hfd-mission-summary dl > div { display:grid;grid-template-columns:minmax(75px,34%) minmax(0,1fr);gap:6px; }
+.hfd-mission-summary dt,.hfd-mission-summary small { color:#475569; }
+.hfd-mission-links { display:flex;align-items:center;gap:7px 12px;flex-wrap:wrap; }
+.hfd-mission-links:empty { display:none; }
 .hfd-loi-page { position: relative; font-family: Calibri, Arial, sans-serif; font-size:13px; box-sizing:border-box;width:800px;min-height:1132px;padding:48px 30px 36px; }
 .hfd-loi-page p{margin-bottom:12px}
 .hfd-loi-page .hfd-loi-letterhead{margin-bottom:24px}
