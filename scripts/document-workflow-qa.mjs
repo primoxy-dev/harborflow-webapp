@@ -48,11 +48,16 @@ try{
  await page.waitForFunction(()=>document.querySelector('#hfdDocSaveStatus')?.textContent==='บันทึกแล้ว',{}, {timeout:4000});
  await mount('oktb');assert.equal(await page.locator('#hfdIssueDate').inputValue(),'','Cleared issue date was reseeded');
  await mount('permit');assert.equal(await page.locator('.hfd-permit-settings').count(),1,'Permit details must be collapsible: '+await page.locator('#host').innerText());assert.equal(await page.locator('.hfd-permit-settings').getAttribute('open'),null);
- assert.equal(await page.locator('.hfd-permit-editor-table[open]').count(),0);assert.equal(await page.locator('[data-permit-person]').count(),0,'Name must not use adjacent select + input');
- await page.locator('#hfdPermitEditors').locator('..').locator('summary').first().click();await page.locator('[data-permit-table="on"] > summary').click();
+ assert.equal(await page.locator('[data-permit-group]').count(),7);assert.equal(await page.locator('[data-permit-table]').count(),1);
+ assert.equal(await page.locator('[data-permit-person]').count(),0,'Name must not use adjacent select + input');
+ await page.locator('[data-permit-group="medical"]').click();
+ assert.equal(await page.locator('[data-permit-table="medical"]').count(),1);
+ await page.locator('[data-permit-group="on"]').click();
  await page.locator('[data-permit-table="on"] [data-permit-name]').first().fill('DEMO');await page.getByRole('option').first().click();
  assert.equal(await page.locator('[data-permit-table="on"] [data-permit-name]').first().inputValue(),'DEMO CREW');
- await page.locator('[data-permit-add="on"]').click();assert.equal(await page.locator('[data-permit-table="on"]').getAttribute('open'),'');
+ await page.locator('[data-permit-add="on"]').click();
+ assert.equal(await page.locator('[data-permit-group="on"]').getAttribute('aria-pressed'),'true');
+ assert.equal(await page.locator('[data-permit-name="on"]').count(),2);
  for(const width of [390,768]){await page.setViewportSize({width,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'Page overflows at '+width);}
  await page.setViewportSize({width:1280,height:900});await mount('loi');assert.equal(await page.locator('.hfd-loi-settings').getAttribute('open'),null);
  await page.locator('#hfdLoiPerson').selectOption('');await page.waitForTimeout(1000);await page.locator('#hfdLoiPerson').selectOption(crewId);await page.waitForFunction(()=>document.querySelector('[data-loi-personal]')?.open);
@@ -78,11 +83,11 @@ try{
  await mount('permit');await page.locator('.hfd-permit-settings > summary').click();
  delayNextPost=true;await page.locator('#hfdIssueDate').fill('2031-01-01');
  while(!releasePost)await new Promise(r=>setTimeout(r,10));grant={role:'owner',crewView:true,crewEdit:true,visitorView:false,visitorEdit:false};releasePost();releasePost=null;
- await page.waitForFunction(()=>!document.querySelector('[data-permit-table="medical"]'));
- assert.equal(await page.locator('[data-permit-table="medical"]').count(),0,'Revoked Visitor editor remained accessible');
+ await page.waitForFunction(()=>!document.querySelector('[data-permit-group="medical"]'));
+ assert.equal(await page.locator('[data-permit-group="medical"]').count(),0,'Revoked Visitor editor remained accessible');
  grant={role:'owner',crewView:true,crewEdit:true,visitorView:true,visitorEdit:true};
  await mount('permit');grant={role:'owner',crewView:true,crewEdit:true,visitorView:false,visitorEdit:false};
- await page.locator('[data-download-permit]').click();await page.waitForFunction(()=>!document.querySelector('[data-permit-table="medical"]'),{}, {timeout:4000});
+ await page.locator('[data-download-permit]').click();await page.waitForFunction(()=>!document.querySelector('[data-permit-group="medical"]'),{}, {timeout:4000});
  grant={role:'owner',crewView:true,crewEdit:true,visitorView:true,visitorEdit:true};
  const out=path.join(root,'output/pdf/document-qa');await mkdir(out,{recursive:true});
  for(const type of ['oktb','permit','loi']){
