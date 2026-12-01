@@ -16,22 +16,28 @@
     const notice=(text,failed=false)=>{const n=host.querySelector('[data-hotel-message]');if(n){n.textContent=text;n.classList.toggle('hfo-alert',failed);}};
     function form(){
       const d=draft.data;
-      return '<form data-hotel-form class="hfo-hotel-form"><h4>'+ (draft.id?'Edit booking':'New booking')+'</h4><div class="hfo-form-grid">'+
+      return '<form data-hotel-form class="hfo-hotel-form" aria-labelledby="hfoHotelFormTitle">'+
+        '<header class="hfo-hotel-editor-head"><h4 id="hfoHotelFormTitle" tabindex="-1">'+(draft.id?'Edit booking':'New booking')+'</h4><button class="hfo-btn" type="button" data-hotel-close>Close</button></header>'+
+        '<div class="hfo-hotel-editor-body"><div class="hfo-hotel-editor-columns">'+
+        '<section class="hfo-hotel-editor-section"><h5>Hotel & contact</h5><div class="hfo-hotel-editor-grid">'+
         '<div class="hfo-hotel-search"><label class="hfo-field"><span>Hotel name *</span><input name="hotel" type="text" value="'+esc(d.hotel)+'" required maxlength="300" autocomplete="off" aria-label="Hotel name" aria-controls="hfo-hotel-results"></label><div id="hfo-hotel-results" class="hfo-hotel-results" role="listbox" hidden></div><small class="hfo-muted">Search hotel names, or enter one manually. Search data © OpenStreetMap contributors via Photon.</small></div>'+
         input('Address / location','address')+input('Hotel contact / telephone','contact')+input('Hotel email','email','email','maxlength="300" placeholder="reservations@example.com"')+
+        '</div></section><section class="hfo-hotel-editor-section"><div class="hfo-hotel-editor-section-head"><h5>Stay & rooms</h5><span class="hfo-hotel-nights"><output data-hotel-nights>'+nights(d)+'</output> <span data-hotel-night-label>Nights</span></span></div><div class="hfo-hotel-editor-grid">'+
         input('Check-in','checkIn','date')+input('Check-out','checkOut','date')+
-        '<label class="hfo-field"><span>Nights</span><output data-hotel-nights>'+nights(d)+'</output></label>'+
         '<label class="hfo-field"><span>Room type</span><select name="roomType"><option value="">Select room type</option>'+[...roomTypes,...(d.roomType&&!roomTypes.includes(d.roomType)?[d.roomType]:[])].map(v=>'<option value="'+esc(v)+'" '+(v===d.roomType?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>'+
         input('Number of rooms','rooms','number','min="1" max="1000" step="1"')+
         input('Rate per room / night','rate','number','min="0" step="0.01"')+
         input('Currency','currency','text','maxlength="3" pattern="[A-Z]{3}"')+
+        '</div></section><section class="hfo-hotel-editor-section"><h5>Booking details</h5><div class="hfo-hotel-editor-grid">'+
         input('Booking / confirmation reference','bookingRef')+
-        '<label class="hfo-field"><span>Booking status</span><select name="status">'+statuses.map(v=>'<option '+(v===d.status?'selected':'')+'>'+v+'</option>').join('')+'</select></label></div>'+
-        '<fieldset class="hfo-hotel-guests"><legend>Guests from this Service</legend>'+
-        (people.length?people.map(p=>'<label><input type="checkbox" name="personIds" value="'+esc(p.id)+'" '+(d.personIds?.includes(p.id)?'checked':'')+'> '+esc(p.name)+'</label>').join(''):'<p>Add people in the roster first, then reopen Hotel to select guests.</p>')+
-        '</fieldset><label class="hfo-field"><span>Notes / meals / special requests</span><textarea name="notes" maxlength="1000">'+esc(d.notes)+'</textarea></label>'+
-        '<p class="hfo-muted">Estimated room total: <strong data-hotel-total></strong> · excludes taxes and extras</p>'+
-        '<div class="hfo-actions"><button class="hfo-btn primary" type="submit">Save booking</button><button class="hfo-btn" type="button" data-hotel-close>Close</button></div></form>';
+        '<label class="hfo-field"><span>Booking status</span><select name="status">'+statuses.map(v=>'<option '+(v===d.status?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'+
+        '<label class="hfo-field hfo-hotel-wide"><span>Notes / meals / special requests</span><textarea name="notes" maxlength="1000">'+esc(d.notes)+'</textarea></label>'+
+        '</div></section><fieldset class="hfo-hotel-editor-section hfo-hotel-guests"><legend>Guests from this service</legend>'+
+        '<p class="hfo-hotel-guest-count"><output data-hotel-guest-count></output> selected</p><div class="hfo-hotel-guest-list">'+
+        (people.length?people.map(p=>'<label><input type="checkbox" name="personIds" value="'+esc(p.id)+'" '+(d.personIds?.includes(p.id)?'checked':'')+'><span>'+esc(p.name)+'</span></label>').join(''):'<p>Add people in the roster first, then reopen Hotel to select guests.</p>')+
+        '</div></fieldset></div></div>'+
+        '<footer class="hfo-hotel-editor-foot"><div><span>Estimated room total</span><strong data-hotel-total></strong><small>Excludes taxes and extras</small></div>'+
+        '<button class="hfo-btn primary" type="submit">Save booking</button></footer></form>';
     }
     function render(){
       host.innerHTML='<div class="hfo-toolbar"><div><h3>Hotel</h3><small class="hfo-muted">'+bookings.filter(b=>b.data.status!=='Cancelled').length+' active bookings</small></div>'+(editable&&!draft?'<button class="hfo-btn primary" data-hotel-add>+ Add hotel</button>':'')+'</div><p data-hotel-message role="status"></p>'+
@@ -51,6 +57,8 @@
       if(!draft)return;
       const d=draft.data,n=nights(d);
       host.querySelector('[data-hotel-nights]').textContent=String(n);
+      host.querySelector('[data-hotel-night-label]').textContent=n===1?'night':'nights';
+      host.querySelector('[data-hotel-guest-count]').textContent=String(host.querySelectorAll('[data-hotel-form] [name="personIds"]:checked').length);
       host.querySelector('[data-hotel-total]').textContent=d.rate&&d.rooms&&n?((Number(d.rate)*Number(d.rooms)*n).toLocaleString(undefined,{maximumFractionDigits:2})+' '+(d.currency||'')):'—';
     }
     function searchResults(items){
@@ -93,6 +101,7 @@
       else if(b.hasAttribute('data-hotel-close'))draft=null;
       else return;
       render();
+      host.querySelector('#hfoHotelFormTitle')?.focus();
     });
     host.addEventListener('submit',async event=>{
       if(!event.target.matches('[data-hotel-form]'))return;
