@@ -1,0 +1,86 @@
+#fpso-crew-desk {
+  container: fpso / inline-size;
+  min-width: 0;
+  color: var(--ink);
+  --workflow-accent-bg: var(--green-bg);
+}
+#fpso-crew-desk *, #fpso-crew-desk *::before, #fpso-crew-desk *::after { box-sizing: border-box; }
+#fpso-crew-desk [hidden] { display: none !important; }
+#fpso-crew-desk :is(h2,h3,p) { margin: 0; color: inherit; }
+#fpso-crew-desk h2 { font-size: 18px; line-height: 1.35; font-weight: 700; }
+#fpso-crew-desk h3 { font-size: 15px; line-height: 1.4; font-weight: 700; }
+#fpso-crew-desk small, #fpso-crew-desk .sub { font-size: 12px; color: var(--muted); }
+#fpso-crew-desk .work { min-width: 0; }
+#fpso-crew-desk .tabs { display: flex; flex-wrap: wrap; gap: 2px 14px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+#fpso-crew-desk button, #fpso-crew-desk input, #fpso-crew-desk select, #fpso-crew-desk textarea { font: inherit; color: inherit; max-width: 100%; }
+#fpso-crew-desk button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 10px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+#fpso-crew-desk button:hover { border-color: var(--teal); }
+#fpso-crew-desk button:disabled { opacity: .55; cursor: default; }
+#fpso-crew-desk .tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 12px 3px 9px; background: transparent; color: var(--muted); }
+#fpso-crew-desk .tabs button[aria-current="page"] { color: var(--teal); border-bottom-color: var(--teal); font-weight: 700; }
+#fpso-crew-desk button.primary { background: var(--teal); border-color: var(--teal); color: #fff; font-weight: 700; }
+#fpso-crew-desk button[aria-pressed="true"] { background: var(--workflow-accent-bg); color: var(--teal); border-color: var(--teal); }
+#fpso-crew-desk .pickers { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-bottom: 13px; }
+#fpso-crew-desk .pickers label { flex: 0 1 auto; }
+#fpso-crew-desk label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); min-width: 0; }
+#fpso-crew-desk :is(input,select,textarea) { border: 1px solid var(--line); border-radius: 7px; background: var(--card); padding: 7px 9px; min-width: 0; color: var(--ink); }
+#fpso-crew-desk textarea { resize: vertical; min-height: 79px; }
+#fpso-crew-desk .facts { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 13px; }
+#fpso-crew-desk .fact { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 6px 9px; border-radius: 7px; background: var(--card); border: 1px solid var(--line); font-size: 12px; }
+#fpso-crew-desk .fact b { color: var(--teal); }
+#fpso-crew-desk .split { display: grid; grid-template-columns: minmax(0,1fr) minmax(245px, 31%); align-items: start; gap: 13px; }
+#fpso-crew-desk .panel { padding: 0; min-width: 0; border-radius: 11px; background: var(--card); border: 1px solid var(--line); overflow: hidden; }
+#fpso-crew-desk .panel-top { padding: 12px; border-bottom: 1px solid var(--line); }
+#fpso-crew-desk .panel-body { padding: 12px; display: grid; gap: 10px; }
+#fpso-crew-desk .canvas { position: relative; background-color: var(--page); background-image: radial-gradient(var(--line) 1px,transparent 1px); background-size: 14px 14px; min-height: 320px; }
+#fpso-crew-desk .wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+#fpso-crew-desk .wire { fill: none; stroke: var(--muted); stroke-width: 1.5; pointer-events: none; }
+#fpso-crew-desk .wire.preview { stroke: var(--teal); stroke-dasharray: 4 4; }
+#fpso-crew-desk .node { position: absolute; width: clamp(115px,31%,180px); height: 61px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); box-shadow: 0 2px 6px #10213c12; }
+#fpso-crew-desk .node.selected { border-color: var(--teal); box-shadow: 0 0 0 2px var(--workflow-accent-bg); }
+#fpso-crew-desk .node button.node-main { width: 100%; height: 100%; border: 0; background: transparent; justify-content: flex-start; text-align: left; padding: 6px 9px; touch-action: pan-y; }
+#fpso-crew-desk .editing .node button.node-main { cursor: grab; touch-action: none; }
+#fpso-crew-desk .node button.node-main > span { min-width: 0; }
+#fpso-crew-desk .node b, #fpso-crew-desk .node small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#fpso-crew-desk .node b { font-size: 12px; }
+#fpso-crew-desk button.port { touch-action: none; position: absolute; z-index: 1; inset: 50% -9px auto auto; transform: translateY(-50%); min-width: 18px; width: 18px; height: 18px; padding: 0; background: var(--card); border: 2px solid var(--teal); border-radius: 50%; }
+#fpso-crew-desk button.port[aria-pressed="true"] { background: var(--teal); }
+#fpso-crew-desk .hint { padding: 8px 12px; border-top: 1px solid var(--line); }
+#fpso-crew-desk .badge { display: inline-block; padding: 3px 7px; border-radius: 5px; font-size: 11px; line-height: 1.4; background: var(--workflow-accent-bg); color: var(--teal); }
+#fpso-crew-desk .badge.done, #fpso-crew-desk .badge.confirmed { background: var(--green-bg); color: var(--teal); }
+#fpso-crew-desk .badge.pending { background: var(--amber-bg); color: var(--amber); }
+#fpso-crew-desk .rule { padding-left: 8px; border-left: 2px solid var(--teal); overflow-wrap: anywhere; }
+#fpso-crew-desk .edge-list { display: grid; gap: 5px; }
+#fpso-crew-desk .edge-list button { text-align: left; justify-content: flex-start; overflow-wrap: anywhere; }
+#fpso-crew-desk .rounds { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,205px),1fr)); gap: 8px; }
+#fpso-crew-desk .rounds button { display: grid; gap: 3px; text-align: left; justify-content: stretch; }
+#fpso-crew-desk .rounds b { color: var(--teal); }
+#fpso-crew-desk .roster { display: grid; grid-template-columns: minmax(170px, 30%) minmax(0,1fr); gap: 12px; align-items: start; }
+#fpso-crew-desk .people { display: grid; gap: 5px; }
+#fpso-crew-desk .people button { justify-content: flex-start; text-align: left; }
+#fpso-crew-desk .booking { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+#fpso-crew-desk .booking:last-child { border-bottom: 0; }
+#fpso-crew-desk .booking p { overflow-wrap: anywhere; }
+#fpso-crew-desk .feedback { min-height: 18px; margin-top: 8px; color: var(--teal); overflow-wrap: anywhere; font-size: 12px; }
+#fpso-crew-desk dialog { margin: auto; width: min(460px,calc(100% - 22px)); border: 1px solid var(--line); border-radius: 12px; padding: 0; background: var(--card); color: var(--ink); max-height: 88vh; }
+#fpso-crew-desk dialog::backdrop { background: #0c192ba6; }
+#fpso-crew-desk dialog form { padding: 13px; display: grid; gap: 10px; }
+#fpso-crew-desk .fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+#fpso-crew-desk .error { color: var(--amber); }
+@container fpso (max-width: 680px) {
+  #fpso-crew-desk .split, #fpso-crew-desk .roster { grid-template-columns: 1fr; }
+}
+@container fpso (max-width: 390px) {
+  #fpso-crew-desk .fields { grid-template-columns: 1fr; }
+  #fpso-crew-desk .tabs { gap: 0 6px; }
+  #fpso-crew-desk .tabs button { font-size: 12px; }
+}
+
+#fpso-crew-desk .intro { padding: 16px 18px; margin-bottom: 12px; }
+#fpso-crew-desk .intro p { margin-top: 4px; }
+#fpso-crew-desk :is(.bar, .actions) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#fpso-crew-desk .bar { justify-content: space-between; }
+#fpso-crew-desk .panel { border-radius: 10px; }
+#fpso-crew-desk .node .node-mark { color: var(--teal); font-size: 15px; flex: none; }
+#fpso-crew-desk button.port { box-shadow: 0 0 0 3px var(--card); }
+#fpso-crew-desk .tabs { margin-top: 0; }
