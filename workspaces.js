@@ -3,7 +3,7 @@
   const sidebar = document.getElementById('primaryNav');
   if (!sidebar) return;
   const groups = [
-    ['Operations', [['operations','Port Call Calendar','▦'],['allservices','Summary report','☷'],['readerdatabase','Reader data base','▧'],['handover','Operations Handover','✓'],['crewdetails',"Crew's details",'▤']]],
+    ['Operations', [['operations','Port Call Calendar','▦'],['allservices','Summary report','☷'],['readerdatabase','Reader data base','▧'],['handover','Operations Handover','✓'],['crewdetails',"Crew's details",'▤'],['fpsoworkflow','Work flow','↳']]],
     ['Quotation & Payments', [['commercial','Quotation / PDA / FDA','◫'],['pv','Payment Voucher','▧'],['price','Price Master','¤'],['approvals','Approvals','✓']]]
   ];
   const title = document.getElementById('title');
@@ -17,6 +17,7 @@
     approvals: empty('Approvals','ข้อมูลการอนุมัติภายในต้องลงชื่อเข้าใช้ · ช่วงทดลองให้เจ้าของอนุมัติเท่านั้น'),
     allservices: '<div class="panel" role="status">กำลังโหลด Summary report…</div>',
     handover: '<div class="panel" role="status">กำลังโหลด Operations Handover…</div>',
+    fpsoworkflow: '<div class="panel" role="status">กำลังโหลด Work flow…</div>',
     crewdetails: '<div class="panel" role="status">กำลังโหลดข้อมูลลูกเรือ…</div>',
     readerdatabase: '<div class="panel" role="status">Loading Reader data base…</div>'
   };
@@ -33,7 +34,7 @@
     for (const [id,label,icon] of items) {
       let parent = details;
       let breadcrumb = name;
-      if (id === 'handover' || id === 'crewdetails') {
+      if (['handover','crewdetails','fpsoworkflow'].includes(id)) {
         if (!fpso) {
           fpso = document.createElement('details');
           fpso.className = 'workspace-subgroup';
@@ -65,6 +66,13 @@
           const section = document.getElementById(id);
           void import('./operations-crew-details.mjs').then(module => module.openCrewDetails(section)).catch(() => {
             section.innerHTML='<div class="panel" role="alert">เปิดข้อมูลลูกเรือไม่สำเร็จ กรุณาลองอีกครั้ง</div>';
+          });
+        }
+        if (id === 'fpsoworkflow') {
+          document.getElementById('headerMonth').hidden = true;
+          const section = document.getElementById(id);
+          void import('./fpso-workflow.mjs').then(module => module.openWorkflow(section)).catch(() => {
+            section.innerHTML = '<div class="panel" role="alert">เปิด Work flow ไม่สำเร็จ กรุณาเลือกเมนูอีกครั้ง</div>';
           });
         }
         if(id==='readerdatabase') window.HarborFlowReaderDatabase?.open();
