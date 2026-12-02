@@ -1,9 +1,11 @@
+import {compareFvsbSchedules,readFvsbSchedule} from './fpso-schedule.mjs';
+
 const WORKFLOW_MARKUP = `
 <div id="fpso-crew-desk" lang="th">
   <section class="panel intro" aria-label="Crew change">
     <div class="bar">
-      <div><h2>วางแผนรอบเปลี่ยนลูกเรือ</h2><p class="sub">อู่ตะเภา (UTP) · รับตาราง จันทร์/พฤหัสบดี · เดินทาง อังคาร/ศุกร์</p></div>
-      <span class="badge pending">ข้อมูลจำลอง · บันทึกในเบราว์เซอร์นี้</span>
+      <div><h2>วางแผนรอบเปลี่ยนลูกเรือ</h2><p class="sub">อู่ตะเภา (UTP) · ทบทวนตารางทุกจันทร์และพฤหัสบดี</p></div>
+      <span class="badge pending" id="fpso-source-badge">ข้อมูลจำลอง · บันทึกในเบราว์เซอร์นี้</span>
     </div>
   </section>
   <div class="work">
@@ -99,10 +101,10 @@ export function openWorkflow(section) {
   }));
   const usesFlight = (home) => !['กรุงเทพฯ','ระยอง','ชลบุรี'].includes(home);
   function initialRound(date) {
-    const offset = monthRounds(date.slice(0,7)).indexOf(date) * 4;
+    const offset = Math.max(0,monthRounds(date.slice(0,7)).indexOf(date)) * 4;
     return {
-      nodes: defaults.map((node) => ({...node,status:at(date).getUTCDay() === 5 ? node.status : 'todo'})),
-      edges: structuredClone(edges), members:
+      nodes: defaults.map((node) => ({...node,status:!schedule && at(date).getUTCDay() === 5 ? node.status : 'todo'})),
+      edges: structuredClone(edges), members: schedule ? [] :
         Array.from({length:8}, (_, index) => ({
           id:staff[(offset + index) % staff.length].id,
           direction:index < 4 ? 'up' : 'down',
@@ -118,9 +120,16 @@ export function openWorkflow(section) {
   const today = new Intl.DateTimeFormat('sv-SE', {
     timeZone:'Asia/Bangkok', year:'numeric', month:'2-digit', day:'2-digit'
   }).format(new Date());
+  const scheduleKey = 'harborflow.fpso.schedule.v1';
+  let schedule;
+  try { schedule = JSON.parse(localStorage.getItem(scheduleKey)); }
+  catch { schedule = null; }
+  const shifts = month => schedule ? Object.keys(schedule.rounds).filter(date => date.startsWith(month)).sort() : monthRounds(month);
+  const suggestedRound = month => shifts(month).find(date => date >= today) || shifts(month)[0] || '';
   const month = today.slice(0,7);
-  const dates = monthRounds(month);
-  const data = {month,date:dates.find((date) => date >= today) || dates.at(-1),view:'flow',rounds:{}};
+  const data = {month,date:suggestedRound(month),view:'flow',rounds:{}};
+  let calendarDate = data.date || month + '-01';
+  let importSequence = 0;
   const storageKey = (date) => 'harborflow.fpso.work-flow.v1.' + date;
   function getRound(date) {
     let overrides = data.rounds[date];
@@ -171,28 +180,77 @@ export function openWorkflow(section) {
   }
   const taskBadge = (status) => `<span class="badge ${status}">${safe(taskStatus[status])}</span>`;
   const nodeBadge = (status) => `<span class="badge ${status}">${safe(nodeStatus[status])}</span>`;
-  const dateLine = (date) => `${at(date).getUTCDay() === 2 ? 'รอบอังคาร' : 'รอบศุกร์'} · ${shortDate(date)}`;
+  const dateLine = (date) => `รอบ ${shortDate(date)}`;
   const direction = (person) => person.direction === 'up' ? 'ขึ้นเรือ' : 'ลงเรือ';
   const options = (values, selectedValue) => Object.entries(values).map(([value, label]) =>
     `<option value="${safe(value)}" ${value === selectedValue ? 'selected' : ''}>${safe(label)}</option>`).join('');
   const field = (label,name,value,type = 'text',attributes = '') =>
     `<label>${label}<input name="${name}" type="${type}" value="${safe(value)}" ${attributes}></label>`;
   function renderPickers() {
-    const dates = monthRounds(data.month);
+    const dates = shifts(data.month);
+    const choices = Object.fromEntries(dates.map(date => [date,dateLine(date)]));
+    if (data.date && schedule?.changes[data.date] === 'removed') choices[data.date] = dateLine(data.date) + ' · รอบเดิม';
     pickers.innerHTML = `<div class="pickers">${field('เดือนปฏิบัติงาน','month',data.month,'month','min="2000-01" max="2099-12"')}
-      ${data.view !== 'calendar' ? `<label>รอบขึ้น–ลงเรือ<select name="round">${options(Object.fromEntries(dates.map((date) => [date,dateLine(date)])),data.date)}</select></label>` : ''}
+      ${data.view !== 'calendar' && Object.keys(choices).length ? `<label>รอบขึ้น–ลงเรือ<select name="round">${options(choices,data.date)}</select></label>` : ''}
       </div>`;
   }
+  const changeLabels = {added:'เพิ่มรอบ',removed:'หายจากฉบับใหม่',updated:'รายการเปลี่ยน'};
+  const movementText = round => `HO ${round.up} · HI ${round.down}`;
+
   function renderCalendar() {
-    const dates = monthRounds(data.month);
-    main.innerHTML = `<section class="panel"><div class="panel-top bar"><h2>รอบขึ้น–ลงเรือในเดือน</h2><span class="sub">${dates.length} รอบ</span></div>
-      <div class="panel-body rounds">${dates.map((date) => {
-        const r = getRound(date);
-        const done = r.nodes.filter((node) => node.status === 'done').length;
-        return `<button type="button" data-round="${date}"><b>${dateLine(date)}</b>
-          <span class="sub">ตารางลูกค้า · ${shortDate(plusDays(date,-1))}</span>
-          <span class="sub">${done} จาก ${r.nodes.length} ขั้นเสร็จ · ${r.members.length} คน</span></button>`;
-      }).join('')}</div></section>`;
+    const dates = shifts(data.month);
+    const first = data.month + '-01';
+    const offset = (at(first).getUTCDay() + 6) % 7;
+    const nextMonth = plusDays(first,32).slice(0,7);
+    const lastDay = Number(plusDays(nextMonth + '-01',-1).slice(-2));
+    const isCovered = schedule?.months.includes(data.month);
+    const selectedDay = calendarDate.startsWith(data.month) ? calendarDate : first;
+    const movements = schedule?.rounds[selectedDay];
+    const revision = schedule?.changes[selectedDay];
+    const previous = schedule?.previousCounts?.[selectedDay];
+    const currentRound = dates.includes(selectedDay);
+    const localChanges = Object.keys(schedule?.changes || {}).filter(date => date.startsWith(data.month)).length;
+    const reviewDay = date => [1,4].includes(at(date).getUTCDay());
+    const cells = Array.from({length:Math.ceil((offset + lastDay) / 7) * 7}, (_,index) => {
+      const day = index + 1 - offset;
+      if (day < 1 || day > lastDay) return '<span aria-hidden="true" class="schedule-empty"></span>';
+      const date = plusDays(first,day-1);
+      const movement = schedule?.rounds[date];
+      const change = schedule?.changes[date];
+      const sampleRound = !schedule && dates.includes(date);
+      const review = reviewDay(date);
+      const label = [shortDate(date),movement && movementText(movement),sampleRound && 'รอบตัวอย่าง',
+        review && 'ทบทวนตาราง',change && changeLabels[change]].filter(Boolean).join(' · ');
+      return `<button type="button" data-calendar-date="${date}" aria-label="${safe(label)}" aria-pressed="${date === selectedDay}" ${date === today ? 'aria-current="date"' : ''}>
+        <span class="schedule-day">${day}${review ? '<span class="schedule-dot" aria-hidden="true"></span>' : ''}</span>
+        ${movement ? `<span class="schedule-movement"><span>HO ${movement.up}</span><span>HI ${movement.down}</span></span>` : ''}
+        ${sampleRound ? '<span class="schedule-sample">ตัวอย่าง</span>' : ''}
+        ${change ? `<span class="schedule-change" data-change="${change}" aria-hidden="true">${{added:'+',removed:'−',updated:'~'}[change]}</span>` : ''}
+      </button>`;
+    }).join('');
+    main.innerHTML = `<section class="panel"><div class="panel-top bar schedule-header">
+      <div><h2>รอบขึ้น–ลงเรือในเดือน</h2><p class="sub">REGULAR FVSB OPERATIONS PERSONNEL</p></div>
+      <label class="schedule-import"><span>${schedule ? 'นำเข้า Excel ฉบับใหม่' : 'นำเข้าตาราง Excel'}</span>
+        <input type="file" name="fvsb-schedule" accept=".xlsx"></label></div>
+      <div class="panel-body">
+        <div class="bar schedule-summary"><div>${schedule
+          ? `<strong>ฉบับ ${shortDate(schedule.revision)}</strong><p class="sub">${safe(schedule.source)}</p>`
+          : '<strong>ยังไม่มีตาราง Excel</strong><p class="sub">รอบที่แสดงเป็นตัวอย่าง</p>'}</div>
+          <span class="badge">${dates.length} ${schedule ? 'วันมีรอบ' : 'รอบตัวอย่าง'}${localChanges ? ` · เปลี่ยน ${localChanges} วัน` : ''}</span></div>
+        ${schedule && !isCovered ? '<p class="sub">เดือนนี้อยู่นอกช่วงวันที่ของไฟล์ล่าสุด</p>' : ''}
+        <div class="schedule-legend sub"><span><span class="schedule-dot" aria-hidden="true"></span> ทบทวนตาราง (จันทร์ / พฤหัสบดี)</span>
+          ${schedule ? '<span>HO / HI ตามรหัสในไฟล์</span>' : ''}
+          ${localChanges ? '<span>+ เพิ่ม · − หาย · ~ เปลี่ยน</span>' : ''}</div>
+        <div class="schedule-grid" aria-label="ปฏิทินเดือน">
+          ${['จ.','อ.','พ.','พฤ.','ศ.','ส.','อา.'].map(day => `<span class="schedule-weekday" aria-hidden="true">${day}</span>`).join('')}${cells}
+        </div>
+        <div class="schedule-detail bar"><div><h3>${shortDate(selectedDay)}</h3><p class="sub">
+          ${movements ? movementText(movements) : currentRound ? 'รอบตัวอย่าง' : revision === 'removed' ? 'ฉบับล่าสุดไม่มีรอบในวันนี้' : 'ไม่มีรอบในวันนี้'}
+          ${reviewDay(selectedDay) ? ' · วันทบทวนตาราง' : ''}</p>
+          ${previous ? `<p class="sub">ฉบับก่อน ${movementText(previous)}</p>` : ''}
+          ${revision ? `<span class="badge pending">${changeLabels[revision]}</span>` : ''}</div>
+          ${currentRound || revision === 'removed' ? `<button type="button" class="primary" data-round="${selectedDay}">${currentRound ? 'เปิด Flow รอบนี้' : 'เปิด Flow เดิม'}</button>` : ''}</div>
+      </div></section>`;
   }
   function renderFlow(r) {
     const crew = members(r);
@@ -205,9 +263,10 @@ export function openWorkflow(section) {
         ${icon(nodeTypes[node.type][1])}<span><b>${safe(node.title)}</b><small>${nodeStatus[node.status]}</small></span></button>
       ${editing ? `<button type="button" class="port" data-action="port" data-id="${node.id}" aria-pressed="${source === node.id}" aria-label="เชื่อมจาก ${safe(node.title)}"></button>` : ''}</div>`).join('');
     main.innerHTML = `<div class="facts">
-      <div class="fact">${icon('mail')} ตารางลูกค้า <b>${shortDate(plusDays(data.date,-1))}</b></div>
+      <div class="fact">${icon('mail')} ${schedule ? 'ตารางฉบับ' : 'ตารางลูกค้า'} <b>${shortDate(schedule?.revision || plusDays(data.date,-1))}</b></div>
       <div class="fact">${icon('clock-3')} เดินทาง <b>${shortDate(data.date)}</b></div>
-      <div class="fact">${icon('users')} <b>${crew.filter((p) => p.direction === 'up').length} ขึ้น · ${crew.filter((p) => p.direction === 'down').length} ลง</b></div>
+      ${schedule?.rounds[data.date] ? `<div class="fact"><b>${movementText(schedule.rounds[data.date])}</b> ตาม Excel</div>` : ''}
+      <div class="fact">${icon('users')} <b>${crew.filter((p) => p.direction === 'up').length} ขึ้น · ${crew.filter((p) => p.direction === 'down').length} ลง</b> ในรายการจัดงาน</div>
     </div><div class="split"><section class="panel">
       <div class="bar panel-top"><div><h2>ขั้นตอนรอบงาน</h2><p class="sub">เสร็จแล้ว ${done} จาก ${r.nodes.length} ขั้น</p></div>
       <div class="actions">
@@ -271,13 +330,15 @@ export function openWorkflow(section) {
         </div></section>` : ''}</div>`;
   }
   function render() {
-    const r = round();
+    const r = data.date ? round() : null;
     root.querySelectorAll('.tabs button').forEach((button) => {
       if (button.dataset.workflowView === data.view) button.setAttribute('aria-current','page');
       else button.removeAttribute('aria-current');
     });
     renderPickers();
+    find('#fpso-source-badge').textContent = schedule ? 'ตาราง Excel · บันทึกในเบราว์เซอร์นี้' : 'ข้อมูลจำลอง · บันทึกในเบราว์เซอร์นี้';
     if (data.view === 'calendar') renderCalendar();
+    else if (!r) main.innerHTML = '<section class="panel panel-body"><p>เดือนนี้ไม่มีรอบในตาราง</p><div><button type="button" data-workflow-view="calendar">เปิดปฏิทินเดือน</button></div></section>';
     else if (data.view === 'crew') renderCrew(r);
     else renderFlow(r);
 
@@ -321,10 +382,10 @@ export function openWorkflow(section) {
     }
     canvas.querySelector('svg g').innerHTML = lines.join('');
   }
-  new ResizeObserver(() => arrange(motion?.round || round())).observe(main);
+  new ResizeObserver(() => { if (data.date) arrange(motion?.round || round()); }).observe(main);
   let submitDialog;
   let deleteDialog;
-  function popup(title, context, fields, submit, remove, outlook = false) {
+  function popup(title, context, fields, submit, remove, outlook = false, saveLabel = 'บันทึก') {
     lastTrigger = document.activeElement;
     submitDialog = submit;
     deleteDialog = remove;
@@ -334,7 +395,7 @@ export function openWorkflow(section) {
         <div>${remove ? '<button type="button" data-action="delete">ลบเส้นเชื่อม</button>' : ''}</div>
         <div class="actions"><button type="button" data-action="close">ยกเลิก</button>
           ${outlook ? '<button type="submit" name="outlook">เปิดใน Outlook</button>' : ''}
-          <button class="primary" type="submit">บันทึก</button></div>
+          <button class="primary" type="submit">${safe(saveLabel)}</button></div>
       </div></form>`;
     dialog.showModal();
 
@@ -477,11 +538,58 @@ export function openWorkflow(section) {
     selected = 'eligibility';
     personId = '';
   }
+  async function stageSchedule(input) {
+    const file = input.files[0];
+    if (!file) return;
+    input.value = '';
+    const sequence = ++importSequence;
+    save('กำลังอ่านตาราง Excel…');
+    try {
+      const parsed = await readFvsbSchedule(file);
+      if (sequence !== importSequence) return;
+      if (data.view !== 'calendar') return;
+      const changes = compareFvsbSchedules(schedule,parsed);
+      const totals = Object.values(changes);
+      const labels = Object.entries(changeLabels).map(([key,label]) => `${label} ${totals.filter(change => change === key).length} วัน`);
+      const previousCounts = Object.fromEntries(Object.keys(changes).flatMap(date => {
+        const before = schedule?.rounds[date];
+        return before ? [[date,{up:before.up,down:before.down}]] : [];
+      }));
+      const fileDate = file.name.match(/Updated\s+(\d{1,2})\s+([a-z]+)\s+(\d{4})/i);
+      const timestamp = fileDate ? Date.parse(`${fileDate[1]} ${fileDate[2]} ${fileDate[3]} UTC`) : NaN;
+      const date = Number.isFinite(timestamp) ? iso(new Date(timestamp)) : today;
+      save();
+      popup('ตรวจตารางก่อนนำเข้า',file.name,
+        field('วันที่ของตารางฉบับนี้','revision',date,'date','required min="2000-01-01" max="2099-12-31"') +
+        `<p class="sub">${parsed.months.length} เดือน · ${Object.keys(parsed.rounds).length} วันที่มี HO หรือ HI</p>` +
+        (schedule ? `<p class="sub">${labels.join(' · ')}</p>` : '<p class="sub">ใช้ฉบับนี้เป็นฐานเปรียบเทียบสำหรับครั้งถัดไป</p>'),
+        ({revision}) => {
+          if (schedule && revision < schedule.revision) return {error:'วันที่ของไฟล์เก่ากว่าฉบับที่ใช้อยู่'};
+          const next = {...parsed,changes,previousCounts,revision,source:file.name};
+          try { localStorage.setItem(scheduleKey,JSON.stringify(next)); }
+          catch { return {error:'บันทึกตารางในเบราว์เซอร์ไม่ได้ ตารางฉบับเดิมยังใช้งานได้'}; }
+          schedule = next;
+          if (!schedule.months.includes(data.month)) {
+            data.month = schedule.months.find(month => month >= today.slice(0,7)) || schedule.months.at(-1);
+          }
+          changeRound(suggestedRound(data.month));
+          calendarDate = data.date || data.month + '-01';
+          return {message:'ใช้ตาราง Excel ฉบับใหม่แล้ว'};
+        },null,false,'ใช้ตารางฉบับนี้');
+    } catch (error) {
+      if (sequence === importSequence) save(error.message || 'อ่านตาราง Excel ไม่สำเร็จ');
+    }
+  }
   root.addEventListener('change', (event) => {
     const {name,value} = event.target;
+    if (name === 'fvsb-schedule') {
+      void stageSchedule(event.target);
+      return;
+    }
     if (name === 'month' && event.target.validity.valid && /^\d{4}-\d{2}$/.test(value)) {
       data.month = value;
-      changeRound(monthRounds(value)[0]);
+      changeRound(suggestedRound(value));
+      calendarDate = data.date || value + '-01';
     } else if (name === 'round') changeRound(value);
     else return;
     render();
@@ -494,7 +602,13 @@ export function openWorkflow(section) {
       suppressClick = false;
       return;
     }
-    const {workflowView:view,id,action,round:date} = button.dataset;
+    const {workflowView:view,id,action,round:date,calendarDate:day} = button.dataset;
+    if (day) {
+      calendarDate = day;
+      renderCalendar();
+      find(`[data-calendar-date="${day}"]`)?.focus();
+      return;
+    }
     if (view || date) {
       if (date) changeRound(date);
       data.view = view || 'flow';
@@ -503,11 +617,15 @@ export function openWorkflow(section) {
       save();
       return;
     }
+    if (action === 'close') {
+      dialog.close();
+      return;
+    }
+    if (!data.date) return;
     const r = round();
     const node = r.nodes.find((entry) => entry.id === selected);
     const person = members(r).find((entry) => entry.id === personId);
     switch (action) {
-      case 'close': dialog.close(); break;
       case 'delete':
         deleteDialog?.();
         dialog.close();
