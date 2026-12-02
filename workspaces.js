@@ -81,11 +81,11 @@
   const marketing=sidebar.querySelector('[data-view="marketing"]');
   const business=document.createElement('div'); business.className='group'; business.textContent='Business Development';
   const last=sidebar.querySelectorAll('.workspace-group')[1]; last.after(business); business.after(marketing);
-  let request=0, reportData=null, selectedJobId='', selectedYear='', selectedMonth='', linked={people:[],trips:[]}, currentReport=null;
+  let request=0, reportData=null, selectedJobId='', selectedYear='', selectedMonth='', linked={}, currentReport=null;
   let reportFormat='pdf';
   const reportSection=document.getElementById('allservices');
-  const reportApi=async(action,jobId)=>{
-    const response=await fetch('/api/operations?'+new URLSearchParams({action,...(jobId ? {jobId} : {})}),{credentials:'same-origin',cache:'no-store'});
+  const reportApi=async(action,parameters={})=>{
+    const response=await fetch('/api/operations?'+new URLSearchParams({action,...parameters}),{credentials:'same-origin',cache:'no-store'});
     const result=await response.json().catch(()=>({}));
     if(!response.ok)throw Object.assign(Error(result.error||'โหลดข้อมูลไม่ได้ กรุณาลองใหม่'),{status:response.status});
     return result;
@@ -132,13 +132,18 @@
     reportSection.querySelector('[data-report-format]').value=reportFormat;
   }
   async function loadLinked(own){
-    linked={people:[],trips:[]};
+    linked={};
     if(reportData?.public)return;
-    const grant=reportData.grant||{};
-    const calls=[];
-    if(grant.crewView||grant.visitorView)calls.push(reportApi('people',selectedJobId).then(data=>{if(own===request)linked.people=data.people||[];}));
-    if(grant.crewView&&grant.visitorView)calls.push(reportApi('trips',selectedJobId).then(data=>{if(own===request)linked.trips=data.trips||[];}));
-    await Promise.allSettled(calls);
+    const jobId=selectedJobId;
+    const result={items:new Map(),itemFailures:new Set()};
+    const calls=window.HarborFlowSummaryReport.itemServices(reportData,jobId).map(service=>
+      reportApi('provisionItems',{serviceId:service.id}).then(data=>result.items.set(service.id,data.items||[]))
+        .catch(()=>result.itemFailures.add(service.id))
+    );
+    if(reportData?.grant?.crewView)calls.push(reportApi('people',{jobId})
+      .then(data=>{result.people=data.people||[];}).catch(()=>{result.crewLoadFailed=true;}));
+    await Promise.all(calls);
+    if(own===request)linked=result;
   }
   async function chooseJob(jobId){
     if(!reportData?.jobs?.some(job=>job.id===jobId))return;
@@ -172,7 +177,7 @@
     finally{if(own===request)download.disabled=false;}
   });
   async function loadReport(){
-    const own=++request;reportData=null;currentReport=null;linked={people:[],trips:[]};reportSection.innerHTML=views.allservices;
+    const own=++request;reportData=null;currentReport=null;linked={};reportSection.innerHTML=views.allservices;
     try{
       let data;
       try{data=await reportApi('state');}
