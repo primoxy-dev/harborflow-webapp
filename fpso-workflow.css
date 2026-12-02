@@ -52,9 +52,30 @@
 #fpso-crew-desk .rule { padding-left: 8px; border-left: 2px solid var(--teal); overflow-wrap: anywhere; }
 #fpso-crew-desk .edge-list { display: grid; gap: 5px; }
 #fpso-crew-desk .edge-list button { text-align: left; justify-content: flex-start; overflow-wrap: anywhere; }
-#fpso-crew-desk .rounds { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,205px),1fr)); gap: 8px; }
-#fpso-crew-desk .rounds button { display: grid; gap: 3px; text-align: left; justify-content: stretch; }
-#fpso-crew-desk .rounds b { color: var(--teal); }
+#fpso-crew-desk .schedule-import { position: relative; display: inline-grid; place-items: center; padding: 8px 11px; background: var(--teal); color: #fff; border-radius: 7px; font-weight: 700; overflow: hidden; }
+#fpso-crew-desk .schedule-import:focus-within { outline: 2px solid var(--teal); outline-offset: 2px; }
+#fpso-crew-desk .schedule-import input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+#fpso-crew-desk .schedule-summary p { overflow-wrap: anywhere; }
+#fpso-crew-desk .schedule-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+#fpso-crew-desk .schedule-dot { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--amber); }
+#fpso-crew-desk .schedule-grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px; }
+#fpso-crew-desk .schedule-weekday { padding: 2px; text-align: center; color: var(--muted); font-size: 12px; }
+#fpso-crew-desk .schedule-empty { border-radius: 6px; background: var(--page); }
+#fpso-crew-desk .schedule-grid button { position: relative; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 4px; min-width: 0; min-height: 56px; padding: 5px; font-size: 12px; text-align: left; }
+#fpso-crew-desk .schedule-day { display: flex; align-items: center; gap: 5px; font-weight: 700; }
+#fpso-crew-desk .schedule-grid [aria-current="date"] .schedule-day { color: var(--teal); }
+#fpso-crew-desk .schedule-movement { display: flex; flex-wrap: wrap; gap: 0 5px; color: var(--teal); font-size: 11px; font-weight: 650; }
+#fpso-crew-desk .schedule-sample { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#fpso-crew-desk .schedule-change { position: absolute; top: 3px; right: 4px; color: var(--amber); font-weight: 700; }
+#fpso-crew-desk .schedule-change[data-change="added"] { color: var(--teal); }
+#fpso-crew-desk .schedule-detail { margin-top: 3px; padding: 11px; border-radius: 8px; background: var(--page); }
+@container fpso (max-width: 440px) {
+  #fpso-crew-desk .schedule-grid { gap: 3px; }
+  #fpso-crew-desk .schedule-grid button { padding: 4px 3px; min-height: 60px; }
+  #fpso-crew-desk .schedule-change { top: 2px; right: 2px; }
+  #fpso-crew-desk .schedule-movement { flex-direction: column; line-height: 1.2; white-space: nowrap; }
+  #fpso-crew-desk .schedule-grid .schedule-dot { width: 5px; height: 5px; }
+}
 #fpso-crew-desk .roster { display: grid; grid-template-columns: minmax(170px, 30%) minmax(0,1fr); gap: 12px; align-items: start; }
 #fpso-crew-desk .people { display: grid; gap: 5px; }
 #fpso-crew-desk .people button { justify-content: flex-start; text-align: left; }
