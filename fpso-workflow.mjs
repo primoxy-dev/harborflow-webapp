@@ -1,0 +1,620 @@
+const WORKFLOW_MARKUP = `
+<div id="fpso-crew-desk" lang="th">
+  <section class="panel intro" aria-label="Crew change">
+    <div class="bar">
+      <div><h2>วางแผนรอบเปลี่ยนลูกเรือ</h2><p class="sub">อู่ตะเภา (UTP) · รับตาราง จันทร์/พฤหัสบดี · เดินทาง อังคาร/ศุกร์</p></div>
+      <span class="badge pending">ข้อมูลจำลอง · บันทึกในเบราว์เซอร์นี้</span>
+    </div>
+  </section>
+  <div class="work">
+    <nav class="tabs" aria-label="มุมมอง">
+      <button type="button" data-workflow-view="flow">Flow รอบงาน</button>
+      <button type="button" data-workflow-view="calendar">ปฏิทินเดือน</button>
+      <button type="button" data-workflow-view="crew">ลูกเรือและงานจอง</button>
+    </nav>
+    <div id="fpso-pickers"></div>
+    <div id="fpso-main"></div>
+    <div class="feedback" role="status" id="fpso-feedback"></div>
+  </div>
+  <dialog id="fpso-dialog" aria-labelledby="fpso-dialog-title"></dialog>
+</div>
+`;
+
+export function openWorkflow(section) {
+  if (section.querySelector('#fpso-crew-desk')) return;
+  if (!document.getElementById('harborflow-fpso-workflow-style')) {
+    const link = document.createElement('link');
+    link.id = 'harborflow-fpso-workflow-style';
+    link.rel = 'stylesheet';
+    link.href = new URL('./fpso-workflow.css', import.meta.url);
+    document.head.append(link);
+  }
+  section.innerHTML = WORKFLOW_MARKUP;
+  const root = section.querySelector('#fpso-crew-desk');
+  const find = (selector) => root.querySelector(selector);
+  const pickers = find('#fpso-pickers');
+  const main = find('#fpso-main');
+  const dialog = find('#fpso-dialog');
+  const feedback = find('#fpso-feedback');
+  const markers = {mail:'✉', users:'▤', 'shield-check':'✓', luggage:'▧', 'list-checks':'☷', helicopter:'↕', 'git-branch':'◇', 'arrow-right':'→'};
+  const icon = (name) => markers[name] ? `<span class="node-mark" aria-hidden="true">${markers[name]}</span>` : '';
+  const safe = (value = '') => String(value).replace(/[&<>"']/g, (char) => ({
+    '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+  })[char]);
+  const iso = (date) => date.toISOString().slice(0, 10);
+  const at = (date) => new Date(date + 'T12:00:00Z');
+  const plusDays = (date, days) => iso(new Date(at(date).valueOf() + days * 86400000));
+  const shortDate = (date) => new Intl.DateTimeFormat('th-TH-u-ca-gregory', {
+    weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC'
+  }).format(at(date));
+  function monthRounds(month) {
+    const dates = [];
+    for (let date = month + '-01'; date.startsWith(month); date = plusDays(date, 1)) {
+      if ([2,5].includes(at(date).getUTCDay())) dates.push(date);
+    }
+    return dates;
+  }
+  const taskTypes = {
+    hotel: {title:'โรงแรม', icon:'bed-double', fields:['โรงแรม / ประเภทห้อง','วันที่เช็กอิน','วันที่เช็กเอาต์','เลขอ้างอิง / รายละเอียดห้อง']},
+    flight: {title:'ตั๋วเครื่องบิน', icon:'plane', fields:['เส้นทาง / เที่ยวบิน','วันที่เดินทาง','เวลาท้องถิ่น','PNR / รายละเอียด']},
+    medical: {title:'ตรวจสุขภาพ', icon:'heart-pulse', fields:['สถานพยาบาล','วันนัด','เวลานัด','เลขนัด / รายละเอียด']},
+    training: {title:'อบรม', icon:'graduation-cap', fields:['หลักสูตร / ผู้จัด','วันเริ่มอบรม','เวลานัด','เลขนัด / สถานที่']},
+    ride: {title:'รถรับ–ส่ง', icon:'car-front', fields:['จุดรับ → จุดส่ง','วันรับ–ส่ง','เวลารับ','รถ / คนขับ / เลขอ้างอิง']}
+  };
+  const taskKeys = Object.keys(taskTypes);
+  const nodeTypes = {
+    inbox:['รับตารางลูกค้า','mail'], roster:['ตรวจรายชื่อขึ้น–ลง','users'],
+    eligibility:['เช็กสุขภาพและอบรม','shield-check'], logistics:['จัดที่พักและเดินทาง','luggage'],
+    manifest:['ยืนยันรายชื่อส่งลูกค้า','list-checks'], departure:['ขึ้น–ลงเรือผ่าน UTP','helicopter'],
+    custom:['งานเพิ่มเติม','git-branch']
+  };
+  const defaults = [
+    {id:'inbox',x:.03,y:23,status:'done',note:'ตรวจวันบิน สถานที่ และจำนวนที่นั่งจากตารางล่าสุดของลูกค้า'},
+    {id:'roster',x:.99,y:23,status:'done',note:'ระบุผู้ขึ้นเรือและลงเรือ รวมถึงผู้เดินทางภายนอก'},
+    {id:'eligibility',x:.03,y:124,status:'pending',note:'ตรวจวันหมดอายุของเอกสารขาขึ้น และติดตามรายการที่หมดอายุหรือยังไม่ระบุวัน'},
+    {id:'logistics',x:.99,y:124,status:'pending',note:'จัดโรงแรมและตั๋วตามรายบุคคล แล้วนัดรถตามจุดรับและเวลาเดินทาง'},
+    {id:'manifest',x:.03,y:225,status:'todo',note:'ตรวจรายการค้างก่อนยืนยันรายชื่อกับลูกค้า'},
+    {id:'departure',x:.99,y:225,status:'todo',note:'บันทึกการขึ้นและลงเรือตามรายชื่อที่เดินทางจริง'}
+  ].map((node) => ({...node, type:node.id, title:nodeTypes[node.id][0]}));
+  const edges = [
+    {id:'e1',from:'inbox',to:'roster',rule:'all',note:''},
+    {id:'e2',from:'roster',to:'eligibility',rule:'all',note:''},
+    {id:'e3',from:'eligibility',to:'logistics',rule:'clear',note:'ตรวจวันหมดอายุเทียบกับวันขึ้นเรือ'},
+    {id:'e4',from:'logistics',to:'manifest',rule:'booked',note:''},
+    {id:'e5',from:'manifest',to:'departure',rule:'all',note:''}
+  ];
+  const rules = {
+    all:'ดำเนินการตามลำดับ',
+    due:'เป็นขาขึ้น และต้องตรวจสุขภาพหรืออบรม',
+    clear:'ขาขึ้นมีเอกสารที่ใช้ได้ หรือเป็นขาลง',
+    booked:'รายการเดินทางที่จำเป็นยืนยันครบ'
+  };
+  const nodeStatus = {todo:'ยังไม่เริ่ม',pending:'กำลังดำเนินการ',done:'เสร็จแล้ว'};
+  const taskStatus = {todo:'รอจัดงาน',pending:'รอยืนยัน',confirmed:'ยืนยันแล้ว',skip:'ไม่ต้องจัด'};
+  const names = ['ณัฐพล','ศุภชัย','พิมพ์ชนก','ธีรภัทร','วรากร','ชลธิชา','กิตติพงศ์','อรทัย','ภาณุ','สุเมธ','สุพัตรา','ปรีชา','ศิริพร','ศรัณย์','วิภา','ธนา','มาลินี','กรวิชญ์','ปกรณ์','รัชนี','นภัส','อาทร','สุภาวดี','วีรพล','บุษบา','นรินทร์','มณีรัตน์','ชาญชัย','ปราณี','นนท์','พัชรา','พงศธร','อรพรรณ','คมสัน','ขวัญใจ','อนุชา','จารุวรรณ','ณรงค์','อภิญญา','สิทธิชัย'];
+  const homes = ['สงขลา','เชียงใหม่','ระยอง','กรุงเทพฯ','ภูเก็ต','ชลบุรี'];
+  const staff = names.map((name, index) => ({
+    id:`c${index}`, name, ref:`FV-${String(index + 1).padStart(3,'0')}`,
+    home:homes[index % homes.length], source:'staff'
+  }));
+  const usesFlight = (home) => !['กรุงเทพฯ','ระยอง','ชลบุรี'].includes(home);
+  function initialRound(date) {
+    const offset = monthRounds(date.slice(0,7)).indexOf(date) * 4;
+    return {
+      nodes: defaults.map((node) => ({...node,status:at(date).getUTCDay() === 5 ? node.status : 'todo'})),
+      edges: structuredClone(edges), members:
+        Array.from({length:8}, (_, index) => ({
+          id:staff[(offset + index) % staff.length].id,
+          direction:index < 4 ? 'up' : 'down',
+          medicalUntil:plusDays(date, index === 0 ? -2 : 80),
+          trainingUntil:plusDays(date, index === 1 ? -1 : 160)
+        })).concat(at(date).getUTCDay() === 2 ? [{
+          id:'guest', name:'ปาริชาติ', home:'ระยอง', company:'Marine Services', source:'guest',
+          direction:'up', medicalUntil:'', trainingUntil:''
+        }] : []),
+      emails:{}, bookings:{}
+    };
+  }
+  const today = new Intl.DateTimeFormat('sv-SE', {
+    timeZone:'Asia/Bangkok', year:'numeric', month:'2-digit', day:'2-digit'
+  }).format(new Date());
+  const month = today.slice(0,7);
+  const dates = monthRounds(month);
+  const data = {month,date:dates.find((date) => date >= today) || dates.at(-1),view:'flow',rounds:{}};
+  const storageKey = (date) => 'harborflow.fpso.work-flow.v1.' + date;
+  function getRound(date) {
+    let overrides = data.rounds[date];
+    if (!overrides) {
+      try { overrides = JSON.parse(localStorage.getItem(storageKey(date))) || {}; }
+      catch { overrides = {}; }
+    }
+    return {...initialRound(date),...structuredClone(overrides)};
+  }
+  const round = () => getRound(data.date);
+  let storageFailed = false;
+  function put(next) {
+    const initial = initialRound(data.date);
+    const changes = Object.fromEntries(Object.entries(next).filter(([key,value]) =>
+      JSON.stringify(value) !== JSON.stringify(initial[key])));
+    data.rounds[data.date] = changes;
+    try {
+      localStorage.setItem(storageKey(data.date),JSON.stringify(changes));
+      storageFailed = false;
+    } catch {
+      storageFailed = true;
+    }
+  }
+  let selected = 'eligibility';
+  let personId = '';
+  let editing = false;
+  let source = '';
+  let motion = null;
+  let suppressClick = false;
+  let lastTrigger = null;
+  function save(message = '') {
+    feedback.textContent = storageFailed && message ? message + ' · เก็บไว้จนกว่าจะปิดหน้านี้' : message;
+  }
+  function members(r) {
+    return r.members.map((member) => ({...staff.find((entry) => entry.id === member.id),...member}));
+  }
+  function required(key, member) {
+    if (key === 'medical' || key === 'training') {
+      return member.direction === 'up' && (!member[key + 'Until'] || member[key + 'Until'] < data.date);
+    }
+    if (key === 'flight' || key === 'hotel') return usesFlight(member.home);
+    return true;
+  }
+  function booking(r, member, key) {
+    const old = r.bookings[member.id]?.[key];
+    if (old) return old;
+    return {status:required(key,member) ? 'todo' : 'skip', a:'',b:'',c:'',d:''};
+  }
+  const taskBadge = (status) => `<span class="badge ${status}">${safe(taskStatus[status])}</span>`;
+  const nodeBadge = (status) => `<span class="badge ${status}">${safe(nodeStatus[status])}</span>`;
+  const dateLine = (date) => `${at(date).getUTCDay() === 2 ? 'รอบอังคาร' : 'รอบศุกร์'} · ${shortDate(date)}`;
+  const direction = (person) => person.direction === 'up' ? 'ขึ้นเรือ' : 'ลงเรือ';
+  const options = (values, selectedValue) => Object.entries(values).map(([value, label]) =>
+    `<option value="${safe(value)}" ${value === selectedValue ? 'selected' : ''}>${safe(label)}</option>`).join('');
+  const field = (label,name,value,type = 'text',attributes = '') =>
+    `<label>${label}<input name="${name}" type="${type}" value="${safe(value)}" ${attributes}></label>`;
+  function renderPickers() {
+    const dates = monthRounds(data.month);
+    pickers.innerHTML = `<div class="pickers">${field('เดือนปฏิบัติงาน','month',data.month,'month','min="2000-01" max="2099-12"')}
+      ${data.view !== 'calendar' ? `<label>รอบขึ้น–ลงเรือ<select name="round">${options(Object.fromEntries(dates.map((date) => [date,dateLine(date)])),data.date)}</select></label>` : ''}
+      </div>`;
+  }
+  function renderCalendar() {
+    const dates = monthRounds(data.month);
+    main.innerHTML = `<section class="panel"><div class="panel-top bar"><h2>รอบขึ้น–ลงเรือในเดือน</h2><span class="sub">${dates.length} รอบ</span></div>
+      <div class="panel-body rounds">${dates.map((date) => {
+        const r = getRound(date);
+        const done = r.nodes.filter((node) => node.status === 'done').length;
+        return `<button type="button" data-round="${date}"><b>${dateLine(date)}</b>
+          <span class="sub">ตารางลูกค้า · ${shortDate(plusDays(date,-1))}</span>
+          <span class="sub">${done} จาก ${r.nodes.length} ขั้นเสร็จ · ${r.members.length} คน</span></button>`;
+      }).join('')}</div></section>`;
+  }
+  function renderFlow(r) {
+    const crew = members(r);
+    const done = r.nodes.filter((node) => node.status === 'done').length;
+    const active = r.nodes.find((node) => node.id === selected) || r.nodes[0];
+    selected = active?.id || '';
+    const height = Math.max(310,...r.nodes.map((node) => node.y + 85));
+    const buttons = r.nodes.map((node) => `<div class="node ${node.id === selected ? 'selected' : ''}" data-node="${node.id}">
+      <button type="button" class="node-main" data-action="select-node" data-id="${node.id}" aria-label="${safe(node.title)} · ${nodeStatus[node.status]}" aria-pressed="${node.id === selected}">
+        ${icon(nodeTypes[node.type][1])}<span><b>${safe(node.title)}</b><small>${nodeStatus[node.status]}</small></span></button>
+      ${editing ? `<button type="button" class="port" data-action="port" data-id="${node.id}" aria-pressed="${source === node.id}" aria-label="เชื่อมจาก ${safe(node.title)}"></button>` : ''}</div>`).join('');
+    main.innerHTML = `<div class="facts">
+      <div class="fact">${icon('mail')} ตารางลูกค้า <b>${shortDate(plusDays(data.date,-1))}</b></div>
+      <div class="fact">${icon('clock-3')} เดินทาง <b>${shortDate(data.date)}</b></div>
+      <div class="fact">${icon('users')} <b>${crew.filter((p) => p.direction === 'up').length} ขึ้น · ${crew.filter((p) => p.direction === 'down').length} ลง</b></div>
+    </div><div class="split"><section class="panel">
+      <div class="bar panel-top"><div><h2>ขั้นตอนรอบงาน</h2><p class="sub">เสร็จแล้ว ${done} จาก ${r.nodes.length} ขั้น</p></div>
+      <div class="actions">
+        ${editing ? `<button type="button" data-action="new-node">${icon('plus')} เพิ่มขั้น</button>` : ''}
+        <button type="button" data-action="edit-mode" aria-pressed="${editing}">${icon(editing ? 'check' : 'pencil')} ${editing ? 'เสร็จสิ้น' : 'แก้ไข Flow'}</button>
+      </div></div>
+      <div class="canvas ${editing ? 'editing' : ''}" style="height:${height}px"><svg class="wires" aria-hidden="true"><defs><marker id="fpso-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7z" fill="currentColor"></path></marker></defs><g></g></svg>${buttons}</div>
+      <div class="hint sub">${editing ? 'ลากขั้นเพื่อย้าย · ลากจุดเชื่อมไปยังขั้นปลายทาง หรือกดจุดแล้วเลือกขั้น' : 'เลือกขั้นเพื่อดูรายละเอียด เงื่อนไข และอีเมล'}</div>
+    </section><aside class="panel" aria-label="รายละเอียดขั้นตอน">${active ? inspector(r,active,crew) : ''}</aside></div>`;
+    arrange(r);
+  }
+  function matchCount(rule, r, crew) {
+    const isDue = (person) => required('medical',person) || required('training',person);
+    const predicates = {
+      all:() => true,
+      due:isDue,
+      clear:(person) => !isDue(person),
+      booked:(person) => ['hotel','flight','ride'].every((key) => ['skip','confirmed'].includes(booking(r,person,key).status))
+    };
+    return crew.filter(predicates[rule]).length;
+  }
+  function inspector(r, node, crew) {
+    const outgoing = r.edges.filter((edge) => edge.from === node.id);
+    return `<div class="panel-top bar"><div><div class="sub">รายละเอียดขั้นตอน</div><h2>${safe(node.title)}</h2></div>${nodeBadge(node.status)}</div>
+      <div class="panel-body">
+        <p class="sub rule">${safe(node.note || 'ยังไม่มีรายละเอียด')}</p>
+        <div class="actions"><button type="button" class="primary" data-action="email">${icon('mail-plus')} ${r.emails[node.id] ? 'เปิดร่างอีเมล' : 'Compose email'}</button>
+        <button type="button" data-action="edit-node">แก้รายละเอียด</button></div>
+        ${['roster','eligibility','logistics'].includes(node.type) ? `<button type="button" data-workflow-view="crew">${icon('users')} เปิดลูกเรือและงานจอง</button>` : ''}
+        <div><h3>เส้นไปขั้นถัดไป</h3><div class="edge-list">
+          ${outgoing.length ? outgoing.map((edge) => `<button type="button" data-action="edit-edge" data-id="${edge.id}">${icon('arrow-right')}<span>
+            <b>${safe(r.nodes.find((target) => target.id === edge.to).title)}</b><br><small>${safe(rules[edge.rule])} · ${matchCount(edge.rule,r,crew)}/${crew.length} คน</small>
+            ${edge.note ? `<br><small>${safe(edge.note)}</small>` : ''}</span></button>`).join('') : '<small>ไม่มีขั้นถัดไป</small>'}
+        </div></div>
+        ${editing && r.nodes.length > 1 ? '<button type="button" data-action="new-edge">เพิ่มเส้นเชื่อม</button>' : ''}
+      </div>`;
+  }
+  function renderCrew(r) {
+    const crew = members(r);
+    const person = crew.find((entry) => entry.id === personId) || crew[0];
+    personId = person?.id || '';
+    const guestCount = crew.filter((entry) => entry.source === 'guest').length;
+    main.innerHTML = `<div class="roster"><section class="panel">
+      <div class="panel-top"><h2>รายชื่อรอบนี้</h2><p class="sub">ในบริษัท ${crew.length - guestCount} จาก ${staff.length} คน · ภายนอก ${guestCount} คน</p></div>
+      <div class="panel-body"><button type="button" data-action="add-person">${icon('user-plus')} เพิ่มคนเข้ารอบ</button><div class="people">
+      ${crew.map((entry) => `<button type="button" data-action="person" data-id="${entry.id}" aria-pressed="${entry.id === personId}">
+        ${icon(entry.source === 'guest' ? 'user-round-plus' : 'user-round')} <span><b>${safe(entry.name)}</b><br><small>${direction(entry)} · ${entry.source === 'guest' ? 'ภายนอก' : entry.ref} · ${safe(entry.home)}</small></span></button>`).join('')}
+      </div></div></section>
+      ${person ? `<section class="panel">
+        <div class="panel-top bar"><div><h2>${safe(person.name)} · ${direction(person)}</h2>
+          <p class="sub">${safe(person.company || person.ref)} · ต้นทาง / ปลายทาง ${safe(person.home)}</p></div>
+          <button type="button" data-action="edit-person">แก้รายละเอียด</button></div>
+        <div class="panel-body">
+          <p class="sub">สุขภาพใช้ได้ถึง ${safe(person.medicalUntil || 'ยังไม่ระบุ')} · อบรมใช้ได้ถึง ${safe(person.trainingUntil || 'ยังไม่ระบุ')}</p>
+          <div>${taskKeys.map((key) => {
+            const task = taskTypes[key];
+            const item = booking(r,person,key);
+            return `<div class="booking"><div><h3>${safe(task.title)} ${taskBadge(item.status)}</h3><p class="sub">${[item.a,item.b,item.c,item.d].filter(Boolean).map(safe).join(' · ') || (required(key,person) ? 'ต้องจัดตามเงื่อนไขตัวอย่าง' : 'ไม่มีรายการที่ต้องจัดตามเงื่อนไขตัวอย่าง')}</p></div>
+              <button type="button" data-action="booking" data-id="${key}" aria-label="จัดงาน ${safe(task.title)}">${icon(task.icon)} จัดงาน</button></div>`;
+          }).join('')}</div>
+        </div></section>` : ''}</div>`;
+  }
+  function render() {
+    const r = round();
+    root.querySelectorAll('.tabs button').forEach((button) => {
+      if (button.dataset.workflowView === data.view) button.setAttribute('aria-current','page');
+      else button.removeAttribute('aria-current');
+    });
+    renderPickers();
+    if (data.view === 'calendar') renderCalendar();
+    else if (data.view === 'crew') renderCrew(r);
+    else renderFlow(r);
+
+  }
+  function arrange(r) {
+    const canvas = find('.canvas');
+    if (!canvas) return;
+    const boxes = {};
+    for (const node of r.nodes) {
+      const element = canvas.querySelector(`[data-node="${node.id}"]`);
+      const width = element.offsetWidth;
+      const height = element.offsetHeight;
+      const range = Math.max(0, canvas.clientWidth - width - 28);
+      const x = 10 + node.x * range;
+      element.style.left = x + 'px';
+      element.style.top = node.y + 'px';
+      boxes[node.id] = {x,y:node.y,width,height};
+    }
+    const lines = r.edges.map((edge) => {
+      const a = boxes[edge.from];
+      const b = boxes[edge.to];
+      let path;
+      if (Math.abs(a.y - b.y) >= 75) {
+        const down = b.y > a.y;
+        const start = down ? a.y + a.height : a.y;
+        const end = down ? b.y - 4 : b.y + b.height + 4;
+        const middle = (start + end) / 2;
+        path = `M ${a.x + a.width/2} ${start} V ${middle} H ${b.x + b.width/2} V ${end}`;
+      } else {
+        const right = b.x > a.x;
+        const start = right ? a.x + a.width : a.x;
+        const end = right ? b.x - 4 : b.x + b.width + 4;
+        const middle = (start + end) / 2;
+        path = `M ${start} ${a.y + a.height/2} H ${middle} V ${b.y + b.height/2} H ${end}`;
+      }
+      return `<path class="wire" d="${path}" marker-end="url(#fpso-arrow)"></path>`;
+    });
+    if (motion?.kind === 'port' && motion.moved) {
+      const box = boxes[motion.id];
+      lines.push(`<path class="wire preview" d="M ${box.x + box.width} ${box.y + box.height/2} L ${motion.x} ${motion.y}"></path>`);
+    }
+    canvas.querySelector('svg g').innerHTML = lines.join('');
+  }
+  new ResizeObserver(() => arrange(motion?.round || round())).observe(main);
+  let submitDialog;
+  let deleteDialog;
+  function popup(title, context, fields, submit, remove, outlook = false) {
+    lastTrigger = document.activeElement;
+    submitDialog = submit;
+    deleteDialog = remove;
+    dialog.innerHTML = `<div class="bar panel-top"><div><h2 id="fpso-dialog-title">${safe(title)}</h2>
+      <p class="sub">${safe(context)}</p></div><button type="button" data-action="close" aria-label="ปิด">${icon('x')}</button></div>
+      <form>${fields}<div class="error" role="alert"></div><div class="bar">
+        <div>${remove ? '<button type="button" data-action="delete">ลบเส้นเชื่อม</button>' : ''}</div>
+        <div class="actions"><button type="button" data-action="close">ยกเลิก</button>
+          ${outlook ? '<button type="submit" name="outlook">เปิดใน Outlook</button>' : ''}
+          <button class="primary" type="submit">บันทึก</button></div>
+      </div></form>`;
+    dialog.showModal();
+
+  }
+  dialog.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const result = submitDialog(Object.fromEntries(new FormData(event.target)), event.submitter?.name);
+    if (result?.error) {
+      dialog.querySelector('.error').textContent = result.error;
+      return;
+    }
+    dialog.close();
+    render();
+    save(result?.message || 'บันทึกแล้ว');
+  });
+  dialog.addEventListener('close', () => {
+    if (lastTrigger?.isConnected) lastTrigger.focus();
+  });
+  const selectField = (label,name,values,value) => `<label>${label}<select name="${name}">${options(values,value)}</select></label>`;
+  const area = (label,name,value,max = 700) => `<label>${label}<textarea name="${name}" maxlength="${max}">${safe(value)}</textarea></label>`;
+  const makeId = () => globalThis.crypto?.randomUUID?.() || `id-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  function nodeDialog(r, current) {
+    const node = current || {id:makeId(),type:'custom',title:'',status:'todo',note:'',x:.23,y:Math.max(...r.nodes.map((entry) => entry.y)) + 96};
+    popup(current ? 'แก้รายละเอียดขั้นตอน' : 'เพิ่มขั้นตอน',dateLine(data.date),
+      field('ชื่อขั้น','title',node.title,'text','required maxlength="65"') +
+      selectField('สถานะ','status',nodeStatus,node.status) + area('รายละเอียด / สิ่งที่ต้องตรวจ','note',node.note),
+      (values) => {
+        if (!values.title.trim()) return {error:'ระบุชื่อขั้นตอน'};
+        Object.assign(node,values,{title:values.title.trim()});
+        if (!current) r.nodes.push(node);
+        put(r);
+        selected = node.id;
+      });
+  }
+  function edgeDialog(r, from, to, current) {
+    const start = r.nodes.find((node) => node.id === from);
+    const targets = Object.fromEntries(r.nodes.filter((node) => node.id !== from).map((node) => [node.id,node.title]));
+    if (!start || !Object.keys(targets).length) return;
+    const edge = current || {id:makeId(),from,to:to || Object.keys(targets)[0],rule:'all',note:''};
+    popup(current ? 'แก้เส้นเชื่อม' : 'เพิ่มเส้นเชื่อม',`จาก ${start.title} · ${dateLine(data.date)}`,
+      selectField('ขั้นปลายทาง','to',targets,edge.to) + selectField('เงื่อนไขรายคน','rule',rules,edge.rule) +
+      area('หมายเหตุเงื่อนไข','note',edge.note,350),
+      (values) => {
+        if (r.edges.some((other) => other.id !== edge.id && other.from === from && other.to === values.to && other.rule === values.rule)) {
+          return {error:'มีเส้นเชื่อมปลายทางและเงื่อนไขนี้แล้ว'};
+        }
+        Object.assign(edge,values);
+        if (!current) r.edges.push(edge);
+        put(r);
+        selected = from;
+        source = '';
+      },current ? () => {
+        r.edges = r.edges.filter((other) => other.id !== edge.id);
+        put(r);
+      } : null);
+  }
+  function emailDialog(r, node) {
+    const draft = r.emails[node.id] || {
+      to:'', cc:'', subject:`FPSO Ventures | ${node.title} | ${data.date}`,
+      body:`สวัสดีครับ/ค่ะ\n\nขอประสานงานเรื่อง${node.title} สำหรับ ${dateLine(data.date)} ที่อู่ตะเภา\n\nขอบคุณครับ/ค่ะ`
+    };
+    popup('Compose email',`${node.title} · ${dateLine(data.date)}`,
+      field('Send to','to',draft.to,'text','maxlength="350"') + field('CC','cc',draft.cc,'text','maxlength="350"') +
+      field('Subject','subject',draft.subject,'text','maxlength="200"') + area('Body','body',draft.body,2200),
+      (values, action) => {
+        const recipients = (list) => list.split(/[;,]/).map((address) => address.trim()).filter(Boolean);
+        const to = recipients(values.to);
+        const cc = recipients(values.cc);
+        if (action === 'outlook' && [...to,...cc].some((address) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address))) {
+          return {error:'ตรวจอีเมลในช่อง Send to และ CC ใช้จุลภาคหรืออัฒภาคคั่นแต่ละที่อยู่'};
+        }
+        r.emails[node.id] = values;
+        put(r);
+        if (action === 'outlook') {
+          const url = new URL('https://outlook.office.com/mail/deeplink/compose');
+          if (to.length) url.searchParams.set('to',to.join(';'));
+          if (cc.length) url.searchParams.set('cc',cc.join(';'));
+          url.searchParams.set('subject',values.subject);
+          url.searchParams.set('body',values.body);
+          window.open(url.toString(),'_blank','noopener,noreferrer');
+        }
+        return {message:'บันทึกร่างอีเมลสำหรับขั้นตอนนี้แล้ว'};
+      },null,true);
+  }
+  function personDialog(r, current, guest = false) {
+    const available = Object.fromEntries(staff.filter((entry) => !r.members.some((member) => member.id === entry.id))
+      .map((entry) => [entry.id,`${entry.ref} · ${entry.name} · ${entry.home}`]));
+    guest ||= current?.source === 'guest' || !Object.keys(available).length && !current;
+    const identity = current || guest ?
+      field('ชื่อ','name',current?.name,'text','required maxlength="45"') +
+      field('จังหวัดต้นทาง / ปลายทาง','home',current?.home,'text','required maxlength="45"') +
+      (guest ? field('บริษัท / หน่วยงาน','company',current?.company,'text','maxlength="55"') : '') :
+      selectField('รายชื่อในบริษัท','id',available,Object.keys(available)[0]);
+    const switcher = current ? '' : `<div class="actions">
+      <button type="button" data-action="person-staff" aria-pressed="${!guest}" ${Object.keys(available).length ? '' : 'disabled'}>ในบริษัท</button>
+      <button type="button" data-action="person-guest" aria-pressed="${guest}">บุคคลภายนอก</button>
+    </div>`;
+    const details = selectField('ทิศทาง','direction',{up:'ขึ้นเรือ',down:'ลงเรือ'},current?.direction || 'up') +
+      `<div class="fields">${field('สุขภาพใช้ได้ถึง','medicalUntil',current?.medicalUntil,'date')}
+      ${field('อบรมใช้ได้ถึง','trainingUntil',current?.trainingUntil,'date')}</div>`;
+    popup(current ? 'แก้รายละเอียดลูกเรือ' : 'เพิ่มคนเข้ารอบ',dateLine(data.date),switcher + identity + details,(values) => {
+      if ((current || guest) && (!values.name.trim() || !values.home.trim())) return {error:'ระบุชื่อและจังหวัด'};
+      const entry = {id:makeId(),source:guest ? 'guest' : 'staff',...values};
+      if (current) {
+        const stored = r.members.find((member) => member.id === current.id);
+        Object.assign(stored,values);
+        personId = stored.id;
+      } else {
+        r.members.push(entry);
+        personId = entry.id;
+      }
+      put(r);
+    });
+  }
+  function bookingDialog(r, member, key) {
+    const task = taskTypes[key];
+    const item = booking(r,member,key);
+    const labels = task.fields;
+    popup(task.title,`${member.name} · ${direction(member)} · ${member.home} · ${dateLine(data.date)}`,
+      selectField('สถานะ','status',taskStatus,item.status) +
+      field(labels[0],'a',item.a,'text','maxlength="100"') +
+      `<div class="fields">${field(labels[1],'b',item.b,'date')}${field(labels[2],'c',item.c,key === 'hotel' ? 'date' : 'time')}</div>` +
+      field(labels[3],'d',item.d,'text','maxlength="150"'),
+      (values) => {
+        if (['confirmed','pending'].includes(values.status) && (!values.a.trim() || !values.b)) {
+          return {error:'ระบุรายละเอียดและวันที่'};
+        }
+        if (key === 'hotel' && values.b && values.c && values.c < values.b) {
+          return {error:'วันเช็กเอาต์ต้องตรงกับหรือหลังวันเช็กอิน'};
+        }
+        r.bookings[member.id] ||= {};
+        r.bookings[member.id][key] = values;
+        put(r);
+        return {message:`บันทึกงาน${task.title}ของ ${member.name} แล้ว`};
+      });
+  }
+  function changeRound(date) {
+    data.date = date;
+    source = '';
+    selected = 'eligibility';
+    personId = '';
+  }
+  root.addEventListener('change', (event) => {
+    const {name,value} = event.target;
+    if (name === 'month' && event.target.validity.valid && /^\d{4}-\d{2}$/.test(value)) {
+      data.month = value;
+      changeRound(monthRounds(value)[0]);
+    } else if (name === 'round') changeRound(value);
+    else return;
+    render();
+    save();
+  });
+  root.addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    if (!button || !root.contains(button)) return;
+    if (suppressClick) {
+      suppressClick = false;
+      return;
+    }
+    const {workflowView:view,id,action,round:date} = button.dataset;
+    if (view || date) {
+      if (date) changeRound(date);
+      data.view = view || 'flow';
+      source = '';
+      render();
+      save();
+      return;
+    }
+    const r = round();
+    const node = r.nodes.find((entry) => entry.id === selected);
+    const person = members(r).find((entry) => entry.id === personId);
+    switch (action) {
+      case 'close': dialog.close(); break;
+      case 'delete':
+        deleteDialog?.();
+        dialog.close();
+        render();
+        save('ลบเส้นเชื่อมแล้ว');
+        break;
+      case 'edit-mode':
+        editing = !editing;
+        source = '';
+        render();
+        break;
+      case 'select-node':
+        if (source && source !== id) {
+          const from = source;
+          source = '';
+          render();
+          edgeDialog(r,from,id);
+        } else {
+          selected = id;
+          source = '';
+          render();
+          find(`[data-node="${id}"] .node-main`)?.focus();
+        }
+        break;
+      case 'port':
+        source = source === id ? '' : id;
+        selected = id;
+        render();
+        find(`[data-node="${id}"] .port`)?.focus();
+        break;
+      case 'new-node': nodeDialog(r); break;
+      case 'edit-node': nodeDialog(r,node); break;
+      case 'new-edge': edgeDialog(r,selected); break;
+      case 'edit-edge': {
+        const edge = r.edges.find((entry) => entry.id === id);
+        edgeDialog(r,edge.from,edge.to,edge);
+        break;
+      }
+      case 'email': emailDialog(r,node); break;
+      case 'person':
+        personId = id;
+        render();
+        find(`.people [data-id="${id}"]`)?.focus();
+        break;
+      case 'add-person': personDialog(r); break;
+      case 'edit-person': personDialog(r,person); break;
+      case 'person-guest':
+      case 'person-staff':
+        dialog.close();
+        personDialog(r,null,action === 'person-guest');
+        break;
+      case 'booking': bookingDialog(r,person,id); break;
+    }
+  });
+  main.addEventListener('pointerdown', (event) => {
+    if (!editing || !event.isPrimary || event.button !== 0) return;
+    const button = event.target.closest('.node button');
+    if (!button) return;
+    const canvas = find('.canvas');
+    const r = round();
+    const node = r.nodes.find((entry) => entry.id === button.dataset.id);
+    motion = {kind:button.classList.contains('port') ? 'port' : 'node',id:node.id,node,round:r,
+      canvas,button,startX:event.clientX,startY:event.clientY,origX:node.x,origY:node.y,moved:false};
+    button.setPointerCapture(event.pointerId);
+  });
+  main.addEventListener('pointermove', (event) => {
+    if (!motion || !event.isPrimary) return;
+    const dx = event.clientX - motion.startX;
+    const dy = event.clientY - motion.startY;
+    motion.moved ||= Math.hypot(dx,dy) > 5;
+    if (!motion.moved) return;
+    const {canvas,node,button} = motion;
+    if (motion.kind === 'node') {
+      const max = Math.max(1,canvas.clientWidth - button.parentElement.offsetWidth - 28);
+      node.x = Math.max(0,Math.min(1,motion.origX + dx/max));
+      node.y = Math.max(5,Math.min(canvas.clientHeight - 69,motion.origY + dy));
+    } else {
+      const rect = canvas.getBoundingClientRect();
+      motion.x = event.clientX - rect.left;
+      motion.y = event.clientY - rect.top;
+    }
+    arrange(motion.round);
+  });
+  main.addEventListener('pointerup', (event) => {
+    if (!motion || !event.isPrimary) return;
+    const current = motion;
+    motion = null;
+    if (!current.moved) return;
+    suppressClick = true;
+    setTimeout(() => { suppressClick = false; }, 0);
+    if (current.kind === 'node') {
+      put(current.round);
+      arrange(current.round);
+      save('บันทึกตำแหน่งขั้นตอนแล้ว');
+    } else {
+      const hit = document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-node]')?.dataset.node;
+      arrange(current.round);
+      if (hit && hit !== current.id) edgeDialog(current.round,current.id,hit);
+    }
+  });
+  main.addEventListener('pointercancel', () => {
+    if (!motion) return;
+    const current = motion;
+    motion = null;
+    current.node.x = current.origX;
+    current.node.y = current.origY;
+    arrange(current.round);
+  });
+  render();
+}
