@@ -19,6 +19,14 @@ Port Calls and repeated Service instances autosave to Neon. Creating a Port Call
 
 The database schema is in [migrations/001_operations.sql](migrations/001_operations.sql). Run it in the linked Neon database before deploying API changes. Run `node --test tests/*.test.mjs` locally. Never commit `.env` files or connection strings.
 
+### FVSB Operations
+
+Apply [008_fvsb_operations.sql](migrations/008_fvsb_operations.sql) to an isolated preview database that already has the Operations schema. Set `HARBORFLOW_FVSB_DOCUMENT_KEY` to a stable 32-byte, base64-encoded secret in the server environment. Back up the key through the approved secret-management process so authorized users can continue to read existing encrypted attachments. The Operations owner can then assign FVSB access to existing named Operations accounts. Personal documents, medical documents, and financial records each have a separate access flag.
+
+To apply the migration from the release environment, run `node scripts/apply-fvsb-schema.mjs` with the target database and document key set. The migration creates the FVSB tables in a transaction and can be rerun.
+
+In **Operations → FPSO Ventures → FVSB Operations**, import a fictional or de-identified workbook. The monthly sheet and weekly calendar open the same saved rotation by date. By default, HO maps to Inbound and HI to Outbound, as in the existing planner. The owner can configure this mapping and the other FVSB internal defaults. After changing the mapping, import the workbook again to apply it to planning-stage rotations. Use the existing trial-data policy above until production data handling is approved.
+
 ## Crew Training development
 
 Crew Training is an online-only trial for fictional or de-identified crew records. Apply [migrations/002_training.sql](migrations/002_training.sql) after `001_operations.sql` in an isolated Preview database before enabling its API. The training tables and grants are separate from Operations Crew/Visitor permissions; existing grants and Job PIC labels do not authorize training access. The module has no anonymous read path. Do not add real names, passports or certificates to trial data.

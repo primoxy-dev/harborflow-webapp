@@ -2,8 +2,14 @@
 (() => {
   const sidebar = document.getElementById('primaryNav');
   if (!sidebar) return;
+  let fvsbDate = '';
+  document.addEventListener('harborflow:fvsb-round',event=>{
+    if (!/^20\d{2}-\d{2}-\d{2}$/.test(event.detail?.date || '')) return;
+    fvsbDate = event.detail.date;
+    sidebar.querySelector('[data-view="fvsboperations"]')?.click();
+  });
   const groups = [
-    ['Operations', [['operations','Port Call Calendar','▦'],['allservices','Summary report','☷'],['readerdatabase','Reader data base','▧'],['handover','Operations Handover','✓'],['crewdetails',"Crew's details",'▤'],['fpsoworkflow','Work flow','↳']]],
+    ['Operations', [['operations','Port Call Calendar','▦'],['allservices','Summary report','☷'],['readerdatabase','Reader data base','▧'],['training','Crew Training','◎'],['handover','Operations Handover','✓'],['crewdetails',"Crew's details",'▤'],['fpsoworkflow','Work flow','↳'],['fvsboperations','FVSB Operations','▦']]],
     ['Quotation & Payments', [['commercial','Quotation / PDA / FDA','◫'],['pv','Payment Voucher','▧'],['price','Price Master','¤'],['approvals','Approvals','✓']]]
   ];
   const title = document.getElementById('title');
@@ -16,8 +22,10 @@
     price: empty('Published selling rates','เผยแพร่เฉพาะราคาขายที่เจ้าของตรวจ · ต้นทุน Supplier, Margin และกฎส่วนลดไม่เปิดสาธารณะ'),
     approvals: empty('Approvals','ข้อมูลการอนุมัติภายในต้องลงชื่อเข้าใช้ · ช่วงทดลองให้เจ้าของอนุมัติเท่านั้น'),
     allservices: '<div class="panel" role="status">กำลังโหลด Summary report…</div>',
+    training: '<div class="panel" role="status">กำลังโหลด Crew Training…</div>',
     handover: '<div class="panel" role="status">กำลังโหลด Operations Handover…</div>',
     fpsoworkflow: '<div class="panel" role="status">กำลังโหลด Work flow…</div>',
+    fvsboperations: '<div class="panel" role="status">Loading FVSB Operations…</div>',
     crewdetails: '<div class="panel" role="status">กำลังโหลดข้อมูลลูกเรือ…</div>',
     readerdatabase: '<div class="panel" role="status">Loading Reader data base…</div>'
   };
@@ -34,7 +42,7 @@
     for (const [id,label,icon] of items) {
       let parent = details;
       let breadcrumb = name;
-      if (['handover','crewdetails','fpsoworkflow'].includes(id)) {
+      if (['handover','crewdetails','fpsoworkflow','fvsboperations'].includes(id)) {
         if (!fpso) {
           fpso = document.createElement('details');
           fpso.className = 'workspace-subgroup';
@@ -56,6 +64,7 @@
         title.textContent=label; crumb.textContent=breadcrumb+' / '+label;
         if(id!=='operations') document.getElementById('createJob').hidden=true;
         if(id==='allservices') loadReport();
+        if(id==='training' && window.HarborFlowTraining) window.HarborFlowTraining.mount(document.getElementById('training'));
         if(id==='handover'){
           const section=document.getElementById('handover');
           void import('./operations-handover.mjs').then(module=>module.openOperationsHandover(section)).catch(()=>{
@@ -73,6 +82,15 @@
           const section = document.getElementById(id);
           void import('./fpso-workflow.mjs').then(module => module.openWorkflow(section)).catch(() => {
             section.innerHTML = '<div class="panel" role="alert">เปิด Work flow ไม่สำเร็จ กรุณาเลือกเมนูอีกครั้ง</div>';
+          });
+        }
+        if (id === 'fvsboperations') {
+          document.getElementById('headerMonth').hidden = true;
+          const section = document.getElementById(id);
+          const targetDate = fvsbDate;
+          fvsbDate = '';
+          void import('./fvsb-operations.mjs').then(module => module.openFvsbOperations(section,targetDate)).catch(() => {
+            section.innerHTML = '<div class="panel" role="alert">FVSB Operations could not open. Select the menu again to retry.</div>';
           });
         }
         if(id==='readerdatabase') window.HarborFlowReaderDatabase?.open();
