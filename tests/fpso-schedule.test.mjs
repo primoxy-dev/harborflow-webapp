@@ -41,3 +41,18 @@ test('rejects incomplete headers and invalid workbook archives', async () => {
   await assert.rejects(parseFvsbRows(rows),/คอลัมน์วันที่/);
   assert.throws(() => openWorkbookZip(new ArrayBuffer(3)),/เปิดไฟล์/);
 });
+
+test('optionally returns exact personnel names, positions and numeric day cells', async () => {
+  const rows = workbook('Example <Crew>');
+  rows[6].set(3,'FVSB');
+  rows[6].set(4,'Deck Officer');
+  rows.splice(7,0,row([2,'Relief Crew'],[9,'HI']));
+  const schedule = await parseFvsbRows(rows,false,{includePeople:true});
+  assert.deepEqual(schedule.people,[
+    {name:'Example <Crew>',company:'FVSB',position:'Deck Officer',
+      entries:{'2026-02-04':'HO','2026-02-05':'HI','2026-02-09':3}},
+    {name:'Relief Crew',company:'FVSB',position:'Deck Officer',entries:{'2026-02-05':'HI'}}
+  ]);
+  assert.equal(schedule.rounds['2026-02-05'].down,2);
+  assert.deepEqual(schedule.rounds,(await parseFvsbRows(rows)).rounds);
+});
