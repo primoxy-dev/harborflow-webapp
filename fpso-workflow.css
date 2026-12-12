@@ -69,6 +69,44 @@
 #fpso-crew-desk .schedule-change { position: absolute; top: 3px; right: 4px; color: var(--amber); font-weight: 700; }
 #fpso-crew-desk .schedule-change[data-change="added"] { color: var(--teal); }
 #fpso-crew-desk .schedule-detail { margin-top: 3px; padding: 11px; border-radius: 8px; background: var(--page); }
+#fpso-crew-desk .planner-filter { display: flex; align-items: center; gap: 6px; }
+#fpso-crew-desk .planner-filter input { width: auto; accent-color: var(--teal); }
+#fpso-crew-desk .planner-detail { display: grid; gap: 7px; padding: 10px; border-radius: 8px; background: var(--page); }
+#fpso-crew-desk .planner-counts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+#fpso-crew-desk .planner-counts > div { padding: 8px; border-radius: 6px; background: var(--card); overflow-wrap: anywhere; }
+#fpso-crew-desk .planner-counts p { margin-top: 4px; }
+#fpso-crew-desk .planner-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 13px; }
+#fpso-crew-desk .planner-scroll { min-width: 0; overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+#fpso-crew-desk .planner-scroll table { width: 100%; min-width: calc(var(--planner-days) * 42px + 170px); border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+#fpso-crew-desk .planner-scroll :is(th,td) { padding: 0; border: 0; border-bottom: 1px solid var(--line); vertical-align: middle; text-align: center; }
+#fpso-crew-desk .planner-scroll thead th { background: var(--page); }
+#fpso-crew-desk .planner-scroll .planner-names { position: sticky; left: 0; z-index: 1; width: 170px; padding: 4px 8px; text-align: left; background: var(--card); box-shadow: 1px 0 var(--line); font-size: 12px; overflow-wrap: anywhere; }
+#fpso-crew-desk .planner-names small { display: block; font-size: 11px; }
+#fpso-crew-desk .planner-group { --role-color: hsl(var(--role-hue) 56% 37%); }
+#fpso-crew-desk .planner-group .planner-names { background: color-mix(in srgb,var(--role-color) 8%,var(--card)); box-shadow: inset 4px 0 var(--role-color),1px 0 var(--line); }
+#fpso-crew-desk .planner-group-title :is(th,td) { border-top: 1px solid var(--role-color); background: color-mix(in srgb,var(--role-color) 18%,var(--card)); }
+#fpso-crew-desk .planner-group-title .planner-names { background: color-mix(in srgb,var(--role-color) 18%,var(--card)); }
+#fpso-crew-desk .planner-scroll th.planner-review { background: #ffdf8e; }
+#fpso-crew-desk .planner-scroll th.planner-movement { background: #b5e9da; }
+#fpso-crew-desk .planner-scroll th.planner-review.planner-movement { background: linear-gradient(#ffdf8e 0 5px,#b5e9da 5px); }
+#fpso-crew-desk .planner-scroll th.planner-selected { box-shadow: inset 0 -2px var(--teal); }
+#fpso-crew-desk .planner-scroll td.planner-selected { background: var(--green-bg); }
+#fpso-crew-desk .planner-scroll td.planner-cell-ho { background: #e5f4ee; }
+#fpso-crew-desk .planner-scroll td.planner-cell-hi { background: #f0ebfa; }
+#fpso-crew-desk .planner-scroll button[data-planner-date] { display: grid; width: 100%; min-height: 35px; gap: 0; padding: 3px 1px; border: 0; border-radius: 0; background: transparent; }
+#fpso-crew-desk .planner-scroll button[data-planner-date]:hover { box-shadow: inset 0 0 0 1px var(--teal); }
+#fpso-crew-desk .planner-scroll button[data-planner-person][aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--teal); }
+#fpso-crew-desk .planner-badge { display: inline-block; min-width: 29px; padding: 2px 4px; border-radius: 5px; text-align: center; color: #fff; font-size: 13px; font-weight: 550; }
+#fpso-crew-desk .planner-badge.ho { background: #006751; }
+#fpso-crew-desk .planner-badge.hi { background: #48329b; }
+#fpso-crew-desk .planner-day-number, #fpso-crew-desk .planner-none { color: var(--muted); font-size: 12px; }
+@container fpso (max-width: 440px) {
+  #fpso-crew-desk .planner-scroll .planner-names { width: 132px; }
+  #fpso-crew-desk .planner-scroll table { min-width: calc(var(--planner-days) * 42px + 132px); }
+}
+@media(pointer:coarse) {
+  #fpso-crew-desk .planner-scroll button[data-planner-date] { min-height: 44px; }
+}
 @container fpso (max-width: 440px) {
   #fpso-crew-desk .schedule-grid { gap: 3px; }
   #fpso-crew-desk .schedule-grid button { padding: 4px 3px; min-height: 60px; }

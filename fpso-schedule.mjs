@@ -79,7 +79,7 @@ function columnNumber(ref) {
   return Array.from(letters).reduce((value, letter) => value * 26 + letter.charCodeAt(0) - 64,0);
 }
 
-export async function readFvsbSchedule(file) {
+export async function readFvsbSchedule(file, {includePeople = false} = {}) {
   if (file.size > maxWorkbookSize) throw new Error('เลือกไฟล์ Excel ขนาดไม่เกิน 12 MB');
   const readPart = openWorkbookZip(await file.arrayBuffer());
   const [bookText, relationshipsText, stringsText] = await Promise.all([
@@ -100,10 +100,10 @@ export async function readFvsbSchedule(file) {
     return decoded ? [[columnNumber(cell.getAttribute('r') || ''),decoded]] : [];
   })));
   const date1904 = ['1','true'].includes(all(book,'workbookPr')[0]?.getAttribute('date1904'));
-  return parseFvsbRows(rows,date1904);
+  return parseFvsbRows(rows,date1904,{includePeople});
 }
 
-export async function parseFvsbRows(rows, date1904 = false) {
+export async function parseFvsbRows(rows, date1904 = false, {includePeople = false} = {}) {
   const start = rows.findIndex(row => normalize(row.get(2)) === sectionName);
   if (start < 0) throw new Error('ไม่พบหัวข้อ ' + sectionName);
   const end = rows.findIndex((row,index) => index > start && /^(REGULAR|MEDCO)\b.*\b(PERSONNEL|MANPOWER|VISITORS)\b/.test(normalize(row.get(2))));
@@ -139,16 +139,28 @@ export async function parseFvsbRows(rows, date1904 = false) {
   }
   if (!dateColumns) throw new Error('อ่านคอลัมน์วันที่ไม่สำเร็จ กรุณาตรวจแถวเดือนและเลขวันที่');
   const movements = new Map();
+  const people = [];
+  let company = '';
+  let position = '';
   for (const row of rows.slice(start+1,end < 0 ? undefined : end)) {
-    const name = normalize(row.get(2));
+    const name = String(row.get(2) ?? '').trim();
     if (!name) continue;
+    company = String(row.get(3) ?? '').trim() || company;
+    position = String(row.get(4) ?? '').trim() || position;
+    const entries = {};
     for (const [column,raw] of row) {
       const date = dateColumns.get(column);
+      if (!date) continue;
       const code = normalize(raw);
-      if (!date || !['HO','HI'].includes(code)) continue;
+      if (code !== 'HO' && code !== 'HI') {
+        if (includePeople && /^\d+$/.test(code) && Number(code) > 0) entries[date] = Number(code);
+        continue;
+      }
+      if (includePeople) entries[date] = code;
       if (!movements.has(date)) movements.set(date,{HO:[],HI:[]});
-      movements.get(date)[code].push(name);
+      movements.get(date)[code].push(normalize(name));
     }
+    if (includePeople) people.push({name,company,position,entries});
   }
   const rounds = {};
   await Promise.all([...movements].map(async ([date,{HO,HI}]) => {
@@ -157,7 +169,9 @@ export async function parseFvsbRows(rows, date1904 = false) {
     const fingerprint = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2,'0')).join('');
     rounds[date] = {up:HO.length,down:HI.length,fingerprint};
   }));
-  return {months:[...new Set([...dateColumns.values()].map(date => date.slice(0,7)))].sort(),rounds};
+  const schedule = {months:[...new Set([...dateColumns.values()].map(date => date.slice(0,7)))].sort(),rounds};
+  if (includePeople) schedule.people = people;
+  return schedule;
 }
 
 export function compareFvsbSchedules(previous, current) {
