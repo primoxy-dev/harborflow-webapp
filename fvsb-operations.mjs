@@ -1,5 +1,5 @@
 import {readFvsbSchedule} from './fpso-schedule.mjs';
-import {actionsRequired,flightPlan,readiness,statuses,movementTypes,personnelTypes,serviceTypes,phases} from './lib/fvsb-model.mjs';
+import {actionsRequired,flightPlan,readiness,statuses,movementTypes,personnelTypes,serviceTypes,phases,flowForRotation,customChecklist} from './lib/fvsb-model.mjs';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const dayMs=86400000;
@@ -33,7 +33,8 @@ const tabs={dashboard:'Dashboard',planner:'Monthly crew planner',rotation:'Rotat
   finance:'Reconciliation',activity:'Activity',policy:'Internal rules',access:'Access'};
 const titles={import:'Review Excel schedule',person:'Personnel profile',rotation:'Rotation',movement:'Crew movement',
   task:'Checklist task',booking:'Service booking',contact:'Contact',document:'Private document or expiry record',
-  recurring:'Recurring service',financial:'Reconciliation line',policy:'FVSB internal rules',grant:'Named FVSB access'};
+  recurring:'Recurring service',financial:'Reconciliation line',policy:'FVSB internal rules',grant:'Named FVSB access',
+  flow:'แก้ไข Flow',checklist:'แก้ไข Checklist'};
 const emptyOption=(items,label='— Select —')=>({'':label,...items});
 const attachment=(id,label='Open file')=>`<a href="/api/operations?action=fvsb.download&amp;id=${encodeURIComponent(id)}">${esc(label)}</a>`;
 
@@ -233,6 +234,26 @@ export function openFvsbOperations(section,targetDate='') {
             }).join('')}</tr></thead>${rows}</table></div>`}
       <p class="fv-sub">Select an HO / HI cell or date to open its Rotation &amp; Flow.</p></section>`;
   }
+  function roundDiagram(r,ready) {
+    const canEdit=editable() && r.phase!=='Closed';
+    const checklist=customChecklist(state(),r.id);
+    return `<section class="panel">${heading('Flow รอบขึ้น–ลงเรือ',canEdit?button('แก้ไข Flow','edit-flow',r.id):'')}
+      <div class="fv-diagram">
+        <ol class="fv-diagram-steps">
+          ${flowForRotation(r).map((step,index)=>`<li${index===5?' class="fv-diagram-gate"':''}>
+            <article><span>${index+1}</span><div><h3>${esc(step.title)}</h3><p>${esc(step.note)}</p>
+            ${index===5?`<div class="fv-actions">${chip(ready.ready?'ครบ → Ready':ready.pending.length+' รายการบังคับยังค้าง',ready.ready?'ready':'wait')}
+              <strong class="fv-sub">ถ้ายังไม่ครบ ↶ กลับไปติดตาม Checklist</strong></div>`:''}</div></article></li>`).join('')}
+        </ol>
+        <div>
+          ${heading('Checklist เพิ่มเติม',canEdit?button('แก้ไข Checklist','edit-checklist',r.id):'')}
+          <p class="fv-sub">รายการเสริมของรอบนี้ งานบังคับและหลักฐานอยู่ใน Checklist ด้านล่าง</p>
+          <div class="fv-extra-checks">${checklist.map(task=>`<label class="fv-check">
+            <input type="checkbox" data-fv-extra-check="${esc(task.id)}" ${task.status==='Completed'?'checked':''} ${canEdit?'':'disabled'}>
+            <span>${esc(task.title)}</span></label>`).join('')||'<p class="fv-empty">ยังไม่มีรายการเพิ่มเติม</p>'}</div>
+        </div>
+      </div></section>`;
+  }
   function roundPage() {
     const r=rotation();
     const rounds=state().rotations.slice().sort((a,b)=>a.date.localeCompare(b.date));
@@ -261,6 +282,7 @@ export function openFvsbOperations(section,targetDate='') {
     return `<section class="panel">${heading('Rotation & Flow',selector)}<div class="fv-bar">
       <strong>${esc(r.date)} · ${esc(r.phase)}</strong>${chip(ready.ready?'Ready':ready.done+' of '+ready.total+' mandatory tasks complete',ready.ready?'ready':'wait')}
       ${button('View date in planner','view-plan',r.date)}</div><ol class="fv-phases">${stages}</ol><div class="fv-actions">${actions}</div></section>
+      ${roundDiagram(r,ready)}
       <section class="panel"><div class="fv-split"><div><h3>Inbound</h3>${persons('Inbound')}</div><div><h3>Outbound</h3>${persons('Outbound')}</div></div>
       ${archived.length?`<p class="fv-sub">${archived.length} withdrawn movement(s). Their bookings and history remain available.</p>`:''}</section>
       <section class="panel">${heading('Checklist',editable()&&!closed?button('Add task','new-task',r.id):'')}${filter('Find task or PIC',statuses)}
@@ -343,8 +365,19 @@ export function openFvsbOperations(section,targetDate='') {
   const contactChoices=()=>emptyOption(Object.fromEntries(state().contacts.map(c=>[c.id,c.name])),'No contact');
   const movementChoices=id=>emptyOption(Object.fromEntries(state().movements.filter(m=>m.rotationId===id&&m.active).map(m=>[m.id,(person(m.personId)?.name||'')+' · '+m.direction])),'Rotation level');
   const bookChoices=()=>emptyOption(Object.fromEntries(state().bookings.map(b=>[b.id,b.type+' '+(b.number||b.reference||b.date)])),'No linked booking');
+  const checklistEntry=(task={})=>`<div class="fv-check-entry">
+    <label>รายการ<input name="checklist-title" data-task-id="${esc(task.id)}" value="${esc(task.title)}" maxlength="120" required></label>
+    ${button('ลบ','remove-check-entry')}</div>`;
   function formFields(kind,item={}) {
     switch(kind) {
+      case 'flow': {
+        const steps=flowForRotation(item);
+        return select('step','เลือกขั้นตอน',Object.fromEntries(steps.map((step,index)=>[index,(index+1)+'. '+step.title])),'0')+
+          field('title','ชื่อขั้นตอน',steps[0].title,'text','maxlength="95" required')+note('note','รายละเอียด',steps[0].note);
+      }
+      case 'checklist':return `<div class="fv-check-editor"><p class="fv-sub">เพิ่ม แก้ไข หรือลบรายการเสริมของรอบนี้</p>
+        <div data-checklist-entries>${customChecklist(state(),item.id).map(checklistEntry).join('')}</div>
+        ${button('เพิ่มรายการ','add-check-entry')}</div>`;
       case 'import':return `<p>${esc(item.source)} · ${item.people.length} people · ${item.months.length} months</p>
         <p>HO and HI use the mapping in FVSB internal rules. Existing booking and audit records stay with their rotation.</p>
         <p>HarborFlow trial workspaces use fictional or de-identified records.</p>
@@ -456,6 +489,11 @@ export function openFvsbOperations(section,targetDate='') {
     if (item.rotationId && !input.rotationId) input.rotationId=item.rotationId;
     try {
       if (kind==='import') return await command('import',{...item,revision:input.revision});
+      if (kind==='flow') return await command('flow',{rotationId:item.id,step:Number(input.step),title:input.title,note:input.note});
+      if (kind==='checklist') {
+        const entries=Array.from(event.target.querySelectorAll('[name="checklist-title"]'),entry=>({id:entry.dataset.taskId,title:entry.value}));
+        return await command('checklist',{rotationId:item.id,entries});
+      }
       if (kind==='policy') return await command('policy',JSON.parse(input.policy));
       if (kind==='grant') for (const k of ['personal','medical','finance']) input[k]=data.has(k);
       if (kind==='movement') {
@@ -492,6 +530,26 @@ export function openFvsbOperations(section,targetDate='') {
       case 'edit-movement':if (movement(id)) showForm('movement',movement(id));break;
       case 'new-task':showForm('task',{rotationId:id});break;
       case 'edit-task':{const task=state().tasks.find(t=>t.id===id);if(task)showForm('task',task);break;}
+      case 'edit-flow':case 'edit-checklist': {
+        const r=rotation();
+        if (r?.id===id && r.phase!=='Closed' && editable()) showForm(action==='edit-flow'?'flow':'checklist',r);
+        break;
+      }
+      case 'add-check-entry': {
+        const entries=dialog.querySelector('[data-checklist-entries]');
+        if (entries && entries.children.length<40) {
+          entries.insertAdjacentHTML('beforeend',checklistEntry());
+          entries.lastElementChild.querySelector('input').focus();
+        }
+        break;
+      }
+      case 'remove-check-entry': {
+        const row=target.closest('.fv-check-entry');
+        const next=row?.nextElementSibling || row?.previousElementSibling;
+        row?.remove();
+        (next?.querySelector('input') || dialog.querySelector('[data-fv="add-check-entry"]'))?.focus();
+        break;
+      }
       case 'generate':void command('generate',{rotationId:id});break;
       case 'advance':{const next=phases[phases.indexOf(rotation()?.phase)+1];if(next)void command('phase',{rotationId:id,phase:next});break;}
       case 'new-booking':case 'new-financial': {
@@ -526,6 +584,17 @@ export function openFvsbOperations(section,targetDate='') {
   });
   root.addEventListener('change',async(event)=>{
     const element=event.target;
+    if (element.hasAttribute('data-fv-extra-check')) {
+      const task=customChecklist(state(),rotationId).find(entry=>entry.id===element.dataset.fvExtraCheck);
+      const checked=element.checked;
+      if (!task || !editable()) {element.checked=!checked;return;}
+      element.disabled=true;
+      if (!await command('task',{...task,status:checked?'Completed':'Not Started'})) {
+        element.checked=task.status==='Completed';
+        element.disabled=false;
+      }
+      return;
+    }
     if (element.hasAttribute('data-fv-upload')) {
       const file=element.files?.[0];element.value='';
       if (!file||!editable()) return;
@@ -541,6 +610,10 @@ export function openFvsbOperations(section,targetDate='') {
       rotationId=element.value;chosenDay=rotation()?.date||chosenDay;renderBody();
     } else if (element.name==='fv-filter') {
       statusFilter=element.value;renderBody();find('[name="fv-filter"]')?.focus();
+    } else if (element.name==='step' && form?.kind==='flow') {
+      const selected=flowForRotation(form.item)[Number(element.value)];
+      element.form.elements.title.value=selected.title;
+      element.form.elements.note.value=selected.note;
     } else if (form?.kind==='booking' && ['rotationId','movementId','type'].includes(element.name)) {
       if (element.name==='rotationId') dialog.querySelector('[name="movementId"]').innerHTML=opts(movementChoices(element.value),'');
       if (!form.item.id) suggestBooking();

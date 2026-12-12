@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {applyFvsb,defaultPolicy,emptyFvsb,flightPlan,readiness} from '../lib/fvsb-model.mjs';
+import {applyFvsb,customChecklist,defaultPolicy,emptyFvsb,flightPlan,flowForRotation,readiness} from '../lib/fvsb-model.mjs';
 
 const travel='2026-12-15';
 const alternate='2026-12-18';
@@ -23,6 +23,40 @@ function workspace() {
     phase:(rotationId,phase)=>save('phase',{rotationId,phase})
   };
 }
+
+test('flow edits are scoped to one rotation and preserve the readiness decision',()=>{
+  const w=workspace(), rotationId=w.round();
+  const second=w.save('rotation',{date:alternate});
+  const before=readiness(w.state,rotationId);
+  w.save('flow',{rotationId,step:0,title:'Inspect customer workbook',note:'Check the revision date'});
+  assert.equal(flowForRotation(w.state.rotations.find(r=>r.id===rotationId))[0].title,'Inspect customer workbook');
+  assert.notEqual(flowForRotation(w.state.rotations.find(r=>r.id===second))[0].title,'Inspect customer workbook');
+  assert.deepEqual(readiness(w.state,rotationId),before);
+  assert.throws(()=>w.save('flow',{rotationId,step:9,title:'Invalid'}),/Invalid flow step/);
+});
+
+test('checklist edits keep task identity and cannot change mandatory tasks',()=>{
+  const w=workspace(), rotationId=w.round(), personId=w.person('Sample Crew');
+  w.save('movement',{rotationId,personId,direction:'Outbound'});
+  const roster=w.state.tasks.find(task=>task.title.startsWith('Verify crew list'));
+  const tracked=readiness(w.state,rotationId);
+  w.save('checklist',{rotationId,entries:[{title:'Contact control room'}]});
+  assert.deepEqual(readiness(w.state,rotationId),tracked);
+  const [entry]=customChecklist(w.state,rotationId);
+  w.task(entry.id,'Completed');
+  w.save('checklist',{rotationId,entries:[{id:entry.id,title:'Contact dispatch'}]});
+  const [saved]=customChecklist(w.state,rotationId);
+  assert.equal(saved.title,'Contact dispatch');
+  assert.equal(saved.status,'Completed');
+  assert.throws(()=>w.save('checklist',{rotationId,entries:[{id:roster.id,title:'Dismiss crew check'}]}),/belong to this rotation/);
+  w.task(roster.id,'Not Started',[entry.id]);
+  assert.throws(()=>w.save('checklist',{rotationId,entries:[]}),/Remove this entry from task dependencies/);
+  w.task(roster.id,'Not Started');
+  w.save('checklist',{rotationId,entries:[]});
+  assert.equal(customChecklist(w.state,rotationId).length,0);
+  assert.equal(w.state.tasks.find(task=>task.id===entry.id).status,'Cancelled');
+  assert.deepEqual(readiness(w.state,rotationId),tracked);
+});
 
 test('Excel cells and rotations share movements across revisions',()=>{
   const w=workspace();
