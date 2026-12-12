@@ -9,7 +9,7 @@
     sidebar.querySelector('[data-view="fvsboperations"]')?.click();
   });
   const groups = [
-    ['Operations', [['operations','Port Call Calendar','▦'],['allservices','Summary report','☷'],['readerdatabase','Reader data base','▧'],['handover','Operations Handover','✓'],['crewdetails',"Crew's details",'▤'],['fpsoworkflow','Work flow','↳'],['fvsboperations','FVSB Operations','▦']]],
+    ['Operations', [['operations','Port Call Calendar','▦'],['allservices','Summary report','☷'],['readerdatabase','Reader data base','▧'],['training','Crew Training','◎'],['handover','Operations Handover','✓'],['crewdetails',"Crew's details",'▤'],['fpsoworkflow','Work flow','↳'],['fvsboperations','FVSB Operations','▦']]],
     ['Quotation & Payments', [['commercial','Quotation / PDA / FDA','◫'],['pv','Payment Voucher','▧'],['price','Price Master','¤'],['approvals','Approvals','✓']]]
   ];
   const title = document.getElementById('title');
@@ -22,6 +22,7 @@
     price: empty('Published selling rates','เผยแพร่เฉพาะราคาขายที่เจ้าของตรวจ · ต้นทุน Supplier, Margin และกฎส่วนลดไม่เปิดสาธารณะ'),
     approvals: empty('Approvals','ข้อมูลการอนุมัติภายในต้องลงชื่อเข้าใช้ · ช่วงทดลองให้เจ้าของอนุมัติเท่านั้น'),
     allservices: '<div class="panel" role="status">กำลังโหลด Summary report…</div>',
+    training: '<div class="panel" role="status">กำลังโหลด Crew Training…</div>',
     handover: '<div class="panel" role="status">กำลังโหลด Operations Handover…</div>',
     fpsoworkflow: '<div class="panel" role="status">กำลังโหลด Work flow…</div>',
     fvsboperations: '<div class="panel" role="status">Loading FVSB Operations…</div>',
@@ -63,6 +64,7 @@
         title.textContent=label; crumb.textContent=breadcrumb+' / '+label;
         if(id!=='operations') document.getElementById('createJob').hidden=true;
         if(id==='allservices') loadReport();
+        if(id==='training' && window.HarborFlowTraining) window.HarborFlowTraining.mount(document.getElementById('training'));
         if(id==='handover'){
           const section=document.getElementById('handover');
           void import('./operations-handover.mjs').then(module=>module.openOperationsHandover(section)).catch(()=>{
