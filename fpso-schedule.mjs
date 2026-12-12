@@ -142,9 +142,12 @@ export async function parseFvsbRows(rows, date1904 = false, {includePeople = fal
   const people = [];
   let company = '';
   let position = '';
+  let slot;
   for (const row of rows.slice(start+1,end < 0 ? undefined : end)) {
     const name = String(row.get(2) ?? '').trim();
     if (!name) continue;
+    const number = Number(row.get(1));
+    if (Number.isInteger(number) && number > 0) slot = number;
     company = String(row.get(3) ?? '').trim() || company;
     position = String(row.get(4) ?? '').trim() || position;
     const entries = {};
@@ -160,7 +163,7 @@ export async function parseFvsbRows(rows, date1904 = false, {includePeople = fal
       if (!movements.has(date)) movements.set(date,{HO:[],HI:[]});
       movements.get(date)[code].push(normalize(name));
     }
-    if (includePeople) people.push({name,company,position,entries});
+    if (includePeople) people.push({name,company,position,...(slot === undefined ? {} : {slot}),entries});
   }
   const rounds = {};
   await Promise.all([...movements].map(async ([date,{HO,HI}]) => {
