@@ -1,5 +1,6 @@
 import {readFvsbSchedule} from './fpso-schedule.mjs';
-import {actionsRequired,flightPlan,readiness,statuses,movementTypes,personnelTypes,serviceTypes,phases,flowForRotation,customChecklist} from './lib/fvsb-model.mjs';
+import {actionsRequired,flightPlan,flightWarnings,hotelPolicy,defaultPolicy,readiness,statuses,movementTypes,personnelTypes,serviceTypes,phases,flowForRotation,customChecklist} from './lib/fvsb-model.mjs';
+import {workflowContacts} from './lib/fvsb-workflows.mjs';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const dayMs=86400000;
@@ -34,7 +35,7 @@ const tabs={dashboard:'Dashboard',planner:'Monthly crew planner',rotation:'Rotat
 const titles={import:'Review Excel schedule',person:'Personnel profile',rotation:'Rotation',movement:'Crew movement',
   task:'Checklist task',booking:'Service booking',contact:'Contact',document:'Private document or expiry record',
   recurring:'Recurring service',financial:'Reconciliation line',policy:'FVSB internal rules',grant:'Named FVSB access',
-  flow:'แก้ไข Flow',checklist:'แก้ไข Checklist'};
+  flow:'แก้ไข Flow',checklist:'แก้ไข Checklist',intake:'รับ Crew List',emergency:'Emergency Job','recurring-charge':'Record renewal invoice'};
 const emptyOption=(items,label='— Select —')=>({'':label,...items});
 const attachment=(id,label='Open file')=>`<a href="/api/operations?action=fvsb.download&amp;id=${encodeURIComponent(id)}">${esc(label)}</a>`;
 
@@ -171,7 +172,8 @@ export function openFvsbOperations(section,targetDate='') {
   function dashboard() {
     const due=actionsRequired(state(),today);
     const days=Array.from({length:7},(_,index)=>plus(week,index));
-    return `<section class="panel">${heading('Weekly rotations',button('‹','week','-1')+button('›','week','1')+(editable()?button('Create rotation','new-rotation',chosenDay,true):''))}
+    return `<section class="panel">${heading('Weekly rotations',button('‹','week','-1')+button('›','week','1')+(editable()?button('Create rotation','new-rotation',chosenDay,true):'')+
+      (editable()&&record.grant.medical?button('Emergency Job','new-emergency'):''))}
       <div class="fv-week">${days.map(on=>{
         const r=rotationDay(on), weekday=new Date(on).getUTCDay();
         const bundle=r?readiness(state(),r.id):null;
@@ -185,8 +187,16 @@ export function openFvsbOperations(section,targetDate='') {
       }).join('')}</div></section>
       <section class="panel">${heading('Action required')}<div class="fv-split">
         <div><h3>Blocked or due tasks</h3>${grid(['Task','Due'],due.tasks.slice(0,20).map(t=>[button(t.title,'edit-task',t.id),showDate(t.followUp||t.due)]),'No tasks due')}</div>
-        <div><h3>Document expiry alerts</h3>${grid(['Crew / document','Expiry'],due.expiries.slice(0,20).map(d=>[esc((person(d.personId)?.name||'')+' · '+d.kind),showDate(d.expiry)]),'No alerts in your access scope')}</div>
-      </div></section>`;
+        <div><h3>Document expiry alerts</h3>${grid(['Crew / document','Expiry','Alert'],due.expiries.slice(0,20).map(d=>[esc((person(d.personId)?.name||'')+' · '+d.kind),showDate(d.expiry),chip(d.alert,'wait')]),'No alerts in your access scope')}</div>
+      </div></section>${flightAlerts(due.flights.slice(0,20))}`;
+  }
+  function flightAlerts(warnings) {
+    if (!warnings.length) return '';
+    return `<section class="panel">${heading('Flight confirmation alerts')}
+      ${grid(['Rotation','Personnel','Confirm by','Alert'],warnings.map(w=>[
+        button(w.date,'round-day',w.date),esc(person(w.personId)?.name),showDate(w.confirmBy),
+        esc(w.lateList?'ได้รับรายชื่อหลังวันเป้าหมาย '+showDate(w.received):'ยังไม่ได้ยืนยันหลังวันเป้าหมาย')
+      ]))}</section>`;
   }
   function planner() {
     const workbook=state().schedule;
@@ -254,6 +264,45 @@ export function openFvsbOperations(section,targetDate='') {
         </div>
       </div></section>`;
   }
+  function taskRows(tasks) {
+    return grid(['Task','Personnel','Due','PIC','Status'],tasks.map(t=>[
+      button(t.title,'edit-task',t.id),esc(person(movement(t.movementId)?.personId)?.name || '—'),
+      showDate(t.due),esc(t.pic || '—'),chip(t.status,['Completed','Confirmed'].includes(t.status)?'ready':'')
+    ]));
+  }
+  function roundWorkflows(r) {
+    const tasks=state().tasks.filter(task=>task.rotationId===r.id && !task.withdrawn && task.workflow);
+    const profiles=tasks.filter(task=>task.profileChecklist);
+    const groups=['Preparation','Flight','Hotel','Transportation','Training','Medical'].map(name=>{
+      const items=tasks.filter(t=>t.workflow===name && !t.profileChecklist);
+      const done=items.filter(t=>['Completed','Confirmed'].includes(t.status)).length;
+      const total=name==='Preparation'?10:items.length;
+      if (!items.length && name!=='Preparation') return '';
+      return `<details class="fv-workflow" ${name==='Preparation'?'open':''}><summary>
+        <strong>${name==='Preparation'?'Rotation Preparation':name}</strong> ${chip(done+'/'+total)}</summary>${taskRows(items)}</details>`;
+    }).join('');
+    const profileMovements=[...new Set(profiles.map(task=>task.movementId))];
+    const profileRows=profileMovements.map(id=>{
+      const checklist=profiles.filter(t=>t.movementId===id);
+      return `<details class="fv-workflow" ${profileMovements.length===1?'open':''}><summary><strong>Inbound · Crew · Thai</strong>
+        · ${esc(person(movement(id)?.personId)?.name)} ${chip(checklist.filter(t=>['Completed','Confirmed'].includes(t.status)).length+'/'+checklist.length)}</summary>
+        ${['Preparation','Flight','Hotel','Transportation','Final Check'].map(name=>{
+          const items=checklist.filter(t=>t.workflow===name);
+          return items.length?`<h3>${name==='Transportation'?'Transport':name}</h3>${taskRows(items)}`:'';
+        }).join('')}</details>`;
+    }).join('');
+    const managing=editable() && phases.indexOf(r.phase)<phases.indexOf('Executed');
+    const intake=managing?button('บันทึกรับ Crew List','edit-intake',r.id)+(r.detailedWorkflow?'':button('สร้าง Checklist ตามโปรไฟล์','generate',r.id,true)):'';
+    const coordinators=['inbound','outbound'].map(role=>{
+      const contact=state().contacts.find(c=>c.workflowRole===role);
+      return contact?`${esc(workflowContacts[role])} · ${esc(contact.name)}${contact.email?` · <a href="mailto:${encodeURIComponent(contact.email)}">${esc(contact.email)}</a>`:''}`:'';
+    }).filter(Boolean);
+    return `<section class="panel">${heading('Workflow ตามประเภทงาน',intake)}
+      <p class="fv-sub">Inbound ${esc(r.intake?.inbound || '—')} · Outbound ${esc(r.intake?.outbound || '—')} · PIC ${esc(r.intake?.pic || '—')}</p>
+      ${coordinators.map(line=>`<p class="fv-sub">${line}</p>`).join('')}
+      ${!r.detailedWorkflow?'<p class="fv-sub">เปิดรายการตามบริการด้วย Generate checklist หรือเมื่อเริ่ม Planned</p>':''}
+      ${groups}${profileRows}</section>${flightAlerts(flightWarnings(state(),r,today))}`;
+  }
   function roundPage() {
     const r=rotation();
     const rounds=state().rotations.slice().sort((a,b)=>a.date.localeCompare(b.date));
@@ -283,6 +332,7 @@ export function openFvsbOperations(section,targetDate='') {
       <strong>${esc(r.date)} · ${esc(r.phase)}</strong>${chip(ready.ready?'Ready':ready.done+' of '+ready.total+' mandatory tasks complete',ready.ready?'ready':'wait')}
       ${button('View date in planner','view-plan',r.date)}</div><ol class="fv-phases">${stages}</ol><div class="fv-actions">${actions}</div></section>
       ${roundDiagram(r,ready)}
+      ${roundWorkflows(r)}
       <section class="panel"><div class="fv-split"><div><h3>Inbound</h3>${persons('Inbound')}</div><div><h3>Outbound</h3>${persons('Outbound')}</div></div>
       ${archived.length?`<p class="fv-sub">${archived.length} withdrawn movement(s). Their bookings and history remain available.</p>`:''}</section>
       <section class="panel">${heading('Checklist',editable()&&!closed?button('Add task','new-task',r.id):'')}${filter('Find task or PIC',statuses)}
@@ -314,30 +364,45 @@ export function openFvsbOperations(section,targetDate='') {
       const canEdit=editable() && state().rotations.find(r=>r.id===b.rotationId)?.phase!=='Closed';
       return `<article><div class="fv-bar"><strong>${esc(b.type)} ${esc(b.number)}</strong>${chip(b.status,b.status==='Confirmed'?'ready':'')}</div>
         <p>${esc(b.date)} ${esc(b.time)} · ${esc(b.vendor||'Vendor pending')}</p><p class="fv-sub">${esc(person(movement(b.movementId)?.personId)?.name||'Rotation booking')} · ${esc(b.reference||'No reference')}</p>
+        ${b.details?.course?`<p>${esc(b.details.course)}</p><p class="fv-sub">Hotel ${esc(money(b.details.hotelCost || 0,b.currency))} · Flight ${esc(money(b.details.flightCost || 0,b.currency))}</p>`:''}
+        ${b.details?.checkIn || b.details?.checkOut?`<p class="fv-sub">Stay ${esc(b.details.checkIn || '—')} → ${esc(b.details.checkOut || '—')} · ${esc(b.details.payer || 'Payer pending')}</p>`:''}
         ${chip(money(b.cost,b.currency))} ${button(canEdit?'Edit':'View','edit-booking',b.id)}${movement(b.movementId)?.active===false?chip('Withdrawn movement','wait'):''}</article>`;
     }).join('')||'<p class="fv-empty">No bookings</p>'}</div>`;
   }
   function documentsPage() {
     const documentRows=state().documents.filter(d=>applies(d.label+' '+(person(d.personId)?.name||''),'')&&(!statusFilter||d.kind===statusFilter));
-    const requiredTasks=state().tasks.filter(t=>!t.withdrawn&&(/medical|train|permit|visa/i.test(t.title)));
+    const requiredTasks=state().tasks.filter(t=>!t.withdrawn&&!t.emergencyId&&(['Medical','Training'].includes(t.workflow)||/medical|train|permit|visa/i.test(t.title)));
     return `<section class="panel">${heading('Training, medical & permits',editable()?button('Add record or attachment','new-document',rotationId,true):'')}
       ${filter('Find document or personnel',['Training','Medical','Visa','Work Permit','Urgent Work Permit','Personal','Attachment'])}
       ${grid(['Personnel','Type','Reference','Expiry','File'],documentRows.map(d=>[esc(person(d.personId)?.name||'—'),esc(d.kind),esc(d.label),showDate(d.expiry),d.file?attachment(d.id):'—']))}
       <p class="fv-sub">Medical and personal documents require their own FVSB access.</p></section>
       <section class="panel">${heading('Training, medical and permit tasks')}${grid(['Task','Due','Status','Priority'],
-      requiredTasks.map(t=>[button(t.title,'edit-task',t.id),showDate(t.due),esc(t.status),esc(t.priority)]))}</section>`;
+      requiredTasks.map(t=>[button(t.title,'edit-task',t.id),showDate(t.due),esc(t.status),esc(t.priority)]))}</section>
+      ${record.grant.medical?emergencyJobs():''}`;
+  }
+  function emergencyJobs() {
+    return `<section class="panel">${heading('Emergency Medical Assistance',editable()?button('Emergency Job','new-emergency','',true):'')}
+      ${(state().emergencies || []).map(job=>`<details class="fv-workflow"><summary>
+        <strong>${esc(job.location)}</strong> · ${esc(job.status)} · ${esc(person(job.personId)?.name || 'Personnel not specified')}</summary>
+        <div class="fv-actions">${button(editable()?'Edit emergency job':'View emergency job','edit-emergency',job.id)}</div>
+        ${taskRows(state().tasks.filter(task=>task.emergencyId===job.id))}</details>`).join('')||'<p class="fv-empty">No emergency jobs</p>'}</section>`;
   }
   function contactsPage() {
     return `<section class="panel">${heading('Contact directory',editable()?button('Add contact','new-contact','',true):'')}${filter('Find contact or organization')}
       ${grid(['Name','Organization','Role','Email','Phone',''],state().contacts.filter(c=>applies(c.name+' '+c.organization,''))
-        .map(c=>[esc(c.name),esc(c.organization),esc(c.role),esc(c.email),esc(c.phone),button('Open','edit-contact',c.id)]))}</section>`;
+        .map(c=>[esc(c.name),esc(c.organization),esc(workflowContacts[c.workflowRole] || c.role),esc(c.email),esc(c.phone),button('Open','edit-contact',c.id)]))}</section>`;
   }
   function recurringPage() {
     return `<section class="panel">${heading('Recurring services',editable()?button('Schedule renewal','new-recurring','',true):'')}
-      ${grid(['Service','Due','Task'],state().recurring.flatMap(r=>{
+      ${state().recurring.map(r=>{
         const task=state().tasks.find(t=>t.key==='recurring:'+r.id);
-        return task?.withdrawn?[]:[[esc(r.service),esc(r.due),task?button(task.status,'edit-task',task.id):'—']];
-      }))}</section>`;
+        if (task?.withdrawn) return '';
+        const steps=[task,...state().tasks.filter(t=>t.recurringId===r.id && !t.withdrawn)].filter(Boolean);
+        return `<details class="fv-workflow"><summary><strong>${esc(r.service)}</strong> · ${esc(r.due)}
+          ${r.vesselId?` · ${esc(state().policy.vesselName || defaultPolicy.vesselName)}`:''}</summary>
+          ${taskRows(steps)}${r.invoice?`<p class="fv-sub">Invoice ${esc(r.invoice.reference)} · ${esc(money(r.invoice.amount,r.invoice.currency))}</p>`:''}
+          ${canFinance()&&editable()&&r.vesselId?button('Record invoice','new-recurring-charge',r.id):''}</details>`;
+      }).join('')||'<p class="fv-empty">No services scheduled</p>'}</section>`;
   }
   function financePage() {
     if (!canFinance()) return '<section class="panel"><p>Financial access is required.</p></section>';
@@ -365,6 +430,18 @@ export function openFvsbOperations(section,targetDate='') {
   const contactChoices=()=>emptyOption(Object.fromEntries(state().contacts.map(c=>[c.id,c.name])),'No contact');
   const movementChoices=id=>emptyOption(Object.fromEntries(state().movements.filter(m=>m.rotationId===id&&m.active).map(m=>[m.id,(person(m.personId)?.name||'')+' · '+m.direction])),'Rotation level');
   const bookChoices=()=>emptyOption(Object.fromEntries(state().bookings.map(b=>[b.id,b.type+' '+(b.number||b.reference||b.date)])),'No linked booking');
+  function bookingDetailsFields(type,item,move) {
+    const info=item.details || {};
+    if (type==='Hotel') return field('checkIn','Check-in',info.checkIn,'date')+field('checkOut','Check-out',info.checkOut,'date')+
+      field('payer','Room charge payer',info.payer)+check('transfer','Airport transfer confirmed',info.transfer);
+    if (type==='Training') return field('course','Course name',info.course)+
+      field('hotelCost','Training hotel cost',currencyInput((info.hotelCost || 0)/100),'number','min="0" step="0.01"')+
+      field('flightCost','Training flight cost',currencyInput((info.flightCost || 0)/100),'number','min="0" step="0.01"')+
+      select('certificateId','Certificate',emptyOption(Object.fromEntries(state().documents.filter(d=>d.kind==='Training'&&move?.personId===d.personId)
+        .map(d=>[d.id,d.label+(d.expiry?' · expires '+d.expiry:'')])),'No certificate'),info.certificateId);
+    if (type==='Transportation') return field('pickup','Pickup point',info.pickup)+field('destination','Destination',info.destination);
+    return '';
+  }
   const checklistEntry=(task={})=>`<div class="fv-check-entry">
     <label>รายการ<input name="checklist-title" data-task-id="${esc(task.id)}" value="${esc(task.title)}" maxlength="120" required></label>
     ${button('ลบ','remove-check-entry')}</div>`;
@@ -383,8 +460,16 @@ export function openFvsbOperations(section,targetDate='') {
         <p>HarborFlow trial workspaces use fictional or de-identified records.</p>
         ${field('revision','Revision date',item.revision,'date','required')}`;
       case 'person':return field('name','Name',item.name,'text','required')+field('company','Company',item.company)+field('position','Position',item.position)+
-        select('classification','Classification',personnelTypes,item.classification)+field('nationality','Nationality code',item.nationality)+note('notes','Operations remarks',item.notes);
+        select('classification','Classification',personnelTypes,item.classification)+field('nationality','Nationality code',item.nationality)+note('notes','Operations remarks',item.notes)+
+        field('offsignDelay','Individual off-signer travel delay (days)',item.offsignDelay ?? '','number','min="0" max="14"')+
+        field('offsignReason','Travel exception reason',item.offsignReason,'text','maxlength="500"');
       case 'rotation':return field('date','Rotation date',item.date || chosenDay,'date','required')+note('notes','Remarks',item.notes);
+      case 'intake':return field('inbound','Inbound list received',item.intake?.inbound,'date')+field('outbound','Outbound list received',item.intake?.outbound,'date')+
+        field('pic','Operations PIC',item.intake?.pic);
+      case 'emergency':return select('personId','Personnel',emptyOption(rosterChoices(),'Not yet specified'),item.personId)+
+        field('location','Incident location',item.location,'text','required')+field('facility','Facility selected for this incident',item.facility)+
+        field('pic','Emergency PIC',item.pic)+select('status','Status',['Open','Coordinating','Resolved'],item.status)+
+        note('remarks','Coordination notes',item.remarks)+note('outcome','Response outcome',item.outcome);
       case 'movement':return select('personId','Personnel',rosterChoices(),item.personId)+select('direction','Direction',movementTypes,item.direction)+
         `<fieldset><legend>Services required</legend>${serviceTypes.map(t=>check('service',t,item.services?.includes(t)).replace('name="service"','name="service" value="'+t+'"')).join('')}</fieldset>
         <fieldset><legend>Individual exceptions</legend>${serviceTypes.map(t=>check('skip',t,item.exceptions?.skipServices?.includes(t)).replace('name="skip"','name="skip" value="'+t+'"')).join('')}</fieldset>`+
@@ -398,31 +483,40 @@ export function openFvsbOperations(section,targetDate='') {
         `<fieldset><legend>Dependencies</legend>${state().tasks.filter(t=>t.rotationId===item.rotationId&&t.id!==item.id&&!t.withdrawn).map(t=>
           check('dependency',esc(t.title),item.dependencies?.includes(t.id)).replace('name="dependency"','name="dependency" value="'+esc(t.id)+'"')).join('')||'<small>No other tasks</small>'}</fieldset>`+
         note('remarks','Remarks',item.remarks)+
+        (item.requiresAttachment?'<p>ต้องแนบหลักฐานก่อนยืนยันหรือปิดรายการ</p>':'')+
         (item.completion?`<p>Completed ${esc(item.completion)}</p>`:'')+
-        (item.id?`<div class="fv-actions">${button('Audit history','task-history',item.id)}${editable()?button('Attach evidence','task-document',item.id):''}
+        (item.id?`<div class="fv-actions">${button('Audit history','task-history',item.id)}${editable() && (item.evidenceCategory!=='personal'||record.grant.personal) && (item.documentKind!=='Medical'&&item.workflow!=='Medical'||record.grant.medical)?button('Attach evidence','task-document',item.id):''}
           ${state().documents.filter(d=>d.taskId===item.id&&d.file).map(d=>attachment(d.id,d.label)).join('')}</div>`:'');
       case 'booking':return select('rotationId','Rotation',roundChoices(),item.rotationId)+
         select('movementId','Movement',movementChoices(item.rotationId),item.movementId)+select('type','Service',serviceTypes,item.type)+
         field('date','Service date',item.date||state().rotations.find(r=>r.id===item.rotationId)?.date||today,'date','required')+field('time','Time',item.time,'time')+
-        field('vendor','Vendor',item.vendor)+field('reference','Reference',item.reference)+select('contactId','External contact',contactChoices(),item.contactId)+
+        field('vendor','Vendor',item.vendor,'text','list="fv-hotel-options"')+
+        `<datalist id="fv-hotel-options">${(state().policy.outboundHotels || defaultPolicy.outboundHotels).map(hotel=>`<option value="${esc(hotel)}"></option>`).join('')}</datalist>`+
+        field('reference','Reference',item.reference)+select('contactId','External contact',contactChoices(),item.contactId)+
         select('status','Status',['Planned','Requested','Confirmed','Completed','Cancelled'],item.status)+
         field('cost','Cost',currencyInput((item.cost??0)/100),'number','min="0" step="0.01"')+select('currency','Currency',['THB','USD','SGD','EUR','GBP'],item.currency||'THB')+
-        check('consolidated','Training costs consolidated',item.consolidated)+note('remarks','Remarks',item.remarks);
+        check('consolidated','Training costs consolidated',item.consolidated)+note('remarks','Remarks',item.remarks)+
+        `<fieldset class="fv-book-details" data-booking-details>${bookingDetailsFields(item.type || 'Flight',item,movement(item.movementId))}</fieldset>`;
       case 'contact':return field('name','Name',item.name,'text','required')+field('organization','Organization',item.organization)+field('role','Role',item.role)+
+        select('workflowRole','Workflow contact',emptyOption(workflowContacts,'No default workflow'),item.workflowRole)+
         field('email','Email',item.email,'email')+field('phone','Phone',item.phone,'tel')+note('remarks','Remarks',item.remarks);
       case 'document':return select('personId','Personnel',emptyOption(rosterChoices()),item.personId)+
         select('kind','Type',['Attachment','Training',...(record.grant.medical?['Medical']:[]),...(record.grant.personal?['Visa','Work Permit','Urgent Work Permit','Personal']:[])],item.kind)+
-        field('expiry','Expiry date',item.expiry,'date')+field('label','Document reference',item.label,'text','required')+
+        field('issuedOn','Issue date',item.issuedOn,'date')+field('expiry','Expiry date',item.expiry,'date')+
+        field('label','Document reference',item.label,'text','required')+
         '<label>File (PDF, PNG, JPEG up to 2 MB)<input type="file" name="file" accept=".pdf,.png,.jpeg,.jpg"></label>';
       case 'recurring':return field('service','Service','TrueVisions','text','required')+
         field('year','Renewal year',today.slice(0,4),'number','min="2000" max="2099"')+
         field('month','Month for other services',state().policy.trueVisionsMonth,'number','min="1" max="12"')+
         field('day','Day for other services',state().policy.trueVisionsDay,'number','min="1" max="28"');
+      case 'recurring-charge':return field('reference','Invoice reference',item.invoice?.reference,'text','required')+
+        field('amount','Amount',currencyInput((item.invoice?.amount || 0)/100),'number','min="0" step="0.01" required')+
+        select('currency','Currency',['THB','USD','SGD','EUR','GBP'],item.invoice?.currency || 'THB');
       case 'financial':return select('rotationId','Rotation',roundChoices(),item.rotationId)+select('bookingId','Linked booking',bookChoices(),item.bookingId)+
         field('vendor','Vendor',item.vendor,'text','required')+field('reference','Invoice / reconciliation ref',item.reference)+
         field('amount','Amount',currencyInput((item.amount??0)/100),'number','min="0" step="0.01"')+select('currency','Currency',['THB','USD','SGD','EUR','GBP'],item.currency||'THB')+
         select('status','Status',['Pending','Reconciled'],item.status)+note('remarks','Remarks',item.remarks);
-      case 'policy':return note('policy','Internal policy JSON',JSON.stringify(state().policy,null,2));
+      case 'policy':return note('policy','Internal policy JSON',JSON.stringify({...defaultPolicy,...state().policy},null,2));
       case 'grant':return field('login','GitHub login','','text','required')+field('confirmLogin','Confirm exact GitHub login','','text','required')+
         select('role','Role',['viewer','coordinator','revoke'])+check('personal','Personal and permit documents')+
         check('medical','Medical documents')+check('finance','Reconciliation and finance');
@@ -433,16 +527,18 @@ export function openFvsbOperations(section,targetDate='') {
     const controls=dialog.querySelector('form').elements;
     const r=state().rotations.find(r=>r.id===controls.rotationId.value);
     const m=movement(controls.movementId.value);
-    const p=state().policy;
+    const p={...defaultPolicy,...state().policy};
     if (!r) return;
     const defaults=m && controls.type.value==='Flight' ? flightPlan(p,r.date,m,person(m.personId)) : null;
     if (!controls.date.dataset.edited) controls.date.value=defaults?.travelDate || r.date;
     if (!controls.time.dataset.edited) controls.time.value=defaults?.departureAfter || '';
-    if (!controls.vendor.dataset.edited) {
-      const inbound=m?.direction==='Inbound' && person(m.personId)?.classification==='Crew';
-      controls.vendor.value=controls.type.value==='Hotel' ? (inbound?p.inboundCompany+' / '+p.inboundHotel:p.outboundCompany)
-        : controls.type.value==='Meals'?p.mealsCompany:'';
-    }
+    const accommodation=m && controls.type.value==='Hotel' ? hotelPolicy(p,m,person(m.personId)) : null;
+    const roles={Flight:'flight',Training:'training',Transportation:'transfer',Hotel:m?.direction==='Inbound'&&person(m.personId)?.classification==='Crew'?'hotel':''};
+    const contact=state().contacts.find(c=>c.workflowRole && c.workflowRole===roles[controls.type.value]);
+    if (!controls.contactId.dataset.edited) controls.contactId.value=contact?.id || '';
+    if (!controls.vendor.dataset.edited) controls.vendor.value=accommodation?.hotel || (controls.type.value==='Meals'?p.mealsCompany:contact?.organization || '');
+    if (controls.payer && !controls.payer.dataset.edited) controls.payer.value=accommodation?.roomPayer || p.outboundCompany;
+    controls.vendor.setAttribute('list',controls.type.value==='Hotel'?'fv-hotel-options':'');
   }
   function showForm(kind,item={}) {
     form={kind,item};
@@ -463,6 +559,7 @@ export function openFvsbOperations(section,targetDate='') {
       const value=await api('fvsb.command',{}, {action:'fvsb.command',revision:record.revision,command:{action,input}});
       if (value.state) record=value;
       if (action==='rotation') {rotationId=value.result.id;view='rotation';}
+      if (action==='emergency') {view='documents';query='';statusFilter='';}
       if (action==='import') {
         month=state().schedule.months.includes(month)?month:state().schedule.months.find(m=>m>=today.slice(0,7))||state().schedule.months.at(-1);
         view='planner';
@@ -490,6 +587,7 @@ export function openFvsbOperations(section,targetDate='') {
     try {
       if (kind==='import') return await command('import',{...item,revision:input.revision});
       if (kind==='flow') return await command('flow',{rotationId:item.id,step:Number(input.step),title:input.title,note:input.note});
+      if (kind==='intake') input.rotationId=item.id;
       if (kind==='checklist') {
         const entries=Array.from(event.target.querySelectorAll('[name="checklist-title"]'),entry=>({id:entry.dataset.taskId,title:entry.value}));
         return await command('checklist',{rotationId:item.id,entries});
@@ -503,8 +601,15 @@ export function openFvsbOperations(section,targetDate='') {
       if (kind==='task') {
         input.dependencies=data.getAll('dependency');input.mandatory=data.has('mandatory');input.compliance=data.has('compliance');
       }
-      if (kind==='booking') {input.cost=minorUnits(input.cost);input.consolidated=data.has('consolidated');}
-      if (kind==='financial') input.amount=minorUnits(input.amount);
+      if (kind==='person') input.offsignDelay=input.offsignDelay===''?null:Number(input.offsignDelay);
+      if (kind==='booking') {
+        input.cost=minorUnits(input.cost);
+        input.consolidated=data.has('consolidated');
+        input.details={checkIn:input.checkIn,checkOut:input.checkOut,payer:input.payer,transfer:data.has('transfer'),
+          course:input.course,hotelCost:minorUnits(input.hotelCost),flightCost:minorUnits(input.flightCost),certificateId:input.certificateId,
+          pickup:input.pickup,destination:input.destination};
+      }
+      if (['financial','recurring-charge'].includes(kind)) input.amount=minorUnits(input.amount);
       if (kind==='recurring') for (const k of ['year','month','day']) input[k]=Number(input[k]);
       if (kind==='document') {input.taskId=item.taskId||'';input.file=await fileBody(input.file);}
       await command(kind,input);
@@ -522,6 +627,13 @@ export function openFvsbOperations(section,targetDate='') {
       case 'round-day':openDay(id);break;
       case 'view-plan':month=id.slice(0,7);go('planner');break;
       case 'new-rotation':showForm('rotation',{date:id});break;
+      case 'edit-intake':if (rotation()?.id===id) showForm('intake',rotation());break;
+      case 'new-emergency':if (record.grant.medical && editable()) showForm('emergency');break;
+      case 'edit-emergency': {
+        const job=(state().emergencies || []).find(item=>item.id===id);
+        if (job) showForm('emergency',job);
+        break;
+      }
       case 'new-person':showForm('person');break;
       case 'edit-person':if (person(id)) showForm('person',person(id));break;
       case 'new-movement':
@@ -561,20 +673,26 @@ export function openFvsbOperations(section,targetDate='') {
       case 'new-document':showForm('document');break;
       case 'task-document':{
         const t=state().tasks.find(t=>t.id===id);
-        if(t)showForm('document',{taskId:id,personId:movement(t.movementId)?.personId,kind:t.evidence});break;
+        if(t)showForm('document',{taskId:id,personId:movement(t.movementId)?.personId,kind:t.evidence ||
+          (t.evidenceCategory==='personal'?'Personal':t.workflow==='Medical'?'Medical':t.documentKind)});break;
       }
       case 'task-history':dialog.close();historyFor=id;go('activity');break;
       case 'all-activity':historyFor='';events=[];void loadAux();break;
       case 'new-contact':showForm('contact');break;
       case 'edit-contact':{const c=state().contacts.find(c=>c.id===id);if(c)showForm('contact',c);break;}
       case 'new-recurring':showForm('recurring');break;
+      case 'new-recurring-charge': {
+        const service=state().recurring.find(item=>item.id===id);
+        if (service && canFinance() && editable()) showForm('recurring-charge',service);
+        break;
+      }
       case 'edit-policy':showForm('policy');break;
       case 'new-grant':showForm('grant');break;
       case 'close-dialog':dialog.close();break;
     }
   });
   root.addEventListener('input',event=>{
-    if (form?.kind==='booking' && event.target.closest('dialog') && ['date','time','vendor'].includes(event.target.name)) {
+    if (form?.kind==='booking' && event.target.closest('dialog') && ['date','time','vendor','payer','contactId'].includes(event.target.name)) {
       event.target.dataset.edited='true';
     }
     if (event.target.name!=='fv-search') return;
@@ -616,6 +734,15 @@ export function openFvsbOperations(section,targetDate='') {
       element.form.elements.note.value=selected.note;
     } else if (form?.kind==='booking' && ['rotationId','movementId','type'].includes(element.name)) {
       if (element.name==='rotationId') dialog.querySelector('[name="movementId"]').innerHTML=opts(movementChoices(element.value),'');
+      const controls=element.form.elements;
+      const fields=dialog.querySelector('[data-booking-details]');
+      if (element.name==='type') fields.innerHTML=bookingDetailsFields(controls.type.value,form.item,movement(controls.movementId.value));
+      if (element.name!=='type' && controls.type.value==='Training' && controls.certificateId) {
+        const selected=movement(controls.movementId.value);
+        const choices=emptyOption(Object.fromEntries(state().documents.filter(d=>d.kind==='Training'&&selected?.personId===d.personId)
+          .map(d=>[d.id,d.label+(d.expiry?' · expires '+d.expiry:'')])),'No certificate');
+        controls.certificateId.innerHTML=opts(choices,controls.certificateId.value);
+      }
       if (!form.item.id) suggestBooking();
     }
   });

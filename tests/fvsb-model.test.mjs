@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {applyFvsb,customChecklist,defaultPolicy,emptyFvsb,flightPlan,flowForRotation,readiness} from '../lib/fvsb-model.mjs';
+import {applyFvsb,customChecklist,defaultPolicy,documentAlert,emptyFvsb,flightPlan,flightWarnings,flowForRotation,hotelPolicy,mealPolicy,readiness} from '../lib/fvsb-model.mjs';
 
 const travel='2026-12-15';
 const alternate='2026-12-18';
@@ -33,6 +33,66 @@ test('flow edits are scoped to one rotation and preserve the readiness decision'
   assert.notEqual(flowForRotation(w.state.rotations.find(r=>r.id===second))[0].title,'Inspect customer workbook');
   assert.deepEqual(readiness(w.state,rotationId),before);
   assert.throws(()=>w.save('flow',{rotationId,step:9,title:'Invalid'}),/Invalid flow step/);
+});
+
+test('Thai inbound crew gets the fourteen profile checks and requires files for ticket and manifest',()=>{
+  const w=workspace(), rotationId=w.round(), personId=w.person('Sample Crew');
+  w.save('contact',{name:'Sample Hotel Contact',workflowRole:'hotel'});
+  const movementId=w.save('movement',{rotationId,personId,direction:'Inbound',services:['Flight','Hotel','Transportation']});
+  w.save('intake',{rotationId,inbound:'2026-12-10',pic:'Sample PIC'});
+  const profile=w.state.tasks.filter(task=>task.movementId===movementId && task.profileChecklist);
+  assert.equal(profile.length,14);
+  assert.equal(w.state.tasks.filter(task=>task.rotationId===rotationId && task.workflow==='Preparation' && !task.profileChecklist).length,10);
+  assert(profile.some(task=>task.title.includes('Sample Hotel Contact') && task.title.includes('Kantary Hotel')));
+  const requiredEvidence=profile.filter(task=>task.requiresAttachment);
+  assert.deepEqual(requiredEvidence.map(task=>task.workflow),['Flight','Final Check']);
+  for (const task of requiredEvidence) {
+    assert.throws(()=>w.task(task.id,'Completed'),/Attach the required document/);
+    assert.throws(()=>w.task(task.id,'Not Applicable'),/cannot be cancelled/);
+    w.save('document',{personId,taskId:task.id,kind:'Personal',label:'Test fixture',file:true});
+    w.task(task.id,'Completed');
+    assert(!readiness(w.state,rotationId).pending.includes(task.id));
+  }
+  assert.equal(flightWarnings(w.state,w.state.rotations[0],'2026-12-10')[0].lateList,true);
+  assert.doesNotThrow(()=>w.save('booking',{rotationId,movementId,type:'Flight',date:travel,status:'Confirmed'}));
+  assert.equal(w.state.tasks.find(task=>task.id===profile.find(task=>task.bookingNumberRequired).id).status,'Confirmed');
+  w.save('booking',{rotationId,movementId,type:'Hotel',date:travel,status:'Confirmed',details:{checkIn:'2026-12-14',checkOut:travel,payer:'MEDCO'}});
+  assert.equal(w.state.tasks.find(task=>task.id===profile.find(task=>task.bookingType==='Hotel').id).status,'Confirmed');
+});
+
+test('profile travel exceptions and internal hotel, meal and expiry policies remain configurable',()=>{
+  const w=workspace(), rotationId=w.round(), personId=w.person('Sample Crew');
+  const person=w.state.people.find(p=>p.id===personId);
+  assert.throws(()=>w.save('person',{...person,offsignDelay:1}),/exception reason/);
+  w.save('person',{...person,offsignDelay:1,offsignReason:'Internal test exception'});
+  const outbound={direction:'Outbound',exceptions:{skipServices:[]}};
+  const inbound={...outbound,direction:'Inbound'};
+  const policy=w.state.policy;
+  assert.equal(flightPlan(policy,travel,outbound,w.state.people[0]).travelDate,'2026-12-16');
+  assert.equal(flightPlan(policy,travel,outbound,w.state.people[0]).departureAfter,'');
+  assert.equal(flightPlan(policy,travel,outbound,w.state.people[0]).ticketBy,travel);
+  assert.equal(mealPolicy(policy,outbound,person).limit,100000);
+  assert.equal(mealPolicy(policy,outbound,{...person,nationality:'British'}).limit,null);
+  assert.equal(hotelPolicy(policy,inbound,person).roomPayer,'MEDCO');
+  assert.equal(hotelPolicy(policy,inbound,person).mealPayer,'GAC');
+  assert.equal(documentAlert(policy,travel,'2026-12-16'),'Expired');
+  assert.equal(documentAlert(policy,travel,'2026-12-10'),'Urgent');
+  assert.equal(documentAlert(policy,travel,'2026-10-01'),'Follow up');
+  const permit=w.save('document',{personId,kind:'Visa',issuedOn:'2024-02-29',label:'Fixture date'});
+  assert.equal(w.state.documents.find(doc=>doc.id===permit).expiry,'2025-02-28');
+});
+
+test('emergency jobs and vessel renewals create independent checklists',()=>{
+  const w=workspace();
+  const id=w.save('emergency',{location:'Development location'});
+  assert.equal(w.state.rotations.length,0);
+  assert.equal(w.state.tasks.filter(task=>task.emergencyId===id && task.documentKind==='Medical').length,6);
+  assert.throws(()=>w.save('emergency',{id,location:'Development location',status:'Resolved'}),/outcome/);
+  const renewal=w.state.recurring.find(row=>row.year===2027);
+  assert.equal(renewal.vesselId,'bualuang');
+  assert.equal(w.state.tasks.filter(task=>task.recurringId===renewal.id).length,4);
+  w.save('recurring-charge',{id:renewal.id,reference:'Fixture invoice',amount:2000});
+  assert.equal(w.state.tasks.find(task=>task.key.endsWith(renewal.id+':invoice')).status,'Completed');
 });
 
 test('checklist edits keep task identity and cannot change mandatory tasks',()=>{
@@ -145,7 +205,7 @@ test('internal nationality, renewal and flight policies remain configurable',()=
   assert.equal(w.state.tasks.find(t=>t.evidence==='Work Permit').withdrawn,true);
   assert.deepEqual(w.state.recurring.map(row=>row.due),['2026-05-01','2027-05-01']);
   const movement=w.state.movements.find(m=>m.id===movementId);
-  assert.deepEqual(flightPlan(w.state.policy,travel,movement,{nationality:'Singaporean'}),{travelDate:'2026-12-16',departureAfter:'',confirmBy:'2026-12-09'});
+  assert.deepEqual(flightPlan(w.state.policy,travel,movement,{nationality:'Singaporean'}),{travelDate:'2026-12-16',departureAfter:'',confirmBy:'2026-12-09',ticketBy:travel,manifestBy:travel});
   assert.equal(flightPlan(w.state.policy,travel,movement,{nationality:'Thai'}).departureAfter,'15:00');
   assert.equal(flightPlan(w.state.policy,travel,{...movement,exceptions:{travelDate:alternate,departureAfter:'13:00'}},{nationality:'Thai'}).departureAfter,'13:00');
 });
