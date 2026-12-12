@@ -274,7 +274,8 @@ export function openWorkflow(section) {
         ${dates.length ? `<label>เลือกวันที่<select name="planner-date">${options(Object.fromEntries(dates.map(date => [date,shortDate(date)])),plannerDate)}</select></label>` : '<p>เดือนนี้ไม่มีรายการ HO / HI</p>'}
         <label class="planner-filter"><input type="checkbox" name="planner-moves" ${plannerMovesOnly ? 'checked' : ''}> เฉพาะวันมี HO / HI</label></div>
       <div class="planner-detail" aria-live="polite"><div class="bar"><div><h3>${shortDate(plannerDate)}</h3>${focused ? `<p class="sub">${safe(focused.name)} · ${safe(focused.entries[plannerDate] ?? 'ไม่มีรายการ')}</p>` : ''}</div>
-        ${schedule.rounds[plannerDate] ? `<button type="button" class="primary" data-round="${plannerDate}">เปิด Flow รอบนี้</button>` : ''}</div><div class="planner-counts">${summary}</div></div>
+        ${schedule.rounds[plannerDate] ? `<button type="button" class="primary" data-round="${plannerDate}">เปิด Flow รอบนี้</button>
+          <button type="button" class="secondary" data-fvsb-date="${plannerDate}">เปิดรอบใน FVSB Operations</button>` : ''}</div><div class="planner-counts">${summary}</div></div>
       ${dates.length ? `<p class="sub">${people.length} คน · ${dates.length} วัน · เลื่อนตารางเพื่อดูวันถัดไป</p>
         <div class="planner-scroll"><table style="--planner-days:${dates.length}" aria-label="ตารางลูกเรือเต็มเดือน ตามลำดับใน Excel">
           <thead><tr><th scope="col" class="planner-no">No.</th><th scope="col" class="planner-names">Name</th>
@@ -706,6 +707,10 @@ export function openWorkflow(section) {
   root.addEventListener('click', (event) => {
     const button = event.target.closest('button');
     if (!button || !root.contains(button)) return;
+    if (button.dataset.fvsbDate) {
+      root.dispatchEvent(new CustomEvent('harborflow:fvsb-round',{bubbles:true,detail:{date:button.dataset.fvsbDate}}));
+      return;
+    }
     if (suppressClick) {
       suppressClick = false;
       return;

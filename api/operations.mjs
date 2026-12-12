@@ -1,4 +1,5 @@
 import { jobFilesRoute } from '../lib/job-files.mjs';
+import { fvsbRoute } from '../lib/fvsb-api.mjs';
 import { provisionRoute } from '../lib/provision.mjs';
 import { hotelRoute } from '../lib/hotels.mjs';
 import { handoverRoute } from '../lib/operation-handover-store.mjs';
@@ -27,6 +28,7 @@ const parse = async request => {
     if (Buffer.byteLength(raw) > crewDetailsByteLimit) throw Error('Crew details file is too large');
     return input;
   }
+  if (input?.action === 'fvsb.command') return input;
   const limit=['saveProvisionItem','previewProvisionEmailFile','uploadJobFile'].includes(input?.action)?4100000:['saveHotelEmailDraft','saveHotelEmailTemplate'].includes(input?.action)?60000:24000;
   if (raw.length > limit) throw Error('Request too large');
   return input;
@@ -167,6 +169,7 @@ return async function route(request) {
   const jobFiles = async input => jobFilesRoute({job:await loadJob(sql,input.jobId),grant,login,input});
   if (request.method === 'GET') {
     const action = url.searchParams.get('action') || 'state';
+    if (action.startsWith('fvsb.') && action !== 'fvsb.command') return fvsbRoute({sql,login,grant,input:{action,id:url.searchParams.get('id'),entityId:url.searchParams.get('entityId')}});
     if (action === 'handover') return handoverRoute({ sql, login, input: { action } });
     if (action === 'crewDetails') return crewDetailsRoute({ sql, login, grant, input: { action } });
     if (action === 'voucherMailDefaults') {
@@ -234,6 +237,7 @@ return async function route(request) {
   let input;
   try { input = await parse(request); } catch { return error('Invalid or oversized JSON'); }
   const action = input.action;
+  if (action === 'fvsb.command') return fvsbRoute({sql,login,grant,input});
   if (['importHandover','checkHandoverStep'].includes(action)) return handoverRoute({ sql, login, input });
   if (action === 'saveCrewDetails') return crewDetailsRoute({ sql, login, grant, input });
   if (['createJobFileFolder','uploadJobFile','renameJobFile','deleteJobFile'].includes(action))return jobFiles(input);
@@ -452,4 +456,3 @@ return async function route(request) {
 }
 
 export default nodeHandler(createOperationsRoute());
-
