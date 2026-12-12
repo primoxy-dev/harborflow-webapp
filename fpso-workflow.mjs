@@ -230,12 +230,16 @@ export function openWorkflow(section) {
       plannerDate = dates[0] || first;
       plannerPerson = null;
     }
-    const groups = new Map();
+    const slots = [];
     people.forEach((person,index) => {
-      const position = person.position || 'ไม่ระบุตำแหน่ง';
-      const key = position.trim().replace(/\s+/g,' ').toUpperCase();
-      if (!groups.has(key)) groups.set(key,{position,people:[]});
-      groups.get(key).people.push({person,index});
+      const number = person.slot ?? Math.floor(index / 2) + 1;
+      const company = person.company || '—';
+      const position = person.position || '—';
+      const last = slots.at(-1);
+      if (!last || last.number !== number || last.company !== company || last.position !== position) {
+        slots.push({number,company,position,people:[]});
+      }
+      slots.at(-1).people.push({person,index});
     });
     const summary = ['HO','HI'].map(code => {
       const crew = people.filter(person => person.entries[plannerDate] === code);
@@ -248,17 +252,23 @@ export function openWorkflow(section) {
         <button type="button" data-planner-date="${date}" aria-label="${shortDate(date)}" aria-pressed="${date === plannerDate && plannerPerson === null}">
           <strong>${Number(date.slice(-2))}</strong><small>${weekdayShort[weekday]}</small></button></th>`;
     }).join('');
-    const groupRows = [...groups.values()].map(({position,people:members},index) => `<tbody class="planner-group" style="--role-hue:${((192 + index*137.508)%360).toFixed(1)}">
-      <tr class="planner-group-title"><th class="planner-names" scope="rowgroup">${safe(position)}<small>${members.length} คน</small></th><td colspan="${dates.length}" aria-hidden="true"></td></tr>
-      ${members.map(({person,index:personIndex}) => `<tr>
-        <th class="planner-names" scope="row">${safe(person.name)}<small>${safe(person.company)}</small></th>
+    const positionHues = new Map();
+    const groupRows = slots.map(({number,company,position,people:members}) => {
+      const key = position.trim().replace(/\s+/g,' ').toUpperCase();
+      if (!positionHues.has(key)) positionHues.set(key,(192 + positionHues.size*137.508)%360);
+      return `<tbody class="planner-slot" style="--role-hue:${positionHues.get(key).toFixed(1)}">
+      ${members.map(({person,index:personIndex},rowIndex) => `<tr>
+        ${rowIndex === 0 ? `<td class="planner-no" rowspan="${members.length}">${safe(number)}</td>` : ''}
+        <th class="planner-names" scope="row">${safe(person.name)}</th>
+        ${rowIndex === 0 ? `<td class="planner-company" rowspan="${members.length}">${safe(company)}</td>
+        <td class="planner-position" rowspan="${members.length}">${safe(position)}</td>` : ''}
         ${dates.map(date => {
           const value = person.entries[date];
-          const move = value === 'HO' ? ' planner-cell-ho' : value === 'HI' ? ' planner-cell-hi' : '';
-          return `<td class="${date === plannerDate ? 'planner-selected' : ''}${move}"><button type="button" data-planner-date="${date}" data-planner-person="${personIndex}"
+          return `<td class="${date === plannerDate ? 'planner-selected' : ''}"><button type="button" data-planner-date="${date}" data-planner-person="${personIndex}"
             aria-label="${safe(person.name)} · ${shortDate(date)} · ${safe(value ?? 'ไม่มีรายการ')}" aria-pressed="${date === plannerDate && plannerPerson === personIndex}">${plannerBadge(value)}</button></td>`;
         }).join('')}</tr>`).join('')}
-      </tbody>`).join('');
+      </tbody>`;
+    }).join('');
     main.innerHTML = `<section class="panel">${title}<div class="panel-body">
       <div class="bar">
         ${dates.length ? `<label>เลือกวันที่<select name="planner-date">${options(Object.fromEntries(dates.map(date => [date,shortDate(date)])),plannerDate)}</select></label>` : '<p>เดือนนี้ไม่มีรายการ HO / HI</p>'}
@@ -266,9 +276,10 @@ export function openWorkflow(section) {
       <div class="planner-detail" aria-live="polite"><div class="bar"><div><h3>${shortDate(plannerDate)}</h3>${focused ? `<p class="sub">${safe(focused.name)} · ${safe(focused.entries[plannerDate] ?? 'ไม่มีรายการ')}</p>` : ''}</div>
         ${schedule.rounds[plannerDate] ? `<button type="button" class="primary" data-round="${plannerDate}">เปิด Flow รอบนี้</button>` : ''}</div><div class="planner-counts">${summary}</div></div>
       ${dates.length ? `<p class="sub">${people.length} คน · ${dates.length} วัน · เลื่อนตารางเพื่อดูวันถัดไป</p>
-        <div class="planner-scroll"><table style="--planner-days:${dates.length}" aria-label="ตารางลูกเรือเต็มเดือน แยกตามตำแหน่ง">
-          <thead><tr><th scope="col" class="planner-names">ตำแหน่ง / ลูกเรือ</th>${header}</tr></thead>${groupRows}</table></div>` : ''}
-      <div class="planner-legend sub"><span>สีเหลือง · ทบทวน จ. / พฤ.</span><span>สีเขียวอ่อน · วันมี HO / HI</span>
+        <div class="planner-scroll"><table style="--planner-days:${dates.length}" aria-label="ตารางลูกเรือเต็มเดือน ตามลำดับใน Excel">
+          <thead><tr><th scope="col" class="planner-no">No.</th><th scope="col" class="planner-names">Name</th>
+            <th scope="col" class="planner-company">Company</th><th scope="col" class="planner-position">Position</th>${header}</tr></thead>${groupRows}</table></div>` : ''}
+      <div class="planner-legend sub"><span>สีพื้นรายชื่อ · ตำแหน่ง</span><span>หัววันที่สีเหลือง · ทบทวน จ. / พฤ.</span><span>หัววันที่สีเขียว · วันมี HO / HI</span>
         <span>${plannerBadge('HO')} ${plannerBadge('HI')} รหัสจาก Excel</span></div>
     </div></section>`;
     const scroller = find('.planner-scroll');
@@ -276,8 +287,9 @@ export function openWorkflow(section) {
     scroller.scrollLeft = left;
     if (jump) {
       const cell = scroller.querySelector(`thead [data-planner-date="${plannerDate}"]`);
-      const names = scroller.querySelector('thead .planner-names');
-      if (cell && names) scroller.scrollLeft += cell.getBoundingClientRect().left - scroller.getBoundingClientRect().left - names.offsetWidth - 4;
+      const pinned = [...scroller.querySelectorAll('thead th')].filter(column => getComputedStyle(column).position === 'sticky');
+      const offset = pinned.reduce((width,column) => width + column.offsetWidth,0);
+      if (cell) scroller.scrollLeft += cell.getBoundingClientRect().left - scroller.getBoundingClientRect().left - offset - 4;
     }
   }
 
