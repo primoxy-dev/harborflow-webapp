@@ -44,14 +44,16 @@ test('rejects incomplete headers and invalid workbook archives', async () => {
 
 test('optionally returns exact personnel names, positions and numeric day cells', async () => {
   const rows = workbook('Example <Crew>');
+  rows[6].set(1,1);
   rows[6].set(3,'FVSB');
   rows[6].set(4,'Deck Officer');
-  rows.splice(7,0,row([2,'Relief Crew'],[9,'HI']));
+  rows.splice(7,0,row([2,'Relief Crew'],[9,'HI']),row([1,2],[2,'Next Pair']));
   const schedule = await parseFvsbRows(rows,false,{includePeople:true});
   assert.deepEqual(schedule.people,[
-    {name:'Example <Crew>',company:'FVSB',position:'Deck Officer',
+    {name:'Example <Crew>',company:'FVSB',position:'Deck Officer',slot:1,
       entries:{'2026-02-04':'HO','2026-02-05':'HI','2026-02-09':3}},
-    {name:'Relief Crew',company:'FVSB',position:'Deck Officer',entries:{'2026-02-05':'HI'}}
+    {name:'Relief Crew',company:'FVSB',position:'Deck Officer',slot:1,entries:{'2026-02-05':'HI'}},
+    {name:'Next Pair',company:'FVSB',position:'Deck Officer',slot:2,entries:{}}
   ]);
   assert.equal(schedule.rounds['2026-02-05'].down,2);
   assert.deepEqual(schedule.rounds,(await parseFvsbRows(rows)).rounds);
