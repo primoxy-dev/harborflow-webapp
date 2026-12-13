@@ -169,9 +169,7 @@ export function openFvsbOperations(section,targetDate='') {
     const left=wide?.scrollLeft || 0;
     const pages={dashboard,planner,rotation:roundPage,people:peoplePage,services:servicesPage,documents:documentsPage,
       contacts:contactsPage,recurring:recurringPage,finance:financePage,activity:activityPage,policy:policyPage,access:accessPage};
-    const expanded=body.querySelector('.fv-more')?.open;
     body.innerHTML=pages[view]();
-    if (expanded && body.querySelector('.fv-more')) body.querySelector('.fv-more').open=true;
     const current=body.querySelector('.fv-stop:has([aria-current="step"])');
     if (current && current.parentElement.scrollWidth>current.parentElement.clientWidth) {
       const rail=current.parentElement;
@@ -318,7 +316,13 @@ export function openFvsbOperations(section,targetDate='') {
       button('Generate checklist','generate',r.id)+button('แก้ไข Checklist','edit-checklist',r.id),
       button('Add booking','new-booking',r.id),button('แนบเอกสาร','new-document'),'',canFinance()?button('Add line','new-financial',r.id):'',''
     ][step]:'';
-    const stageActions=phases.indexOf(r.phase)>=4 && step<4?'':controls;
+    const planning=phases.indexOf(r.phase)<phases.indexOf('Executed');
+    let stageActions=!planning && step<4?'':controls;
+    if (step===3 && canEdit) stageActions+=button('Add task','new-task',r.id);
+    if (step===4 && state().bookings.some(b=>b.rotationId===r.id)) {
+      stageActions+=button('ดูรายการจอง','round-bookings',r.id);
+    }
+    const warnings=step===4?flightWarnings(state(),r,today).filter(w=>!focused || w.movementId===focused.m.id):[];
     const template=step===4 && focused?serviceTemplate(timeline.service):'';
     const progress=items.length?`<div class="fv-bar"><strong>Checklist</strong><span class="fv-sub">${count} จาก ${items.length} รายการ</span></div>
       <progress value="${count}" max="${items.length}"></progress>`:'';
@@ -343,7 +347,8 @@ export function openFvsbOperations(section,targetDate='') {
       <section class="panel fv-step-panel"><div class="fv-bar"><div><strong class="fv-step-no">STEP ${String(step+1).padStart(2,'0')} / 09</strong>
       <h2>${esc(g.title)}</h2></div>${mailLink(step,g.title,focused?.m.id,template,true)}</div>
       <p class="fv-sub">${esc(g.note)}</p>
-      ${focused?`<div class="fv-bar fv-focusing"><strong>${esc(focused.person?.name)} · ${esc(service?.type || 'ทุกงาน')}</strong>${button('ดูทั้งขั้นตอน','stage',String(step))}</div>`:''}
+      ${focused?`<div class="fv-bar fv-focusing"><strong>${esc(focused.person?.name)} · ${esc(service?.type || 'ทุกงาน')}</strong><div class="fv-actions">${canEdit&&planning?button('แก้ไขการขึ้น–ลงเรือ','edit-movement',focused.m.id):''}${button('ดูทั้งขั้นตอน','stage',String(step))}</div></div>`:''}
+      ${warnings.length?`<details class="fv-workflow"><summary>แจ้งเตือนเที่ยวบิน · ${warnings.length}</summary>${flightAlerts(warnings)}</details>`:''}
       ${progress}${items.slice(timeline.page*5,timeline.page*5+5).map(taskRow).join('')}
       ${service?.records.length?service.records.map(b=>button([b.type,b.date,b.status].join(' · '),'edit-booking',b.id)).join(''):''}
       ${step===5?`<p>${chip(gate.ready?'พร้อมดำเนินการ':rows.length?'ค้าง '+gate.pending.length+' งานบังคับ':'ยังไม่มีลูกเรือ',gate.ready?'ready':'wait')}</p>`:''}
@@ -358,39 +363,6 @@ export function openFvsbOperations(section,targetDate='') {
       showDate(t.due),esc(t.pic || '—'),chip(t.status,['Completed','Confirmed'].includes(t.status)?'ready':'')
     ]));
   }
-  function roundWorkflows(r) {
-    const tasks=state().tasks.filter(task=>task.rotationId===r.id && !task.withdrawn && task.workflow);
-    const profiles=tasks.filter(task=>task.profileChecklist);
-    const groups=['Preparation','Flight','Hotel','Transportation','Training','Medical'].map(name=>{
-      const items=tasks.filter(t=>t.workflow===name && !t.profileChecklist);
-      const done=items.filter(t=>['Completed','Confirmed'].includes(t.status)).length;
-      const total=name==='Preparation'?10:items.length;
-      if (!items.length && name!=='Preparation') return '';
-      return `<details class="fv-workflow" ${name==='Preparation'?'open':''}><summary>
-        <strong>${name==='Preparation'?'Rotation Preparation':name}</strong> ${chip(done+'/'+total)}</summary>${taskRows(items)}</details>`;
-    }).join('');
-    const profileMovements=[...new Set(profiles.map(task=>task.movementId))];
-    const profileRows=profileMovements.map(id=>{
-      const checklist=profiles.filter(t=>t.movementId===id);
-      return `<details class="fv-workflow" ${profileMovements.length===1?'open':''}><summary><strong>Inbound · Crew · Thai</strong>
-        · ${esc(person(movement(id)?.personId)?.name)} ${chip(checklist.filter(t=>['Completed','Confirmed'].includes(t.status)).length+'/'+checklist.length)}</summary>
-        ${['Preparation','Flight','Hotel','Transportation','Final Check'].map(name=>{
-          const items=checklist.filter(t=>t.workflow===name);
-          return items.length?`<h3>${name==='Transportation'?'Transport':name}</h3>${taskRows(items)}`:'';
-        }).join('')}</details>`;
-    }).join('');
-    const managing=editable() && phases.indexOf(r.phase)<phases.indexOf('Executed');
-    const intake=managing?button('บันทึกรับ Crew List','edit-intake',r.id)+(r.detailedWorkflow?'':button('สร้าง Checklist ตามโปรไฟล์','generate',r.id,true)):'';
-    const coordinators=['inbound','outbound'].map(role=>{
-      const contact=state().contacts.find(c=>c.workflowRole===role);
-      return contact?`${esc(workflowContacts[role])} · ${esc(contact.name)}${contact.email?` · <a href="mailto:${encodeURIComponent(contact.email)}">${esc(contact.email)}</a>`:''}`:'';
-    }).filter(Boolean);
-    return `<section class="panel">${heading('Workflow ตามประเภทงาน',intake)}
-      <p class="fv-sub">Inbound ${esc(r.intake?.inbound || '—')} · Outbound ${esc(r.intake?.outbound || '—')} · PIC ${esc(r.intake?.pic || '—')}</p>
-      ${coordinators.map(line=>`<p class="fv-sub">${line}</p>`).join('')}
-      ${!r.detailedWorkflow?'<p class="fv-sub">เปิดรายการตามบริการด้วย Generate checklist หรือเมื่อเริ่ม Planned</p>':''}
-      ${groups}${profileRows}</section>${flightAlerts(flightWarnings(state(),r,today))}`;
-  }
   function roundPage() {
     const r=rotation();
     const rounds=state().rotations.slice().sort((a,b)=>a.date.localeCompare(b.date));
@@ -398,44 +370,13 @@ export function openFvsbOperations(section,targetDate='') {
     if (!r) return `<section class="panel">${heading('Rotation & Flow',selector)}
       <p>No rotation selected · ${esc(chosenDay)}</p>${editable()?button('Create rotation','new-rotation',chosenDay,true):''}</section>`;
     const data=rotationTimeline(state(),r);
-    const ready=data.gate;
-    const all=state().movements.filter(m=>m.rotationId===r.id);
-    const active=all.filter(m=>m.active);
     const next=phases[phases.indexOf(r.phase)+1];
     const closed=r.phase==='Closed';
-    const planning=phases.indexOf(r.phase)<phases.indexOf('Executed');
-    const persons=direction=>grid(['Name','Company','Position','Classification','Readiness',''],active.filter(m=>m.direction===direction).map(m=>{
-      const p=person(m.personId);
-      const tasks=state().tasks.filter(t=>t.movementId===m.id&&t.mandatory&&t.preparation&&!t.withdrawn);
-      const pending=tasks.filter(t=>ready.pending.includes(t.id)).length;
-      return [esc(p?.name),esc(p?.company),esc(p?.position),esc(p?.classification),chip(pending?pending+' pending':'Ready',pending?'wait':'ready'),
-        editable()&&planning?button('Edit','edit-movement',m.id):''];
-    }));
-    const archived=all.filter(m=>!m.active);
-    const actions=editable()&&!closed ? (planning?button('Add movement','new-movement',r.id)+button('Generate checklist','generate',r.id):'')+
-      (next && (next!=='Closed'||canFinance())?button('Move to '+next,'advance',r.id,true):'') : '';
-    const tasks=state().tasks.filter(t=>t.rotationId===r.id&&!t.withdrawn&&applies(t.title+' '+t.pic+' '+(person(movement(t.movementId)?.personId)?.name||''),'')
-      &&(!statusFilter||t.status===statusFilter));
     return `<div class="fv-round-title fv-bar">
-      <div><h2>Rotation &amp; Flow</h2><p class="fv-sub">FSO Suksan Salamander · ${esc(r.date)} · ${esc(r.phase)} · ${active.length} คน</p></div>
+      <div><h2>Rotation &amp; Flow</h2><p class="fv-sub">FSO Suksan Salamander · ${esc(r.date)} · ${esc(r.phase)} · ${data.rows.length} คน</p></div>
       <div class="fv-actions">${selector}${editable()&&!closed?button('แก้ไข Flow','edit-flow',r.id):''}
       ${editable()&&next&&(next!=='Closed'||canFinance())?button('Move to '+next,'advance',r.id,true):''}</div></div>
-      ${timelinePanel(r,data)}
-      <details class="panel fv-more"><summary>รายละเอียดรอบงาน · Crew List, Workflow &amp; Kanban</summary>
-      <div class="fv-actions">${button('View date in planner','view-plan',r.date)}${actions}
-      ${editable()&&!closed?button('แก้ไข Checklist','edit-checklist',r.id):''}</div>
-      ${roundWorkflows(r)}
-      <section class="panel"><div class="fv-split"><div><h3>Inbound</h3>${persons('Inbound')}</div><div><h3>Outbound</h3>${persons('Outbound')}</div></div>
-      ${archived.length?`<p class="fv-sub">${archived.length} withdrawn movement(s). Their bookings and history remain available.</p>`:''}</section>
-      <section class="panel">${heading('Checklist',editable()&&!closed?button('Add task','new-task',r.id):'')}${filter('Find task or PIC',statuses)}
-      <div class="fv-kanban" aria-label="Kanban task board">${statuses.filter(status=>!statusFilter||status===statusFilter).map(status=>{
-        const entries=tasks.filter(t=>t.status===status);
-        return `<section><h3>${status} <small>${entries.length}</small></h3>${entries.map(t=>`<article>
-          ${button(t.title,'edit-task',t.id)}<p>${esc(t.pic || 'Unassigned')} · ${showDate(t.due)} · ${esc(t.priority)}</p>
-          ${t.compliance?chip('Compliance','wait'):t.mandatory?chip('Mandatory'):''}</article>`).join('')}</section>`;
-      }).join('')}</div></section>
-      <section class="panel">${heading('Bookings for this rotation',editable()&&!closed?button('Add booking','new-booking',r.id):'')}
-      ${bookingCards(state().bookings.filter(b=>b.rotationId===r.id))}</section></details>`;
+      ${timelinePanel(r,data)}`;
   }
   function peoplePage() {
     const rows=state().people.filter(p=>applies(p.name+' '+p.company+' '+p.position,'') && (!statusFilter||p.classification===statusFilter));
@@ -605,18 +546,6 @@ export function openFvsbOperations(section,targetDate='') {
         <fieldset><legend>Individual exceptions</legend>${serviceTypes.map(t=>check('skip',t,item.exceptions?.skipServices?.includes(t)).replace('name="skip"','name="skip" value="'+t+'"')).join('')}</fieldset>`+
         field('travelDate','Exception travel date',item.exceptions?.travelDate,'date')+field('departureAfter','Exception earliest departure',item.exceptions?.departureAfter,'time')+
         note('reason','Exception reason',item.exceptions?.reason)+check('active','Active in the round',item.active!==false);
-      case 'task':return (item.id?`<p>${esc(item.title)}</p>`:field('title','Task title','','text','required')+select('movementId','Movement',movementChoices(item.rotationId),item.movementId)+
-        check('mandatory','Mandatory preparation')+check('compliance','Compliance evidence required'))+
-        select('status','Status',statuses,item.status)+select('priority','Priority',['Low','Normal','High','Urgent'],item.priority||'Normal')+
-        field('pic','Assigned PIC',item.pic)+field('due','Due date',item.due,'date')+field('followUp','Follow-up date',item.followUp,'date')+
-        select('externalContact','External contact',contactChoices(),item.externalContact)+
-        `<fieldset><legend>Dependencies</legend>${state().tasks.filter(t=>t.rotationId===item.rotationId&&t.id!==item.id&&!t.withdrawn).map(t=>
-          check('dependency',esc(t.title),item.dependencies?.includes(t.id)).replace('name="dependency"','name="dependency" value="'+esc(t.id)+'"')).join('')||'<small>No other tasks</small>'}</fieldset>`+
-        note('remarks','Remarks',item.remarks)+
-        (item.requiresAttachment?'<p>ต้องแนบหลักฐานก่อนยืนยันหรือปิดรายการ</p>':'')+
-        (item.completion?`<p>Completed ${esc(item.completion)}</p>`:'')+
-        (item.id?`<div class="fv-actions">${button('Audit history','task-history',item.id)}${editable() && (item.evidenceCategory!=='personal'||record.grant.personal) && (item.documentKind!=='Medical'&&item.workflow!=='Medical'||record.grant.medical)?button('Attach evidence','task-document',item.id):''}
-          ${state().documents.filter(d=>d.taskId===item.id&&d.file).map(d=>attachment(d.id,d.label)).join('')}</div>`:'');
       case 'booking':return select('rotationId','Rotation',roundChoices(),item.rotationId)+
         select('movementId','Movement',movementChoices(item.rotationId),item.movementId)+select('type','Service',serviceTypes,item.type)+
         field('date','Service date',item.date||state().rotations.find(r=>r.id===item.rotationId)?.date||today,'date','required')+field('time','Time',item.time,'time')+
@@ -670,11 +599,72 @@ export function openFvsbOperations(section,targetDate='') {
     if (controls.payer && !controls.payer.dataset.edited) controls.payer.value=accommodation?.roomPayer || p.outboundCompany;
     controls.vendor.setAttribute('list',controls.type.value==='Hotel'?'fv-hotel-options':'');
   }
+  function taskEditor(item,locked) {
+    const m=movement(item.movementId);
+    const crew=person(m?.personId);
+    const date=state().rotations.find(r=>r.id===item.rotationId)?.date;
+    const info=[crew?.name,m?.direction,date].filter(Boolean).map(esc).join(' · ');
+    const deps=new Set(item.dependencies || []);
+    const candidates=state().tasks.filter(t=>t.rotationId===item.rotationId && t.id!==item.id &&
+      (t.emergencyId||'')===(item.emergencyId||'') && !t.withdrawn);
+    const choices=candidates.sort((a,b)=>Number(deps.has(b.id))-Number(deps.has(a.id))).map(t=>{
+      const name=person(movement(t.movementId)?.personId)?.name;
+      return `<label class="fv-check"><input type="checkbox" name="dependency" value="${esc(t.id)}" ${deps.has(t.id)?'checked':''}>
+        <span>${esc(t.title)}${name?` · ${esc(name)}`:''}</span></label>`;
+    }).join('');
+    const canAttach=!locked && item.id && (item.evidenceCategory!=='personal'||record.grant.personal) &&
+      (item.documentKind!=='Medical' && item.workflow!=='Medical'||record.grant.medical);
+    const files=item.id?state().documents.filter(d=>d.taskId===item.id && d.file):[];
+    return `<form class="fv-editor">
+      <header><div class="fv-bar"><span>Checklist task</span><button type="button" data-fv="close-dialog" aria-label="ปิด">×</button></div>
+        <h2 id="fv-dialog-title">${item.id?esc(item.title):'เพิ่มงานใน Checklist'}</h2>
+        <div class="fv-actions">${info}${item.mandatory?chip('งานบังคับ','wait'):''}${locked?chip('อ่านอย่างเดียว'):''}</div>
+      </header>
+      <fieldset ${locked?'disabled':''} class="fv-editor-fields">
+        ${item.id?'':field('title','ชื่องาน','','text','required autofocus')+select('movementId','ลูกเรือ',movementChoices(item.rotationId),item.movementId)}
+        ${select('status','สถานะ',statuses,item.status)}
+        ${select('priority','ความสำคัญ',['Low','Normal','High','Urgent'],item.priority||'Normal')}
+        ${field('pic','ผู้รับผิดชอบ (PIC)',item.pic,'text','placeholder="ระบุชื่อผู้รับผิดชอบ"')}
+        ${field('due','วันครบกำหนด',item.due,'date')}
+        <label class="fv-wide">หมายเหตุ<textarea name="remarks" rows="2" maxlength="1600" placeholder="เพิ่มรายละเอียดถ้ามี">${esc(item.remarks)}</textarea></label>
+        ${item.id?'':`<div class="fv-wide fv-actions">${check('mandatory','งานบังคับ')}${check('compliance','ต้องมีหลักฐาน Compliance')}</div>`}
+        <details class="fv-wide"><summary>การติดตามและผู้ติดต่อ${item.followUp?' · '+esc(item.followUp):item.externalContact?' · มีผู้ติดต่อ':''}</summary>
+          <div class="fv-follow">${field('followUp','วันติดตาม',item.followUp,'date')}${select('externalContact','ผู้ติดต่อภายนอก',contactChoices(),item.externalContact)}</div>
+        </details>
+        <details class="fv-wide"><summary>งานที่ต้องเสร็จก่อน <span data-dep-count>${deps.size}</span></summary>
+          ${choices?`<input type="search" data-dep-search aria-label="ค้นหางาน" placeholder="ค้นหางานหรือชื่อลูกเรือ">
+            <div class="fv-deps">${choices}</div><small hidden data-no-match>ไม่พบงานที่ค้นหา</small>`:'<small>ไม่มีงานอื่นในรอบนี้</small>'}
+        </details>
+      </fieldset>
+      ${item.requiresAttachment?'<p class="fv-evidence">ต้องแนบหลักฐานก่อนยืนยันหรือปิดงาน</p>':''}
+      ${files.length?`<div class="fv-actions">${files.map(d=>attachment(d.id,d.label)).join('')}</div>`:''}
+      ${item.completion?`<small>เสร็จเมื่อ ${esc(new Date(item.completion).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'}))}</small>`:''}
+      <div class="fv-notice fv-error" role="alert"></div>
+      <footer class="fv-bar"><div class="fv-actions">${canAttach?button('แนบหลักฐาน','task-document',item.id):''}${item.id?button('ประวัติ','task-history',item.id):''}</div>
+        <div class="fv-actions">${button(locked?'ปิด':'ยกเลิก','close-dialog')}${locked?'':'<button class="primary" type="submit">บันทึก</button>'}</div></footer>
+    </form>`;
+  }
+  dialog.addEventListener('input',event=>{
+    const el=event.target;
+    if (el.name==='dependency') {
+      dialog.querySelector('[data-dep-count]').textContent=dialog.querySelectorAll('[name="dependency"]:checked').length;
+    }
+    if (el.hasAttribute('data-dep-search')) {
+      const term=el.value.trim().toLowerCase();
+      const rows=dialog.querySelectorAll('.fv-deps label');
+      rows.forEach(row=>row.hidden=!row.textContent.toLowerCase().includes(term));
+      dialog.querySelector('[data-no-match]').hidden=Array.from(rows).some(row=>!row.hidden);
+    }
+  });
+  dialog.addEventListener('keydown',event=>{
+    if(event.key==='Enter' && event.target.hasAttribute('data-dep-search')) event.preventDefault();
+  });
+
   function showForm(kind,item={}) {
     form={kind,item};
     const lock=!editable() || ['task','booking','financial'].includes(kind) && item.id &&
       state().rotations.find(r=>r.id===item.rotationId)?.phase==='Closed';
-    dialog.innerHTML=`<form><div class="fv-bar"><h2 id="fv-dialog-title">${titles[kind]}</h2><button type="button" class="secondary" data-fv="close-dialog">Close</button></div>
+    dialog.innerHTML=kind==='task'?taskEditor(item,lock):`<form><div class="fv-bar"><h2 id="fv-dialog-title">${titles[kind]}</h2><button type="button" class="secondary" data-fv="close-dialog">Close</button></div>
       <fieldset class="fv-form">${formFields(kind,item)}</fieldset><div class="fv-notice fv-error" role="alert"></div>
       ${lock?'':kind==='email'?`<div class="fv-actions"><button class="primary" type="submit">บันทึกร่าง</button>
         ${button('ดาวน์โหลดร่าง .eml','download-draft')}</div>`:'<button class="primary" type="submit">Save</button>'}</form>`;
@@ -807,7 +797,14 @@ export function openFvsbOperations(section,targetDate='') {
       case 'view': historyFor='';go(id);break;
       case 'week':week=plus(week,7*Number(id));renderBody();break;
       case 'round-day':openDay(id);break;
-      case 'view-plan':month=id.slice(0,7);go('planner');break;
+      case 'round-bookings': {
+        if (rotation()?.id!==id) break;
+        form=null;
+        dialog.innerHTML=`<div class="fv-bar"><h2 id="fv-dialog-title">รายการจอง · ${esc(rotation().date)}</h2>${button('Close','close-dialog')}</div>
+          ${bookingCards(state().bookings.filter(b=>b.rotationId===id))}`;
+        dialog.showModal();
+        break;
+      }
       case 'new-rotation':showForm('rotation',{date:id});break;
       case 'edit-intake':if (rotation()?.id===id) showForm('intake',rotation());break;
       case 'new-emergency':if (record.grant.medical && editable()) showForm('emergency');break;
@@ -915,7 +912,7 @@ export function openFvsbOperations(section,targetDate='') {
     } else if (element.name==='fv-month' && /^20\d{2}-(0[1-9]|1[0-2])$/.test(element.value)) {
       month=element.value;renderBody();
     } else if (element.name==='fv-rotation') {
-      rotationId=element.value;chosenDay=rotation()?.date||chosenDay;render();
+      rotationId=element.value;chosenDay=rotation()?.date||chosenDay;month=chosenDay.slice(0,7);render();
     } else if (element.name==='fv-filter') {
       statusFilter=element.value;renderBody();find('[name="fv-filter"]')?.focus();
     } else if (element.name==='step' && form?.kind==='flow') {
