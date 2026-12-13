@@ -29,9 +29,6 @@ const chip=(label,key='')=>`<span class="fv-chip ${key}">${esc(label)}</span>`;
 const grid=(headers,rows,empty='No records')=>rows.length?`<div class="fv-scroll"><table><thead><tr>${headers.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead>
   <tbody>${rows.map(row=>`<tr>${row.map(cell=>`<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:`<p class="fv-empty">${empty}</p>`;
 const booted=new WeakMap();
-const tabs={dashboard:'Dashboard',planner:'Monthly crew planner',rotation:'Rotation & Flow',people:'Crew database',
-  services:'Service bookings',documents:'Training, medical & permits',contacts:'Contacts',recurring:'Recurring services',
-  finance:'Reconciliation',activity:'Activity',policy:'Internal rules',access:'Access'};
 const titles={import:'Review Excel schedule',person:'Personnel profile',rotation:'Rotation',movement:'Crew movement',
   task:'Checklist task',booking:'Service booking',contact:'Contact',document:'Private document or expiry record',
   recurring:'Recurring service',financial:'Reconciliation line',policy:'FVSB internal rules',grant:'Named FVSB access',
@@ -74,7 +71,7 @@ export function openFvsbOperations(section,targetDate='') {
   const body=find('[data-fv-body]');
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   let record=null, loading=false, saving=false, requestId=0;
-  let view='dashboard', month=today.slice(0,7), chosenDay=today, week=plus(today,-((new Date(today).getUTCDay()+6)%7));
+  let view='planner', month=today.slice(0,7), chosenDay=today, week=plus(today,-((new Date(today).getUTCDay()+6)%7));
   let rotationId='', query='', statusFilter='', events=[], grants=[], historyFor='', form=null;
   const state=()=>record.state;
   const editable=()=>['owner','coordinator'].includes(record?.grant.role);
@@ -154,9 +151,7 @@ export function openFvsbOperations(section,targetDate='') {
   function render() {
     find('[data-fv-actions]').innerHTML=button('Refresh','reload')+
       (editable()?'<label class="fv-file">Import Excel<input type="file" accept=".xlsx" data-fv-upload></label>':'');
-    find('[data-fv-nav]').innerHTML=Object.entries(tabs)
-      .filter(([key])=>key!=='access'||owner()).filter(([key])=>key!=='finance'||canFinance())
-      .map(([key,label])=>`<button type="button" data-fv="view" data-id="${key}" aria-current="${key===view?'page':'false'}">${label}</button>`).join('');
+    find('[data-fv-nav]').innerHTML=`<button type="button" data-fv="view" data-id="planner" aria-current="${view==='planner'?'page':'false'}">Monthly crew planner</button>`;
     renderBody();
   }
   function renderBody() {
