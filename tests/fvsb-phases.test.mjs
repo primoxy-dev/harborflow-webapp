@@ -131,3 +131,24 @@ test('cancel withdrawn service without erasing its original cost or reference',(
   assert.equal(s.bookings[0].cost,170000);
   assert.equal(s.bookings[0].changes[0].previous.reference,'old');
 });
+
+test('private templates stay separate from saved drafts and validate address headers',()=>{
+  let s=start();
+  const input={rotationId:s.rotations[0].id,step:0,template:'crew-list',subject:'Example',body:'Demo',bcc:'blind@example.org'};
+  s=run(s,'mail-template',input);
+  assert.equal(s.mailTemplates[0].actor,ctx.actor);
+  assert.equal(s.emailDrafts?.length||0,0);
+  s=run(s,'email-draft',{...input,subject:'Revised'});
+  assert.equal(s.emailDrafts[0].bcc,input.bcc);
+  assert.equal(s.mailTemplates[0].subject,'Example');
+  assert.throws(()=>run(s,'email-draft',{...input,bcc:'x@example.org\r\nTo: y@example.org'}));
+});
+test('formatting, hidden copy and optional PDF export keep HTML escaped',async()=>{
+  const file=new Blob(['%PDF-sample']);
+  file.name='sample.pdf';
+  const email=await exportRotationEmail('crew-list',{to:'a@example.org',bcc:'b@example.org',subject:'Sample',body:'**hello** <script>'},{attachment:file});
+  assert.match(email,/Bcc: b@example.org/);
+  assert.match(email,/Content-Type: text\/html/);
+  assert.match(email,/Content-Type: application\/pdf/);
+  assert.match(formattedBody('**hello** <script>'),/<b>hello<\/b> &lt;script&gt;/);
+});
