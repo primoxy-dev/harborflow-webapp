@@ -1,5 +1,5 @@
 import {candidates,rosterDiff,plannerNumbers,ordinal} from './lib/fvsb-planning.mjs';
-import {hotelDraft} from './lib/fvsb-hotel.mjs';
+import {hotelDraft,formattedBody} from './lib/fvsb-hotel.mjs';
 import {applyFvsb,mealPolicy} from './lib/fvsb-model.mjs';
 import {rotationTimeline} from './lib/fvsb-timeline.mjs';
 import {readFvsbSchedule} from './fpso-schedule.mjs';
@@ -79,7 +79,10 @@ export function openFvsbOperations(section,targetDate='') {
   let record=null, loading=false, saving=false, requestId=0;
   let view='planner', month=today.slice(0,7), chosenDay=today, week=plus(today,-((new Date(today).getUTCDay()+6)%7));
   let rotationId='', query='', statusFilter='', events=[], grants=[], historyFor='', form=null;
-  const emailEdits=new Map();
+  const emailEdits=new Map(),lastSelection=new Map();
+  let composer=null;
+  const mailFiles=new Map();
+  const rotationDrafts=r=>(state().emailDrafts||[]).filter(d=>d.rotationId===r.id&&(!d.movementId||movement(d.movementId)?.active));
   const state=()=>record.state;
   const editable=()=>['owner','coordinator'].includes(record?.grant.role);
   const canFinance=()=>record?.grant.finance===true;
@@ -100,7 +103,8 @@ export function openFvsbOperations(section,targetDate='') {
   const showError=error=>{
     if ([401,403].includes(error.status)) {
       record=null;
-      emailEdits.clear();
+      emailEdits.clear();mailFiles.clear();lastSelection.clear();composer=null;
+      root.insertBefore(find('[data-fv-nav]'),body);
       find('.fv-header').append(find('[data-fv-actions]'));
       find('[data-fv-actions]').innerHTML='';
       find('[data-fv-nav]').innerHTML='';
@@ -143,6 +147,7 @@ export function openFvsbOperations(section,targetDate='') {
     } catch(error) {if (token===requestId) say(error.message,true);}
   }
   function go(next) {
+    composer=null;
     if (view!==next) {query='';statusFilter='';}
     view=next;
     requestId++;
@@ -171,11 +176,16 @@ export function openFvsbOperations(section,targetDate='') {
   }
   function renderBody() {
     if (!record) return;
+    if(composer&&(!editable()||view!=='rotation'||composer.rotationId!==rotationId))composer=null;
     const wide=body.querySelector('.fv-month-scroll');
     const left=wide?.scrollLeft || 0;
     const pages={search:worklist,mine:worklist,alerts:worklist,dashboard,planner,rotation:roundPage,people:peoplePage,services:servicesPage,documents:documentsPage,
       contacts:contactsPage,recurring:recurringPage,finance:financePage,activity:activityPage,policy:policyPage,access:accessPage};
+    const nav=find('[data-fv-nav]');
+    if(body.contains(nav))root.insertBefore(nav,body);
     body.innerHTML=pages[view]();
+    const menu=body.querySelector('[data-round-menu]');
+    if(menu)menu.append(nav);
     const current=body.querySelector('.fv-stop:has([aria-current="step"])');
     if (current && current.parentElement.scrollWidth>current.parentElement.clientWidth) {
       const rail=current.parentElement;
@@ -351,22 +361,11 @@ export function openFvsbOperations(section,targetDate='') {
   function mailLink(step,label,mid='',template='',full=false) {
     if (!editable()) return '';
     const title='Compose email · '+label;
-    return `<button type="button" class="${full?'primary':'fv-envelope'}" data-fv="compose-step" data-id="${step}" data-mid="${esc(mid)}" data-template="${esc(template)}" aria-label="${esc(title)}" title="${esc(title)}">${mailIcon}${full?' Compose email':''}</button>`;
+    return `<button type="button" class="${full?'primary':'fv-envelope'}" data-fv="compose-step" data-id="${step}" data-mid="${esc(mid)}" data-template="${esc(template)}" aria-label="${esc(title)}" title="${esc(title)}">${mailIcon}${full?' Compose Email':''}</button>`;
   }
   function lastDraft(r,step) {
     return (state().emailDrafts || []).filter(d=>d.rotationId===r.id && d.step===step &&
       (!d.movementId || movement(d.movementId)?.active)).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt))[0];
-  }
-  function rotationMail(r,step) {
-    if (!editable()) return '';
-    const d=lastDraft(r,step);
-    const template=d?.template || emailTemplatesByStep[step][0];
-    const preview=d || composeRotationEmail({template,rotationDate:r.date,contacts:state().contacts});
-    const who=d?.movementId?person(movement(d.movementId)?.personId)?.name:'';
-    return `<section class="panel fv-mail-preview">${heading(d?'ร่างอีเมลล่าสุด':'ตัวอย่างอีเมลของขั้นตอนนี้',button('เปิดร่างอีเมล','compose-step',String(step)))}
-      <p class="fv-sub">${esc(emailTemplates[template].label)} ${who?' · '+esc(who):''}</p>
-      <div><p>To &nbsp; ${esc(preview.to||'เลือกผู้รับ')}</p><p>Subject &nbsp; <strong>${esc(preview.subject)}</strong></p>
-      <p class="fv-sub">${esc(preview.body.replace(/\s+/g,' ').slice(0,140))}${preview.body.length>140?'…':''}</p></div></section>`;
   }
   function serviceTemplate(type) {
     return ({Flight:'flight-request',Hotel:'hotel',Transportation:'transfer'})[type] || 'followup';
@@ -416,13 +415,13 @@ export function openFvsbOperations(section,targetDate='') {
       stageActions+=button('ดูรายการจอง','round-bookings',r.id);
     }
     const warnings=step===4?flightWarnings(state(),r,today).filter(w=>!focused || w.movementId===focused.m.id):[];
-    const template=step===4 && focused?serviceTemplate(timeline.service):'';
+    const next=phases[phases.indexOf(r.phase)+1];
     const progress=items.length?`<div class="fv-bar"><strong>Checklist</strong><span class="fv-sub">${count} จาก ${items.length} รายการ</span></div>
       <progress value="${count}" max="${items.length}"></progress>`:'';
     const rail=groups.map((item,i)=>`<div class="fv-stop ${item.status}">
       <button type="button" data-fv="stage" data-id="${i}" aria-current="${step===i?'step':'false'}">
-      <span>${item.status==='done'?'✓':String(i+1).padStart(2,'0')}</span>
-      <div><strong>${esc(item.short)}</strong><small>${({active:'กำลังดำเนินการ',later:'รอเริ่ม',done:'เสร็จแล้ว'})[item.status]}${item.items.length?' · '+item.done+'/'+item.items.length:''}</small></div>
+      <span>${item.status==='done'?'✓':String(i+1)}</span>
+      <div><strong>${esc(item.short)}</strong></div>
       </button>${mailLink(i,item.short)}</div>`).join('');
     const taskRow=t=>{
       const m=movement(t.movementId), p=person(m?.personId);
@@ -435,10 +434,11 @@ export function openFvsbOperations(section,targetDate='') {
         ${chip(label,checked?'ready':'wait')}${mailLink(step,t.title,m?.id,step===4?serviceTemplate(t.service||t.workflow):'')}</div>`;
     };
     const stepsDone=groups.filter(item=>item.status==='done').length;
-    return `<div class="fv-timeline"><section class="panel fv-rail"><div class="fv-bar"><h2>ลำดับงาน</h2><span>${stepsDone} / 9</span></div>
+    return `<div class="fv-timeline"><section class="panel fv-rail"><div class="fv-bar"><h2>Rotation &amp; Flow</h2><span>${stepsDone} / 9 ขั้นตอน</span></div>
+      <progress aria-label="ขั้นตอนที่เสร็จ" value="${stepsDone}" max="9"></progress>
       <div class="fv-stops">${rail}</div></section><div class="fv-right">
-      <section class="panel fv-step-panel"><div class="fv-bar"><div><strong class="fv-step-no">STEP ${String(step+1).padStart(2,'0')} / 09</strong>
-      <h2>${esc(g.title)}</h2></div>${mailLink(step,g.title,focused?.m.id,template,true)}</div>
+      ${composer?composePanel(composer,g):`<section class="panel fv-step-panel"><div class="fv-bar"><div><strong class="fv-step-no">STEP ${String(step+1).padStart(2,'0')} / 09</strong>
+      <h2>${esc(g.title)}</h2></div>${next&&(next==='Closed'?financeEditor()&&r.review:editable())&&!(next==='Executed'&&r.flights?.length)?button('Move to '+next,'advance',r.id):chip(r.phase)}</div>
       <p class="fv-sub">${esc(g.note)}</p>
       ${focused?`<div class="fv-bar fv-focusing"><strong>${esc(focused.person?.name)} · ${esc(service?.type || 'ทุกงาน')}</strong><div class="fv-actions">${canEdit&&planning?button('แก้ไขการขึ้น–ลงเรือ','edit-movement',focused.m.id):''}${button('ดูทั้งขั้นตอน','stage',String(step))}</div></div>`:''}
       ${warnings.length?`<details class="fv-workflow"><summary>แจ้งเตือนเที่ยวบิน · ${warnings.length}</summary>${flightAlerts(warnings)}</details>`:''}
@@ -448,7 +448,9 @@ export function openFvsbOperations(section,targetDate='') {
       ${step===7 && canFinance()?costSummary(r.id)+grid(['Vendor','Reference','Amount','Status',''],state().financial.filter(f=>f.rotationId===r.id).map(f=>[esc(f.vendor),esc(f.reference),esc(money(f.amount,f.currency)),esc(f.status),button('Open','edit-financial',f.id)])):''}
       <div class="fv-bar fv-task-footer"><div class="fv-actions">${stageActions}</div>
       ${pages>1?`<div class="fv-actions">${timeline.page?button('‹','task-page','-1'):''}${timeline.page+1} / ${pages}${timeline.page<pages-1?button('›','task-page','1'):''}</div>`:''}</div>
-      </section>${personnelPanel(data)}${rotationMail(r,step)}</div></div>`;
+      </section>
+      <details class="fv-fold" data-crew-panel ${timeline.showPeople?'open':''}><summary>สถานะรายบุคคล · พร้อม ${rows.filter(x=>x.ready).length} / ${rows.length} คน</summary>${personnelPanel(data)}</details>
+      ${rotationTools(r,data)}`}</div></div>`;
   }
   function taskRows(tasks) {
     return grid(['Task','Personnel','Due','PIC','Status'],tasks.map(t=>[
@@ -463,13 +465,18 @@ export function openFvsbOperations(section,targetDate='') {
     if (!r) return `<section class="panel">${heading('Rotation & Flow',selector)}
       <p>No rotation selected · ${esc(chosenDay)}</p>${editable()?button('Create rotation','new-rotation',chosenDay,true):''}</section>`;
     const data=rotationTimeline(state(),r);
-    const next=phases[phases.indexOf(r.phase)+1];
     const closed=r.phase==='Closed';
+    const n=plannerNumbers(state()).get(r.id)?.number;
+    const step=timeline.rotation===r.id?(timeline.step??data.current):data.current;
+    const focus=timeline.rotation===r.id&&timeline.person;
     return `<div class="fv-round-title fv-bar">
-      <div><h2>Rotation &amp; Flow</h2><p class="fv-sub">FSO Suksan Salamander · ${esc(r.date)} · ${esc(r.phase)} · ${data.rows.length} คน</p></div>
-      <div class="fv-actions">${selector}${editable()&&!closed?button('แก้ไข Flow','edit-flow',r.id):''}
-      ${next&&(next==='Closed'?financeEditor()&&r.review:editable())&&!(next==='Executed'&&r.flights?.length)?button('Move to '+next,'advance',r.id,true):''}</div></div>
-      ${rotationTools(r,data)}
+      <div><div class="fv-actions"><h2>FVSB Operations</h2>${chip('Bualuang · Crew Change','ready')}</div>
+      <div class="fv-crumb">${button('FSO Suksan Salamander','view','planner')}<span>/</span>
+      <select aria-label="Rotation" name="fv-rotation">${opts(Object.fromEntries(rounds.map(x=>[x.id,x.id===r.id?'Rotation '+(n?'#'+n:'· '+x.phase):x.date+' · '+x.phase])),r.id)}</select>
+      · ${esc(showDate(r.date))} ${r.date.slice(0,4)}</div></div>
+      <div class="fv-actions">${editable()?button('Drafts ('+rotationDrafts(r).length+')','drafts')+mailLink(step,data.groups[step].short,focus||'',focus?serviceTemplate(timeline.service):'',true):''}
+      <details class="fv-more"><summary aria-label="ตัวเลือกรอบงาน">•••</summary><div data-round-menu>
+      ${editable()&&!closed?button('แก้ไข Flow','edit-flow',r.id):''}</div></details></div></div>
       ${timelinePanel(r,data)}`;
   }
   function peoplePage() {
@@ -608,20 +615,20 @@ export function openFvsbOperations(section,targetDate='') {
     <label>รายการ<input name="checklist-title" data-task-id="${esc(task.id)}" value="${esc(task.title)}" maxlength="120" required></label>
     ${button('ลบ','remove-check-entry')}</div>`;
   const draftKey=item=>[item.rotationId,item.step,item.template,item.movementId,item.bookingId].join('|');
-  const emailValues=values=>Object.fromEntries(['to','cc','subject','body'].map(key=>[key,String(values[key] || '')]));
-  function openEmail(r,step,template,movementId='',selectFlight) {
+  const emailValues=values=>Object.fromEntries(['to','cc','bcc','subject','body'].map(key=>[key,String(values[key] || '')]));
+  function openEmail(r,step,template,movementId='',selectFlight,fresh=false) {
     if (!editable() || !emailTemplatesByStep[step]) return;
     const recommended=emailTemplatesByStep[step];
     template=template || recommended[0];
     const available=state().movements.filter(m=>m.rotationId===r.id && m.active);
     const crew=available.find(m=>m.id===movementId);
     const drafts=(state().emailDrafts || []).filter(d=>d.rotationId===r.id && d.step===step && d.template===template);
-    const saved=drafts.find(d=>d.movementId===(crew?.id || '')&&(selectFlight===undefined||d.bookingId===selectFlight));
+    const saved=!fresh&&drafts.find(d=>d.movementId===(crew?.id || '')&&(selectFlight===undefined||d.bookingId===selectFlight));
     const flights=state().bookings.filter(b=>b.rotationId===r.id && (b.movementId===(crew?.id || '')||b.members?.includes(crew?.id)) && b.type===(template==='hotel'?'Hotel':'Flight') && b.status!=='Cancelled');
     const flight=flights.find(b=>b.id===(selectFlight ?? saved?.bookingId)) ||
       (selectFlight===undefined && !saved && flights.length===1?flights[0]:null);
     const scope={rotationId:r.id,step,template,movementId:crew?.id || '',bookingId:flight?.id || ''};
-    const draft=emailEdits.get(draftKey(scope)) || (saved?.bookingId===scope.bookingId?saved:null) ||
+    const draft=(!fresh&&emailEdits.get(draftKey(scope))) || (saved?.bookingId===scope.bookingId?saved:null) ||
       composeRotationEmail({template,rotationDate:r.date,movement:crew,person:person(crew?.personId),flight,contacts:state().contacts,
         roster:template==='vessel-brief'||template==='rotation-plan'?available.map(m=>({name:person(m.personId)?.name,direction:m.direction,
           flights:state().bookings.filter(b=>b.movementId===m.id && b.type==='Flight' && ['Confirmed','Completed'].includes(b.status))})):[]});
@@ -641,28 +648,58 @@ export function openFvsbOperations(section,targetDate='') {
         (flight.members?.length?flight.members:[crew?.id]).map((mid,i)=>(i+1)+'. '+(person(movement(mid)?.personId)?.name||'').toUpperCase()+'\n\n'+
           (flight.travellers?.find(t=>t.movementId===mid)?.option||options[i]||[flight.date,flight.details?.flightNo,flight.details?.origin,flight.details?.destination,flight.time,flight.details?.arrivalTime].filter(Boolean).join(' '))).join('\n\n')+'\n\nThank you.';
     }
+    if(fresh)emailEdits.set(draftKey(scope),{...draft});
     const previous=(state().mailHistory||[]).filter(d=>draftKey(d)===draftKey(scope));
-    showForm('email',{...scope,draft,flights,r,recommended,previous,changed:!!(saved&&flight&&(saved.bookingVersion||0)!==(flight.version||0))});
+    lastSelection.set(r.id+'|'+step,scope);
+    if(view!=='rotation'||rotationId!==r.id)openDay(r.date);
+    if(dialog.open)dialog.close();
+    Object.assign(timeline,{rotation:r.id,step,page:0});
+    composer={...scope,draft:{...draft},flights,r,recommended,previous,changed:!!(saved&&flight&&(saved.bookingVersion||0)!==(flight.version||0))};
+    renderBody();
+    find('.fv-round-title')?.scrollIntoView({block:'nearest'});
   }
+  function composePanel(item,g){
+    const d=item.draft, required=emailTemplates[item.template].files||[];
+    const files=mailFiles.get(draftKey(item))||{};
+    const crew=state().movements.filter(m=>m.rotationId===item.rotationId&&m.active);
+    const templates=(state().mailTemplates||[]).filter(t=>t.template===item.template);
+    const tools=[['B','**','ตัวหนา'],['I','__','ตัวเอียง'],['U','~~','ขีดเส้นใต้'],['• ≡','list','รายการ'],['1 ≡','number','ลำดับเลข'],['Tₓ','clear','ล้างรูปแบบ'],['↶','undo','ย้อนกลับ'],['↷','redo','ทำซ้ำ']];
+    const input=(key,label,extra='')=>`<div class="fv-address fv-${key}" ${key==='bcc'&&!d.bcc?'hidden':''}><label for="fv-letter-${key}">${label}</label><input id="fv-letter-${key}" name="${key}" value="${esc(d[key])}" maxlength="${key==='subject'?200:2000}">${extra}</div>`;
+    return `<form class="panel fv-letter">
+      <div class="fv-bar fv-letter-title"><h2>${mailIcon} ${item.step+1}. ${esc(g.short)}</h2><div class="fv-actions"><small data-mail-state>${emailEdits.has(draftKey(item))?'ยังไม่บันทึก':d.updatedAt?'บันทึกแล้ว':'ร่างใหม่'}</small>${button('บันทึกแม่แบบ','save-template')}</div></div>
+      <div class="fv-letter-choices">
+      ${select('emailTemplate','แม่แบบอีเมล',Object.fromEntries(item.recommended.map(id=>[id,emailTemplates[id].label])),item.template)}
+      ${select('emailMovement','ลูกเรือ / Crew',{'':'ทั้งรอบ',...Object.fromEntries(crew.map(m=>[m.id,person(m.personId)?.name+' · '+(m.direction===state().policy.hoDirection?'HO':'HI')]))},item.movementId)}
+      ${select('source','ใช้ข้อความจาก',{'':'HarborFlow',...Object.fromEntries(templates.map(t=>[t.id,t.subject]))},item.source)}
+      ${item.flights.length?select('emailBooking',item.template==='hotel'?'โรงแรม':'เที่ยวบิน',emptyOption(Object.fromEntries(item.flights.map(b=>[b.id,[b.date,b.vendor,b.details?.flightNo,b.time,b.status].filter(Boolean).join(' · ')])),'ไม่เลือกการจอง'),item.bookingId):''}</div>
+      ${item.changed?chip('การจองเปลี่ยนแล้ว กรุณาทบทวนร่างเดิม','wait'):''}
+      ${input('to','To',button('Contacts','contacts-picker')+button('Bcc','bcc'))}${input('cc','Cc')}${input('bcc','Bcc')}${input('subject','Subject')}
+      <div class="fv-mail-tools">${tools.map(([label,id,title])=>`<button type="button" title="${title}" aria-label="${title}" data-fv="format" data-id="${id}">${label}</button>`).join('')}
+      ${record.grant.personal?(required.length?required:['attachment']).map(key=>`<label>＋ ${key==='manifest'?'Manifest':key==='ticket'?'E-ticket':'Attach file'}<input name="${key}" type="file" accept="${key==='manifest'?'.pdf,.xlsx':'.pdf'}"></label>`).join(''):required.length?'<small>ต้องมีสิทธิ์ Personal documents เพื่อแนบไฟล์</small>':''}
+      <details class="fv-more"><summary aria-label="ติดตามและประวัติ">•••</summary><div>
+      ${select('mailStatus','สถานะ',['Draft','Waiting for Reply','Confirmed'],d.mailStatus)}
+      ${field('followUp','ติดตาม',d.followUp,'date')}${check('sent','ส่งแล้วใน Outlook · ล็อกเลขรอบ',d.sent)}
+      ${item.previous.slice().reverse().map(h=>'<details><summary>'+esc((h.sentAt||h.updatedAt)+' · '+(h.mailStatus||'Draft'))+'</summary><pre>'+esc([h.to,h.cc,h.subject,h.body].join('\n'))+'</pre></details>').join('')}</div></details></div>
+      <textarea aria-label="Body" name="body" maxlength="12000">${esc(d.body)}</textarea>
+      <div class="fv-bar fv-letter-bottom"><small>${Object.keys(files).length} attachments · ${esc(person(movement(item.movementId)?.personId)?.name||'ทั้งรอบ')} ${Object.entries(files).map(([key,file])=>button(file.name+' ×','remove-file',key)).join('')}</small>
+      <div class="fv-actions">${button('Save draft','save-letter')}${button('ตรวจสอบอีเมล →','review-letter','',true)}</div></div>
+    </form>`;
+  }
+  function mailDialog(title,content){
+    form=null;
+    dialog.innerHTML='<div class="fv-bar"><h2 id="fv-dialog-title">'+esc(title)+'</h2>'+button('ปิด','close-dialog')+'</div><div class="fv-mail-list">'+content+'</div><p role="alert" class="fv-error"></p>';
+    dialog.showModal();
+  }
+  body.addEventListener('input',event=>{
+    const el=event.target;
+    if(!composer||!el.closest('.fv-letter')||!['to','cc','bcc','subject','body','mailStatus','followUp','sent'].includes(el.name))return;
+    composer.draft[el.name]=el.type==='checkbox'?el.checked:el.value;
+    emailEdits.set(draftKey(composer),{...composer.draft});
+    find('[data-mail-state]').textContent='ยังไม่บันทึก';
+  });
+  body.addEventListener('submit',e=>e.preventDefault());
   function formFields(kind,item={}) {
     switch(kind) {
-      case 'email': {
-        const required=emailTemplates[item.template].files || [];
-        const files=required.map(key=>`<label>${key==='ticket'?'E-ticket PDF':'Helicopter Manifest'}
-          <input type="file" name="${key}" accept="${key==='ticket'?'.pdf':'.pdf,.xlsx'}" ${record.grant.personal?'':'disabled'}></label>`).join('');
-        return `<p class="fv-sub">${esc(item.r.date)} · ${esc(flowForRotation(item.r)[item.step].title)}</p>`+
-          select('emailTemplate','เทมเพลต',Object.fromEntries(item.recommended.map(id=>[id,emailTemplates[id].label])),item.template)+
-          select('emailMovement','ลูกเรือ / ผู้รับ',movementChoices(item.rotationId),item.movementId)+
-          (item.flights.length?select('emailBooking',item.template==='hotel'?'Hotel':'เที่ยวบินในรอบ',emptyOption(Object.fromEntries(item.flights.map(b=>[
-            b.id,[b.date,b.vendor,b.details?.flightNo,b.time,b.status].filter(Boolean).join(' · ')
-          ])),'ไม่เลือกเที่ยวบิน'),item.bookingId):'')+
-          (item.changed?chip('การจองเปลี่ยนแล้ว กรุณาทบทวนร่างเดิม','wait'):'')+
-          (item.previous.length?'<details><summary>ประวัติ · '+item.previous.length+'</summary>'+item.previous.slice().reverse().map(d=>'<details><summary>'+esc((d.sentAt||d.updatedAt)+' · '+(d.mailStatus||'Draft'))+'</summary><pre style="white-space:pre-wrap">'+esc([d.to,d.cc,d.subject,d.body].join('\n'))+'</pre></details>').join('')+'</details>':'')+
-          select('mailStatus','สถานะ',['Draft','Waiting for Reply','Confirmed'],item.draft.mailStatus)+field('followUp','ติดตาม',item.draft.followUp,'date')+check('sent','บันทึกว่าส่งแล้วใน Outlook และล็อกเลขรอบ')+field('to','To',item.draft.to,'text','maxlength="2000"')+field('cc','CC',item.draft.cc,'text','maxlength="2000"')+
-          `<div class="fv-email-text">${field('subject','Subject',item.draft.subject,'text','maxlength="200" required')}${note('body','Body',item.draft.body)}</div>`+
-          (required.length?`<fieldset class="fv-email-files"><legend>ไฟล์แนบสำหรับดาวน์โหลด .eml</legend>${files}
-            <p class="fv-sub">${record.grant.personal?'แนบไฟล์ฉบับที่ตรวจแล้ว ไฟล์จะรวมใน .eml ตอนดาวน์โหลด':'เฉพาะผู้มีสิทธิ์ Personal documents จึงจะเพิ่มไฟล์แนบได้'}</p></fieldset>`:'');
-      }
       case 'flow': {
         const steps=flowForRotation(item);
         const initial=timeline.step??rotationTimeline(state(),item).current;
@@ -830,8 +867,7 @@ export function openFvsbOperations(section,targetDate='') {
       state().rotations.find(r=>r.id===item.rotationId)?.phase==='Closed';
     dialog.innerHTML=kind==='task'?taskEditor(item,lock):`<form><div class="fv-bar"><h2 id="fv-dialog-title">${titles[kind]}</h2><button type="button" class="secondary" data-fv="close-dialog">Close</button></div>
       <fieldset class="fv-form">${formFields(kind,item)}</fieldset><div class="fv-notice fv-error" role="alert"></div>
-      ${lock?'':kind==='email'?`<div class="fv-actions"><button class="primary" type="submit">บันทึกร่าง</button>
-        ${button('ดาวน์โหลดร่าง .eml','download-draft')}</div>`:'<button class="primary" type="submit">Save</button>'}</form>`;
+      ${lock?'':'<button class="primary" type="submit">Save</button>'}</form>`;
     if (!dialog.open) dialog.showModal();
     if(kind==='import'||kind==='confirmImport')dialog.querySelector('[type=submit]').textContent=kind==='import'?'ดูผลต่าง':'Confirm Import';
     if (kind==='booking' && !item.id) suggestBooking();
@@ -839,11 +875,17 @@ export function openFvsbOperations(section,targetDate='') {
   async function command(action,input) {
     if (saving) return false;
     saving=true;
+    const letter=body.querySelector('.fv-letter');
+    if(letter)letter.inert=true;
     const submit=dialog.querySelector('[type=submit]');
     if (submit) submit.disabled=true;
     try {
       const value=await api('fvsb.command',{}, {action:'fvsb.command',revision:record.revision,command:{action,input}});
       if (value.state) record=value;
+      if(action==='email-draft'&&composer){
+        const row=rotationDrafts(rotation()).find(d=>draftKey(d)===draftKey(composer));
+        if(row){composer.draft={...row};composer.changed=false;emailEdits.delete(draftKey(composer));}
+      }
       if (action==='phase'||action==='fly') Object.assign(timeline,{step:null,person:'',service:'',page:0});
       if (action==='rotation') {rotationId=value.result.id;view='rotation';}
       if (action==='emergency') {view='documents';query='';statusFilter='';}
@@ -853,7 +895,7 @@ export function openFvsbOperations(section,targetDate='') {
       }
       if (dialog.open) dialog.close();
       render();
-      say('Saved');
+      say(action==='email-draft'?'':'Saved');
       if (view==='activity'||view==='access') await loadAux();
       return true;
     } catch(error) {
@@ -861,7 +903,7 @@ export function openFvsbOperations(section,targetDate='') {
       if (notice) notice.textContent=error.message;
       else say(error.message,true);
       return false;
-    } finally {saving=false;if (submit?.isConnected) submit.disabled=false;}
+    } finally {saving=false;if(letter)letter.inert=false;if (submit?.isConnected) submit.disabled=false;}
   }
   dialog.addEventListener('submit',async(event)=>{
     event.preventDefault();
@@ -898,12 +940,6 @@ export function openFvsbOperations(section,targetDate='') {
       if(kind==='heli')input.passengers=data.getAll('passengers');
       if(kind==='review')input.zero=data.has('zero');
       if(kind==='outcome')input.movementId=item.id;
-      if (kind==='email') {
-        const saved=await command('email-draft',{rotationId:item.rotationId,step:item.step,template:item.template,
-          movementId:item.movementId,bookingId:item.bookingId,sent:data.has('sent'),mailStatus:input.mailStatus,followUp:input.followUp,...emailValues(input)});
-        if (saved) emailEdits.delete(draftKey(item));
-        return;
-      }
       if (kind==='flow') return await command('flow',{rotationId:item.id,step:Number(input.step),title:input.title,note:input.note});
       if (kind==='intake') input.rotationId=item.id;
       if (kind==='checklist') {
@@ -943,10 +979,12 @@ export function openFvsbOperations(section,targetDate='') {
     const target=event.target.closest('button[data-fv]');
     if (!target) return;
     const {fv:action,id}=target.dataset;
+    if(action==='reload')composer=null;
     if (action==='reload') {void load();return;}
-    if (!record) return;
+    if (!record||saving) return;
     switch(action) {
       case 'stage':case 'crew-focus':case 'task-page': {
+        composer=null;
         if (action==='task-page') timeline.page=Math.max(0,timeline.page+Number(id));
         else Object.assign(timeline,{step:action==='stage'?Number(id):4,page:0,
           person:action==='stage'?'':id,service:target.dataset.service||''});
@@ -955,7 +993,7 @@ export function openFvsbOperations(section,targetDate='') {
         if (panel && (panel.getBoundingClientRect().top<0 || action==='crew-focus')) panel.scrollIntoView({block:'start'});
         break;
       }
-      case 'crew-filter':timeline.filter=id;renderBody();break;
+      case 'crew-filter':timeline.showPeople=true;timeline.filter=id;renderBody();break;
       case 'mail-reminder':{
         const d=state().emailDrafts.find(d=>d.id===id);
         if(d)openEmail(state().rotations.find(r=>r.id===d.rotationId),d.step,d.template,d.movementId,d.bookingId);
@@ -965,15 +1003,63 @@ export function openFvsbOperations(section,targetDate='') {
         const r=rotation();
         if (!r) break;
         const step=Number(id);
-        const latest=lastDraft(r,step);
+        const recent=lastSelection.get(r.id+'|'+step);
+        const latest=recent&&(!recent.movementId||movement(recent.movementId)?.active)?recent:lastDraft(r,step);
         if (target.dataset.mid || target.dataset.template) openEmail(r,step,target.dataset.template,target.dataset.mid);
         else openEmail(r,step,latest?.template,latest?.movementId,latest?.bookingId);
         break;
       }
+      case 'drafts':{
+        const drafts=rotationDrafts(rotation()).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
+        mailDialog('Drafts',drafts.map(d=>button((d.step+1)+'. '+d.subject,'open-letter',d.id)).join('')||'<p>ยังไม่มีร่างในรอบนี้</p>');break;
+      }
+      case 'open-letter':{
+        const d=rotationDrafts(rotation()).find(x=>x.id===id);
+        if(d)openEmail(rotation(),d.step,d.template,d.movementId,d.bookingId);break;
+      }
+      case 'bcc':find('.fv-bcc').hidden=false;find('.fv-bcc input').focus();break;
+      case 'contacts-picker':{
+        const contacts=state().contacts.filter(c=>c.email);
+        mailDialog('Contacts',select('recipient','เพิ่มผู้รับ',['To','Cc','Bcc'])+contacts.map(c=>button(c.name+' · '+c.email,'pick-contact',c.id)).join('')||'');
+        break;
+      }
+      case 'pick-contact':{
+        const field=dialog.querySelector('[name=recipient]').value.toLowerCase();
+        const input=find('.fv-letter [name='+field+']');
+        const email=state().contacts.find(c=>c.id===id)?.email;
+        if(email){input.value=[input.value,email].filter(Boolean).join('; ');input.dispatchEvent(new Event('input',{bubbles:true}));}
+        if(field==='bcc')find('.fv-bcc').hidden=false;
+        dialog.close();break;
+      }
+      case 'remove-file':delete mailFiles.get(draftKey(composer))[id];renderBody();break;
+      case 'format':{
+        const el=find('.fv-letter textarea'),start=el.selectionStart,end=el.selectionEnd,selected=el.value.slice(start,end);
+        const value=id==='list'?selected.split('\n').map(line=>'• '+line).join('\n'):id==='number'?selected.split('\n').map((line,i)=>(i+1)+'. '+line).join('\n'):id==='clear'?selected.replace(/\*\*|__|~~/g,''):id+selected+id;
+        el.focus();
+        if(id==='undo'||id==='redo')document.execCommand(id);
+        else {if(!document.execCommand('insertText',false,value))el.setRangeText(value,start,end,'end');
+          if(!selected&&['**','__','~~'].includes(id))el.setSelectionRange(start+2,start+2);}
+        el.dispatchEvent(new Event('input',{bubbles:true}));break;
+      }
+      case 'save-letter':case 'save-template':{
+        if(!composer||!editable())break;
+        const {rotationId,step,template,movementId,bookingId,draft}=composer;
+        const input={rotationId,step,template,movementId,bookingId,...emailValues(draft),mailStatus:draft.mailStatus==='Sent'?'Draft':draft.mailStatus,followUp:draft.followUp,sent:draft.sent===true};
+        if(action==='save-template'&&(state().mailTemplates||[]).some(t=>t.template===template)&&!window.confirm('แทนที่แม่แบบส่วนตัวของอีเมลประเภทนี้หรือไม่?'))break;
+        target.disabled=true;
+        void command(action==='save-template'?'mail-template':'email-draft',input).then(ok=>{
+          target.disabled=false;
+          if(ok&&composer){const label=find('[data-mail-state]');if(label)label.textContent=action==='save-template'?'บันทึกแม่แบบแล้ว':'บันทึกร่างแล้ว';}
+        });break;
+      }
+      case 'review-letter':{
+        const d=composer.draft;
+        mailDialog('ตรวจสอบอีเมล','<p>To　'+esc(d.to)+'</p><p>Cc　'+esc(d.cc)+'</p>'+(d.bcc?'<p>Bcc　'+esc(d.bcc)+'</p>':'')+'<strong>'+esc(d.subject)+'</strong><div class="fv-review">'+formattedBody(d.body).split('<body')[1].replace(/^[^>]+>/,'').split('</body>')[0]+'</div><small>เปิดไฟล์ใน Outlook เพื่อตรวจทานและส่ง</small>'+button('ดาวน์โหลดร่าง .eml','download-draft','',true));break;
+      }
       case 'download-draft': {
-        if (form?.kind!=='email' || !editable()) break;
-        const {item}=form;
-        const values=Object.fromEntries(new FormData(dialog.querySelector('form')));
+        if (!composer || !editable()) break;
+        const item=composer;
+        const values={...item.draft,...mailFiles.get(draftKey(item))};
         const notice=dialog.querySelector('[role="alert"]');
         const definition=emailTemplates[item.template];
         if (definition.direction && movement(item.movementId)?.direction!==definition.direction) {
@@ -1115,12 +1201,26 @@ export function openFvsbOperations(section,targetDate='') {
       });
     }
     if(element.name==='fv-tools'&&element.value){historyFor='';go(element.value);return;}
-    if (form?.kind==='email' && ['emailTemplate','emailMovement','emailBooking'].includes(element.name)) {
-      const {item}=form;
+    if(element.closest('.fv-letter')&&composer) {
+      const item=composer;
       const data=Object.fromEntries(new FormData(element.form));
-      emailEdits.set(draftKey(item),emailValues(data));
-      openEmail(item.r,item.step,data.emailTemplate,data.emailMovement,element.name==='emailBooking'?data.emailBooking:undefined);
-      dialog.querySelector(`[name="${element.name}"]`)?.focus();
+      if(['emailTemplate','emailMovement','emailBooking'].includes(element.name)){
+        openEmail(item.r,item.step,data.emailTemplate,data.emailMovement,element.name==='emailBooking'?data.emailBooking:undefined);
+        find('[name="'+element.name+'"]')?.focus();
+      }else if(element.name==='source'){
+        const saved=(state().mailTemplates||[]).find(t=>t.id===element.value);
+        if(saved) {
+          Object.assign(item.draft,emailValues(saved));
+          item.source=saved.id;emailEdits.set(draftKey(item),{...item.draft});renderBody();
+        }else{
+          emailEdits.delete(draftKey(item));
+          openEmail(item.r,item.step,item.template,item.movementId,item.bookingId,true);
+        }
+      }else if(element.type==='file'){
+        const key=draftKey(item),files=mailFiles.get(key)||{};
+        if(element.files[0])files[element.name]=element.files[0];else delete files[element.name];
+        mailFiles.set(key,files);renderBody();
+      }
       return;
     }
     if (element.hasAttribute('data-fv-check')) {
@@ -1146,7 +1246,7 @@ export function openFvsbOperations(section,targetDate='') {
     } else if (element.name==='fv-month' && /^20\d{2}-(0[1-9]|1[0-2])$/.test(element.value)) {
       month=element.value;renderBody();
     } else if (element.name==='fv-rotation') {
-      rotationId=element.value;chosenDay=rotation()?.date||chosenDay;month=chosenDay.slice(0,7);render();
+      composer=null;rotationId=element.value;chosenDay=rotation()?.date||chosenDay;month=chosenDay.slice(0,7);render();
     } else if (element.name==='fv-filter') {
       statusFilter=element.value;renderBody();find('[name="fv-filter"]')?.focus();
     } else if (element.name==='step' && form?.kind==='flow') {
