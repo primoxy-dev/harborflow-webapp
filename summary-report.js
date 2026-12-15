@@ -449,7 +449,13 @@
     return new Blob([...parts,...central,u32(0x06054b50),u16(0),u16(0),u16(count),u16(count),u32(centralSize),u32(offset),u16(0)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
   }
   function createExcel(report){
-    const {rows,merges}=workbookRows(report);
+    return {filename:`SERVICE SUMMARY - ${safeName(report)}.XLSX`,blob:gridWorkbook(workbookRows(report),columns)};
+  }
+  function roomingWorkbook(values){
+    const rows=values.map((row,i)=>row.map(value=>({value,style:!i?2:i%2?5:6})));
+    return gridWorkbook({rows,merges:[]},[7,32,20,31,16,16,13,18,40].map(excelWidth=>({excelWidth})),'Rooming list');
+  }
+  function gridWorkbook({rows,merges},columns,name='Summary report'){
     const mergedCells=merges.map(ref=>'<mergeCell ref="'+ref+'"/>').join('');
     const sheetRows=rows.map((row,rowIndex)=>{
       const cells=row.map(({value,style},index)=>{
@@ -498,7 +504,9 @@
 </styleSheet>`,
       'xl/worksheets/sheet1.xml':`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane xSplit="2" ySplit="2" topLeftCell="C3" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><cols>${sheetColumns}</cols><sheetData>${sheetRows}</sheetData><mergeCells count="${merges.length}">${mergedCells}</mergeCells><pageMargins left="0.35" right="0.35" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`
     };
-    return {filename:`SERVICE SUMMARY - ${safeName(report)}.XLSX`,blob:zipStore(files)};
+    files['xl/workbook.xml']=files['xl/workbook.xml'].replace('Summary report',name);
+    if(!merges.length)files['xl/worksheets/sheet1.xml']=files['xl/worksheets/sheet1.xml'].replace('<mergeCells count="0"></mergeCells>','');
+    return zipStore(files);
   }
   function saveDownload({filename,blob}){
     const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=filename;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),300000);return filename;
@@ -510,6 +518,6 @@
     const output=format==='xlsx'?createExcel(report):format==='png'?await createImage(report):createPdf(report);
     return saveDownload(output);
   }
-  window.HarborFlowSummaryReport={build,render,itemServices,createPdf,createExcel,createImage,downloadPdf,download};
+  window.HarborFlowSummaryReport={roomingWorkbook,build,render,itemServices,createPdf,createExcel,createImage,downloadPdf,download};
 })();
 

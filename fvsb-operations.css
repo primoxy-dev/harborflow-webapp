@@ -237,3 +237,31 @@
   .fv-editor .fv-editor-fields :is(input:not([type=checkbox]),select) { padding:7px;font-size:13px; }
 }
 
+
+.fvsb-app .fv-summary {gap:6px; margin:8px 0; flex-wrap:wrap}
+.fvsb-app .fv-summary button {font-size:12px;min-height:30px;padding:5px 10px}
+.fvsb-app .fv-flights {padding:10px 14px;font-size:13px;color:var(--ink)}
+.fvsb-app .fv-flights summary {cursor:pointer;font-weight:650;color:#096a70}
+.fvsb-app .fv-flights[open]>*+* {margin-top:10px}
+.fvsb-app .fv-code[data-gate="ready"] {box-shadow:inset 0 -3px #079775}
+.fvsb-app .fv-code[data-gate="pending"] {box-shadow:inset 0 -3px #d6524b}
+.fvsb-app .fv-code[data-gate="done"] {box-shadow:inset 0 -3px #246db0}
+.fvsb-app [name="fv-tools"] {font-size:13px;min-height:34px;max-width:100%}
+.fvsb-app [data-fv-members] {max-height:180px;overflow:auto}
+@container fvsb (max-width:600px) {
+  .fvsb-app .fv-summary {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fvsb-app .fv-summary button {white-space:normal}
+}
+
+@container fvsb (max-width:600px) {
+  .fvsb-app .fv-month-scroll table {--position:0px;--company:0px;--name:110px;--number:28px}
+  .fvsb-app .fv-month-scroll :is(.fv-company,.fv-position) {display:none}
+}
+
+.fvsb-app .fv-compact-meta {display:none}
+@container fvsb (max-width:600px) {
+  .fvsb-app .fv-compact-meta {display:block;font-weight:400;color:#37516a;font-size:10px}
+}
+
+.fvsb-app [data-passenger]{cursor:grab}
+.fvsb-app .fv-drop{display:block;border:1px dashed #238582;background:#eefbf8;border-radius:6px;padding:8px 14px;color:#0b5e59}
