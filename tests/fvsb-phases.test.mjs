@@ -1,0 +1,133 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {applyFvsb,emptyFvsb} from '../lib/fvsb-model.mjs';
+import {plannerNumbers,ordinal,rosterDiff} from '../lib/fvsb-planning.mjs';
+const ctx={actor:'ops',now:'2026-12-31T17:01:00Z',id:randomUUID,enforceReview:true};
+const run=(s,action,input)=>applyFvsb(s,{action,input},ctx).state;
+const day='2027-01-05',later='2027-01-08';
+const row=(name,entries={[day]:'HO'})=>({name,entries,company:'Fixture',position:'Deck'});
+const file={source:'Fixture.xlsx',revision:'2027-01-04',mode:'partial',confirmed:true,months:['2027-01'],from:'2027-01-01',to:'2027-01-31',people:[row('Demo A'),row('Demo B')]};
+const start=()=>run(emptyFvsb(),'import',file);
+test('preview confirmation, stable crew aliases, reimport and full withdrawal',()=>{
+  assert.throws(()=>run(emptyFvsb(),'import',{...file,confirmed:false}),/Confirm/);
+  const s=start();
+  const task=s.tasks.find(t=>t.movementId);
+  task.status='Completed';task.completion=ctx.now;
+  const next=run(s,'import',{...file,people:[{...row('Alternate'),crewId:s.people[0].id}]});
+  assert.equal(next.tasks.find(t=>t.id===task.id).completion,ctx.now);
+  assert.equal(next.people.length,2);
+  const final=run(next,'import',{...file,mode:'full',people:[row('Alternate',{[later]:'HO'})]});
+  assert.equal(final.people.length,2);
+  assert.equal(rosterDiff(next,final).removed.length,2);
+  assert.equal(final.movements.filter(m=>m.active).length,1);
+  assert.equal(final.tasks.filter(t=>t.key.startsWith('review:')).length,12);
+});
+test('execute only cleared passengers and preserve manifest history when rescheduled',()=>{
+  let s=start();
+  const r=s.rotations[0],rotationId=r.id,[a,b]=s.movements;
+  r.phase='Services';
+  s=run(s,'heli',{rotationId,code:'H1',checkIn:'08:00',departure:'09:00',arrival:'10:00',passengers:[a.id]});
+  const flight={rotationId,id:s.rotations[0].flights[0].id};
+  assert.throws(()=>run(s,'fly',flight),/Mandatory/);
+  s.tasks=s.tasks.filter(t=>t.movementId===b.id||!t.preparation);
+  s=run(s,'fly',flight);
+  assert.equal(s.rotations[0].partial,true);
+  assert.throws(()=>run(s,'outcome',{rotationId,movementId:a.id,outcome:'Standby'}));
+  s=run(s,'outcome',{rotationId,movementId:b.id,outcome:'Rescheduled',date:later});
+  assert.equal(s.rotations[0].phase,'Executed');
+  assert.equal(s.movements.at(-1).previous,b.id);
+  assert.equal(s.tasks.filter(t=>t.key.startsWith('move:')).length,6);
+});
+test('group request, Bangkok year, approval, amount and passenger references',()=>{
+  let s=start();
+  const [a,b]=s.movements;
+  const input={rotationId:a.rotationId,movementId:a.id,members:[b.id],type:'Flight',status:'Requested',date:'2026-12-31',cost:101,
+    travellers:[{movementId:b.id,pnr:'TEST'}]};
+  s=run(s,'limits',{type:'Flight',currency:'THB',amount:100});
+  s=run(s,'booking',input);
+  const book=s.bookings[0];
+  assert.equal(book.number,'FVSB-2027-0001');
+  assert.deepEqual(book.shares.map(x=>x.amount),[51,50]);
+  assert.equal(book.travellers[1].pnr,'TEST');
+  const confirm={...input,id:book.id,status:'Confirmed'};
+  assert.throws(()=>run(s,'booking',confirm),/approval/);
+  s=run(s,'approve',{id:book.id});
+  s=run(s,'booking',confirm);
+  assert.throws(()=>run(s,'booking',{...confirm,cost:120}),/approval/);
+  assert.throws(()=>run(s,'booking',{...confirm,split:'Custom',custom:[10,10]}),/allocations/);
+});
+test('day use, capacity and medical renewal thresholds',()=>{
+  let s=start();
+  const [a,b]=s.movements;
+  const base={rotationId:a.rotationId,movementId:a.id,members:[b.id],date:day,status:'Planned'};
+  assert.throws(()=>run(s,'booking',{...base,type:'Transportation',details:{seats:1}}),/seats/);
+  const details={dayUse:true,checkIn:day,checkOut:day,inTime:'13:00',outTime:'20:00'};
+  s=run(s,'booking',{...base,type:'Hotel',details});
+  assert.throws(()=>run(s,'booking',{...base,type:'Hotel',details:{...details,outTime:'11:00'}}),/day use/);
+  s=run(s,'document',{kind:'Medical',personId:a.personId,label:'Fixture',expiry:'2027-04-01'});
+  assert.deepEqual(s.tasks.filter(t=>t.key.startsWith('expiry:')).map(t=>t.due),['2027-01-01','2027-01-31','2027-03-02']);
+});
+test('manual sent record freezes annual ordinal and flags schedule changes',()=>{
+  let s=start();
+  const r=s.rotations[0];
+  const draft={rotationId:r.id,step:0,template:'crew-list',to:'test@example.com',subject:'Sample',body:'Demo'};
+  s=run(s,'email-draft',draft);
+  assert.equal(s.rotations[0].publishedNumber,undefined);
+  s=run(s,'email-draft',{...draft,sent:true});
+  s=run(s,'import',{...file,people:[row('Demo A',{'2027-01-02':'HI'})]});
+  const seq=plannerNumbers(s).get(r.id);
+  assert.equal(seq.conflict,true);
+  assert.equal(ordinal(seq.number),'1st');
+  assert.equal(ordinal(112),'112th');
+});
+test('zero cost requires review, reopen reason and fresh review',()=>{
+  let s=start();
+  const r=s.rotations[0],rotationId=r.id;
+  r.phase='Reconciliation';
+  const close={rotationId,phase:'Closed'};
+  assert.throws(()=>run(s,'phase',close),/review/);
+  s=run(s,'review',{rotationId,zero:true});
+  s=run(s,'phase',close);
+  assert.throws(()=>run(s,'reopen',{rotationId}),/Reason/);
+  s=run(s,'reopen',{rotationId,reason:'Fixture correction'});
+  assert.equal(s.rotations[0].phase,'Reconciliation');
+  assert.throws(()=>run(s,'phase',close),/review/);
+});
+
+import {hotelDraft,formattedBody} from '../lib/fvsb-hotel.mjs';
+import {exportRotationEmail} from '../lib/fvsb-mail.mjs';
+test('monthly rooming table escapes guest content, hotel-specific instructions and draft export',async()=>{
+  const draft=hotelDraft({month:'2027-01',monthly:[['No.','Guest'],[1,'<Guest>']],contact:{email:'hotel@example.org'}});
+  assert.match(draft.subject,/January 2027/);
+  assert.match(formattedBody(draft.body),/<table/);
+  assert.match(formattedBody(draft.body),/&lt;Guest&gt;/);
+  const email=await exportRotationEmail('hotel',draft,{});
+  assert.match(email,/X-Unsent: 1/);
+  assert.match(email,/text\/html/);
+  for(const [vendor,pattern] of [['Park 9',/Suvarnabhumi/],['Best Western DMK',/Box Breakfast/],['Sindhorn',/deposit/]]){
+    assert.match(hotelDraft({booking:{vendor,details:{checkIn:day,checkOut:later}}}).body,pattern);
+  }
+});
+test('two hotel bookings keep separate drafts and export never marks sent',async()=>{
+  let s=start();
+  const {rotationId,id:movementId}=s.movements[0];
+  for(const vendor of ['Hotel A','Hotel B']){
+    s=run(s,'booking',{rotationId,movementId,vendor,date:day,type:'Hotel',status:'Planned'});
+    s=run(s,'email-draft',{step:4,template:'hotel',rotationId,movementId,bookingId:s.bookings.at(-1).id,
+      to:'fixture@example.org',subject:vendor,body:'Demo'});
+  }
+  assert.equal(s.emailDrafts.length,2);
+  await exportRotationEmail('hotel',s.emailDrafts[0],{});
+  assert.equal(s.emailDrafts[0].mailStatus,'Draft');
+  assert.equal(s.rotations[0].publishedNumber,undefined);
+});
+test('cancel withdrawn service without erasing its original cost or reference',()=>{
+  let s=start();
+  const b={rotationId:s.rotations[0].id,movementId:s.movements[0].id,date:day,type:'Hotel',status:'Confirmed',cost:170000,reference:'old'};
+  s=run(s,'booking',b);
+  s=run(s,'import',{...file,mode:'full',people:[row('Demo B')]});
+  s=run(s,'booking',{...b,id:s.bookings[0].id,status:'Cancelled',cost:0});
+  assert.equal(s.bookings[0].cost,170000);
+  assert.equal(s.bookings[0].changes[0].previous.reference,'old');
+});

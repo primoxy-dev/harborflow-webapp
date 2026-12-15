@@ -1,3 +1,6 @@
+import {candidates,rosterDiff,plannerNumbers,ordinal} from './lib/fvsb-planning.mjs';
+import {hotelDraft} from './lib/fvsb-hotel.mjs';
+import {applyFvsb,mealPolicy} from './lib/fvsb-model.mjs';
 import {rotationTimeline} from './lib/fvsb-timeline.mjs';
 import {readFvsbSchedule} from './fpso-schedule.mjs';
 import {actionsRequired,flightPlan,flightWarnings,hotelPolicy,defaultPolicy,readiness,statuses,movementTypes,personnelTypes,serviceTypes,phases,flowForRotation,customChecklist} from './lib/fvsb-model.mjs';
@@ -31,7 +34,7 @@ const chip=(label,key='')=>`<span class="fv-chip ${key}">${esc(label)}</span>`;
 const grid=(headers,rows,empty='No records')=>rows.length?`<div class="fv-scroll"><table><thead><tr>${headers.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead>
   <tbody>${rows.map(row=>`<tr>${row.map(cell=>`<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:`<p class="fv-empty">${empty}</p>`;
 const booted=new WeakMap();
-const titles={import:'Review Excel schedule',person:'Personnel profile',rotation:'Rotation',movement:'Crew movement',
+const titles={confirmImport:'ตรวจสอบผลต่างก่อนนำเข้า',heli:'Helicopter flight',outcome:'Passenger status',review:'Submit for finance review',reopen:'Reopen rotation',limits:'Approval threshold',import:'Review Excel schedule',person:'Personnel profile',rotation:'Rotation',movement:'Crew movement',
   task:'Checklist task',booking:'Service booking',contact:'Contact',document:'Private document or expiry record',
   recurring:'Recurring service',financial:'Reconciliation line',policy:'FVSB internal rules',grant:'Named FVSB access',
   flow:'แก้ไข Flow',checklist:'แก้ไข Checklist',intake:'รับ Crew List',emergency:'Emergency Job','recurring-charge':'Record renewal invoice',
@@ -80,6 +83,7 @@ export function openFvsbOperations(section,targetDate='') {
   const state=()=>record.state;
   const editable=()=>['owner','coordinator'].includes(record?.grant.role);
   const canFinance=()=>record?.grant.finance===true;
+  const financeEditor=()=>['finance','owner'].includes(record?.grant.role);
   const owner=()=>record?.grant.role==='owner';
   const person=id=>state().people.find(p=>p.id===id);
   const rotation=()=>state().rotations.find(r=>r.id===rotationId);
@@ -159,7 +163,9 @@ export function openFvsbOperations(section,targetDate='') {
     find('.fv-header').append(tools);
     find('[data-fv-actions]').innerHTML=button('Refresh','reload')+
       (editable()?'<label class="fv-file">Import Excel<input type="file" accept=".xlsx" data-fv-upload></label>':'');
-    find('[data-fv-nav]').innerHTML=`<button type="button" data-fv="view" data-id="planner" aria-current="${view==='planner'?'page':'false'}">Monthly crew planner</button>`;
+    find('[data-fv-nav]').innerHTML=`<button type="button" data-fv="view" data-id="planner" aria-current="${view==='planner'?'page':'false'}">Monthly crew planner</button>`+
+      select('fv-tools','',{'':'เครื่องมือ FVSB',search:'Search FVSB',mine:'My tasks',alerts:'Notifications',dashboard:'Weekly overview',people:'Personnel',services:'Bookings',documents:'Documents',contacts:'Contacts',recurring:'Recurring services',...(canFinance()?{finance:'Finance'}:{}),activity:'Activity',...(owner()?{access:'Access',policy:'Internal rules'}:{})},view);
+    find('[name="fv-tools"]').setAttribute('aria-label','FVSB tools');
     if (view==='rotation' && rotation()) find('[data-fv-nav]').append(tools);
     renderBody();
   }
@@ -167,7 +173,7 @@ export function openFvsbOperations(section,targetDate='') {
     if (!record) return;
     const wide=body.querySelector('.fv-month-scroll');
     const left=wide?.scrollLeft || 0;
-    const pages={dashboard,planner,rotation:roundPage,people:peoplePage,services:servicesPage,documents:documentsPage,
+    const pages={search:worklist,mine:worklist,alerts:worklist,dashboard,planner,rotation:roundPage,people:peoplePage,services:servicesPage,documents:documentsPage,
       contacts:contactsPage,recurring:recurringPage,finance:financePage,activity:activityPage,policy:policyPage,access:accessPage};
     body.innerHTML=pages[view]();
     const current=body.querySelector('.fv-stop:has([aria-current="step"])');
@@ -207,8 +213,86 @@ export function openFvsbOperations(section,targetDate='') {
         esc(w.lateList?'ได้รับรายชื่อหลังวันเป้าหมาย '+showDate(w.received):'ยังไม่ได้ยืนยันหลังวันเป้าหมาย')
       ]))}</section>`;
   }
+  function roomingList(key,asRows=false){
+    const rows=[['No.','Name','Telephone','Company Name','Check-in','Check-out','Total night','Offshore Trip','Remark']];
+    for(const r of state().rotations.filter(r=>r.date.startsWith(key)).sort((a,b)=>a.date.localeCompare(b.date))){
+      for(const m of state().movements.filter(m=>m.active&&m.rotationId===r.id&&m.direction===state().policy.hoDirection&&m.services.includes('Hotel'))){
+        const p=person(m.personId);
+        if(p.classification!=='Crew')continue;
+        const b=state().bookings.find(b=>b.type==='Hotel'&&b.status!=='Cancelled'&&(b.movementId===m.id||b.members?.includes(m.id)));
+        const start=b?.details?.checkIn||plus(r.date,-1),end=b?.details?.checkOut||r.date;
+        rows.push([rows.length,p.name,p.phone,p.company,start,end,(Date.parse(end)-Date.parse(start))/dayMs,r.date,b?.remarks]);
+      }
+    }
+    if(asRows)return rows;
+    if(rows.length===1)return say('ไม่มีรายชื่อ HO ที่ต้องจัดโรงแรมในเดือนนี้');
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(window.HarborFlowSummaryReport.roomingWorkbook(rows));
+    a.download='FVSB-HO-'+key+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  }
+  function workItems(){
+    const due=actionsRequired(state(),today);
+    const mine=state().tasks.filter(t=>record.login&&t.pic?.toLowerCase()===record.login.toLowerCase()&&!t.withdrawn&&!['Completed','Confirmed','Cancelled','Not Applicable'].includes(t.status));
+    const numbers=plannerNumbers(state());
+    const overdue=(state().emailDrafts||[]).filter(d=>d.mailStatus!=='Confirmed'&&d.followUp&&d.followUp<=today);
+    const conflicts=state().rotations.filter(r=>numbers.get(r.id)?.conflict);
+    return {due,mine,numbers,conflicts,overdue,count:overdue.length+due.tasks.length+due.expiries.length+due.flights.length+conflicts.length};
+  }
+  function summaryBar(){
+    const {mine,count}=workItems();
+    const next=state().rotations.filter(r=>r.date>=today&&!['Executed','Reconciliation','Closed'].includes(r.phase)).sort((a,b)=>a.date.localeCompare(b.date))[0];
+    return '<div class="fv-actions fv-summary">'+(next?button('รอบถัดไป · '+showDate(next.date),'round-day',next.date):'')+
+      button('My tasks · '+mine.length,'view','mine')+button('แจ้งเตือน · '+count,'view','alerts')+
+      button('ค้นหา FVSB','view','search')+(editable()?button('Rooming list · HO','rooming',month):'')+
+      (owner()?button('วงเงินอนุมัติ','limits'):'')+'</div>';
+  }
+  function worklist(){
+    const s=state(),{mine,due,count,numbers,conflicts,overdue}=workItems();
+    if(view==='mine')return '<section class="panel">'+heading('My tasks · '+mine.length)+taskRows(mine)+'</section>';
+    if(view==='alerts')return '<section class="panel">'+heading('Notifications · '+count)+taskRows(due.tasks)+
+      grid(['Document','Expiry','Level'],due.expiries.map(d=>[esc(d.label),esc(d.expiry),esc(d.alert)]))+
+      due.flights.map(f=>button('Flight · '+person(f.personId)?.name+' · '+f.date,'round-day',f.date)).join('')+
+      overdue.map(d=>button('Follow-up · '+d.subject,'mail-reminder',d.id)).join('')+
+      conflicts.map(r=>button('ตรวจเลขรอบ · '+r.date,'round-day',r.date)).join('')+'</section>';
+    const results=[];
+    const add=(type,label,action,id)=>{if(applies(label,''))results.push([esc(type),button(label,action,id)]);};
+    for(const p of s.people)add('Personnel',[p.name,p.company,p.position].join(' · '),'edit-person',p.id);
+    for(const r of s.rotations)add('Rotation',[r.date,numbers.has(r.id)?ordinal(numbers.get(r.id).number):'',r.phase].join(' · '),'round-day',r.date);
+    for(const b of s.bookings)add(b.type,[b.date,b.vendor,b.number,b.reference,b.details?.travelCue,b.details?.pnr,...(b.travellers||[]).flatMap(t=>[t.travelCue,t.pnr])].filter(Boolean).join(' · '),'edit-booking',b.id);
+    if(canFinance())for(const line of s.financial)add('Invoice',line.vendor+' · '+line.reference,'edit-financial',line.id);
+    return '<section class="panel">'+heading('Search FVSB')+filter('Crew, date, booking, Travel Cue, hotel, invoice')+grid(['Type','Result · '+results.length],results)+'</section>';
+  }
+  function rotationTools(r,data){
+    const seq=plannerNumbers(state()).get(r.id);
+    const planning=editable()&&phases.indexOf(r.phase)<4;
+    const flights=r.flights||[];
+    const unassigned=data.rows.filter(x=>!x.m.flightId);
+    const actions=(r.phase==='Closed'&&owner()?button('เปิดรอบใหม่','reopen',r.id):'')+
+      (r.phase==='Reconciliation'&&editable()?button(r.review?'ส่งตรวจอีกครั้ง':'ส่งตรวจยอด','review',r.id):'');
+    return `<details class="panel fv-flights"><summary>Helicopter · ${seq?ordinal(seq.number):'—'} ${seq?.conflict?' · ตรวจเลขรอบที่ล็อกไว้':''} · ${flights.length} เที่ยว · Unassigned ${unassigned.length} ${r.partial?' · Partially executed':''}</summary>
+      ${planning?button('เพิ่มเที่ยวบิน','heli','',true):''}
+      ${grid(['Flight','Check-in','Departure','Arrival','HO / HI',''],flights.map(f=>{
+        const list=data.rows.filter(x=>x.m.flightId===f.id),ho=list.filter(x=>x.m.direction===state().policy.hoDirection).length;
+        return [planning&&!f.executed?'<span class="fv-drop" data-flight="'+esc(f.id)+'">'+esc(f.code)+'</span>':esc(f.code),esc(f.checkIn),esc(f.departure),esc(f.arrival),ho+' / '+(list.length-ho),f.executed?chip('Executed','ready'):planning?button('จัดคน','heli',f.id)+button('Execute','fly',f.id):''];
+      }))}
+      ${grid(['Personnel','Flight','Status',''],data.rows.map(({m,person:p,ready})=>[planning&&!m.executed?'<span draggable="true" data-passenger="'+esc(m.id)+'">⠿ '+esc(p.name)+'</span>':esc(p.name),esc(flights.find(f=>f.id===m.flightId)?.code||'Unassigned'),esc(m.executed?'Executed':m.outcome&&m.outcome!=='Scheduled'?m.outcome:ready?'Ready':'Pending'),planning&&!m.executed?button('เปลี่ยนสถานะ','outcome',m.id):'']))}
+    </details><div class="fv-actions">${actions}${r.review?chip('ส่งตรวจโดย '+r.review.by,'ready'):''}</div>`;
+  }
   function planner() {
     const workbook=state().schedule;
+    const cells=new Map();
+    const manualById=new Map();
+    for(const m of state().movements.filter(m=>m.active&&m.source==='manual')){
+      const on=state().rotations.find(r=>r.id===m.rotationId)?.date;
+      if(!on?.startsWith(month))continue;
+      const p=person(m.personId);
+      if(!manualById.has(p.id))manualById.set(p.id,{...p,personId:p.id,entries:{}});
+      manualById.get(p.id).entries[on]=m.direction===state().policy.hoDirection?'HO':'HI';
+    }
+    for(const r of state().rotations.filter(r=>r.date.startsWith(month))){
+      for(const {m,ready} of rotationTimeline(state(),r).rows)
+        cells.set(r.date+m.personId+m.direction,{id:m.id,ready,executed:m.executed||['Executed','Reconciliation','Closed'].includes(r.phase)});
+    }
     if (!workbook) return `<section class="panel">${heading('Monthly crew planner')}<p>Import the <b>MEDCO &amp; FVSB</b> sheet to create rotations and link movements.</p></section>`;
     const archived=workbook.archivedMonths?.[month];
     const schedule=archived || workbook;
@@ -216,7 +300,13 @@ export function openFvsbOperations(section,targetDate='') {
     const last=new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+1,0)).getUTCDate();
     const range=Array.from({length:last},(_,index)=>plus(month+'-01',index));
     const slots=[];
-    schedule.people.filter(p=>applies(p.name+' '+p.company+' '+p.position,'')).forEach((row,index)=>{
+    const visibleRows=schedule.people.map(row=>{
+      const extra=manualById.get(row.personId);
+      manualById.delete(row.personId);
+      return {...row,entries:{...row.entries,...extra?.entries}};
+    });
+    visibleRows.push(...manualById.values());
+    visibleRows.filter(p=>applies(p.name+' '+p.company+' '+p.position,'')).forEach((row,index)=>{
       const no=row.slot ?? index+1;
       const previous=slots.at(-1);
       if (!previous || previous.no!==no || previous.company!==row.company || previous.position!==row.position)
@@ -229,16 +319,19 @@ export function openFvsbOperations(section,targetDate='') {
       if (!hues.has(key)) hues.set(key,(192+hues.size*137.508)%360);
       return `<tbody class="fv-slot" style="--role-hue:${hues.get(key).toFixed(1)}">
         ${slot.people.map((row,index)=>`<tr>${index===0?`<td class="fv-number" rowspan="${slot.people.length}">${esc(slot.no)}</td>`:''}
-          <th scope="row" class="fv-name">${esc(row.name)}</th>
+          <th scope="row" class="fv-name">${esc(row.name)}<small class="fv-compact-meta">${esc(row.company)} · ${esc(row.position)}</small></th>
           ${index===0?`<td class="fv-company" rowspan="${slot.people.length}">${esc(slot.company)}</td><td class="fv-position" rowspan="${slot.people.length}">${esc(slot.position)}</td>`:''}
           ${range.map(on=>{
             const code=row.entries[on];
-            return `<td>${code==='HO'||code==='HI'?`<button type="button" class="fv-code ${code.toLowerCase()}" data-fv="round-day" data-id="${on}" aria-label="${esc(row.name+' '+code+' '+showDate(on))}">${code}</button>`:esc(code??'–')}</td>`;
+            const cell=cells.get(on+row.personId+(code==='HO'?state().policy.hoDirection:state().policy.hiDirection));
+            if((code==='HO'||code==='HI')&&!cell)return '<td title="Withdrawn">—</td>';
+            return `<td>${code==='HO'||code==='HI'?`<button type="button" class="fv-code ${code.toLowerCase()}" data-fv="round-day" data-id="${on}" data-mid="${esc(cell?.id)}" data-gate="${!cell?'':cell.executed?'done':cell.ready?'ready':'pending'}" aria-label="${esc(row.name+' '+code+' '+showDate(on))}">${code}</button>`:esc(code??'–')}</td>`;
           }).join('')}</tr>`).join('')}</tbody>`;
     }).join('');
-    return `<section class="panel">${heading('Monthly crew planner',chooseMonth())}
+    return `<section class="panel">${heading('Monthly crew planner',chooseMonth())}${summaryBar()}
+      <p class="fv-sub"><span style="color:#a32a28">● ค้าง / รอจัดเที่ยว</span> · <span style="color:#087258">● พร้อมรายคน</span> · <span style="color:#2462a4">● เดินทางแล้ว</span></p>
       <p class="fv-sub">Revision ${esc(schedule.revision)} · ${esc(schedule.source)}${archived?' · Previous workbook':''}</p>${filter('Find name or position')}
-      ${!archived && !workbook.months.includes(month)?'<p class="fv-empty">This month is outside the imported workbook.</p>':
+      ${!archived && !workbook.months.includes(month)&&!visibleRows.some(row=>Object.keys(row.entries).some(on=>on.startsWith(month)))?'<p class="fv-empty">This month is outside the imported workbook.</p>':
         `<div class="fv-scroll fv-month-scroll" tabindex="0" role="region" aria-label="Scrollable month">
           <table style="--days:${last}" aria-label="Monthly crew planner from Excel">
           <thead><tr><th class="fv-number">No.</th><th class="fv-name">Name</th><th class="fv-company">Company</th><th class="fv-position">Position</th>
@@ -352,7 +445,7 @@ export function openFvsbOperations(section,targetDate='') {
       ${progress}${items.slice(timeline.page*5,timeline.page*5+5).map(taskRow).join('')}
       ${service?.records.length?service.records.map(b=>button([b.type,b.date,b.status].join(' · '),'edit-booking',b.id)).join(''):''}
       ${step===5?`<p>${chip(gate.ready?'พร้อมดำเนินการ':rows.length?'ค้าง '+gate.pending.length+' งานบังคับ':'ยังไม่มีลูกเรือ',gate.ready?'ready':'wait')}</p>`:''}
-      ${step===7 && canFinance()?grid(['Vendor','Reference','Amount','Status',''],state().financial.filter(f=>f.rotationId===r.id).map(f=>[esc(f.vendor),esc(f.reference),esc(money(f.amount,f.currency)),esc(f.status),button('Open','edit-financial',f.id)])):''}
+      ${step===7 && canFinance()?costSummary(r.id)+grid(['Vendor','Reference','Amount','Status',''],state().financial.filter(f=>f.rotationId===r.id).map(f=>[esc(f.vendor),esc(f.reference),esc(money(f.amount,f.currency)),esc(f.status),button('Open','edit-financial',f.id)])):''}
       <div class="fv-bar fv-task-footer"><div class="fv-actions">${stageActions}</div>
       ${pages>1?`<div class="fv-actions">${timeline.page?button('‹','task-page','-1'):''}${timeline.page+1} / ${pages}${timeline.page<pages-1?button('›','task-page','1'):''}</div>`:''}</div>
       </section>${personnelPanel(data)}${rotationMail(r,step)}</div></div>`;
@@ -375,7 +468,8 @@ export function openFvsbOperations(section,targetDate='') {
     return `<div class="fv-round-title fv-bar">
       <div><h2>Rotation &amp; Flow</h2><p class="fv-sub">FSO Suksan Salamander · ${esc(r.date)} · ${esc(r.phase)} · ${data.rows.length} คน</p></div>
       <div class="fv-actions">${selector}${editable()&&!closed?button('แก้ไข Flow','edit-flow',r.id):''}
-      ${editable()&&next&&(next!=='Closed'||canFinance())?button('Move to '+next,'advance',r.id,true):''}</div></div>
+      ${next&&(next==='Closed'?financeEditor()&&r.review:editable())&&!(next==='Executed'&&r.flights?.length)?button('Move to '+next,'advance',r.id,true):''}</div></div>
+      ${rotationTools(r,data)}
       ${timelinePanel(r,data)}`;
   }
   function peoplePage() {
@@ -384,12 +478,22 @@ export function openFvsbOperations(section,targetDate='') {
     ${grid(['Name','Company','Position','Class','Nationality',''],rows.map(p=>[esc(p.name),esc(p.company),esc(p.position),
       esc(p.classification),esc(p.nationality),button(editable()?'Edit':'View','edit-person',p.id)]))}</section>`;
   }
+  function transferBoard(bookings){
+    const rides=bookings.filter(b=>b.type==='Transportation'&&b.status!=='Cancelled').sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+    if(!rides.length)return '';
+    return '<details open><summary>Transport · '+rides.length+'</summary>'+grid(['Date / time','Route','Vehicle','Driver','Pax','Status'],rides.map(b=>{
+      const d=b.details||{};
+      const same=rides.some(x=>x!==b&&x.date===b.date&&x.time===b.time&&d.vehicle&&x.details?.vehicle===d.vehicle);
+      const people=(b.members||[b.movementId]).map(id=>person(movement(id)?.personId)?.name).filter(Boolean);
+      return [esc(b.date+' '+b.time),esc([d.pickup,d.destination].join(' → ')),esc(d.vehicle),esc(d.driver),esc(people.length+'/'+(d.seats||'—')+' '+people.join(', ')),same?chip('รถซ้ำ','wait'):chip(b.status)];
+    }))+'</details>';
+  }
   function servicesPage() {
     const bookings=state().bookings.filter(b=>applies(b.reference+' '+b.vendor+' '+(person(movement(b.movementId)?.personId)?.name||''),'')
       &&(!statusFilter||b.type===statusFilter));
     const activeTasks=state().tasks.filter(t=>!t.withdrawn&&t.service&&(!statusFilter||t.service===statusFilter));
     return `<section class="panel">${heading('Service bookings',editable()?button('Add booking','new-booking',rotationId,true):'')}${filter('Find reference, vendor or crew',serviceTypes)}
-      ${bookingCards(bookings)}</section>
+      ${transferBoard(bookings)}${bookingCards(bookings)}</section>
       <section class="panel">${heading('Service checklist')}${grid(['Task','Due','Status'],activeTasks.map(t=>[button(t.title,'edit-task',t.id),showDate(t.due),esc(t.status)]))}</section>`;
   }
   function bookingCards(bookings) {
@@ -399,6 +503,8 @@ export function openFvsbOperations(section,targetDate='') {
         <p>${esc(b.date)} ${esc(b.time)} · ${esc(b.vendor||'Vendor pending')}</p><p class="fv-sub">${esc(person(movement(b.movementId)?.personId)?.name||'Rotation booking')} · ${esc(b.reference||'No reference')}</p>
         ${b.details?.course?`<p>${esc(b.details.course)}</p><p class="fv-sub">Hotel ${esc(money(b.details.hotelCost || 0,b.currency))} · Flight ${esc(money(b.details.flightCost || 0,b.currency))}</p>`:''}
         ${b.details?.checkIn || b.details?.checkOut?`<p class="fv-sub">Stay ${esc(b.details.checkIn || '—')} → ${esc(b.details.checkOut || '—')} · ${esc(b.details.payer || 'Payer pending')}</p>`:''}
+        ${b.members?.length>1?chip(b.members.length+' คน · '+b.split):''}
+        ${owner()&&canEdit&&b.cost>state().limits?.[b.type+':'+b.currency]&&!b.approval?button('Approve','approve',b.id):''}
         ${chip(money(b.cost,b.currency))} ${button(canEdit?'Edit':'View','edit-booking',b.id)}${movement(b.movementId)?.active===false?chip('Withdrawn movement','wait'):''}</article>`;
     }).join('')||'<p class="fv-empty">No bookings</p>'}</div>`;
   }
@@ -437,9 +543,18 @@ export function openFvsbOperations(section,targetDate='') {
           ${canFinance()&&editable()&&r.vesselId?button('Record invoice','new-recurring-charge',r.id):''}</details>`;
       }).join('')||'<p class="fv-empty">No services scheduled</p>'}</section>`;
   }
+  function costSummary(id){
+    const charges=state().bookings.filter(b=>b.rotationId===id&&b.status!=='Cancelled');
+    const ledger=state().financial.filter(f=>f.rotationId===id);
+    const currencies=[...new Set([...charges,...ledger].map(x=>x.currency))];
+    return grid(['Currency','Estimated','Confirmed','Actual · reconciled'],currencies.map(code=>{
+      const sum=(rows,fn)=>esc(money(rows.filter(x=>x.currency===code).reduce((n,x)=>n+fn(x),0),code));
+      return [esc(code),sum(charges,b=>b.estimate??b.cost),sum(charges,b=>['Confirmed','Completed'].includes(b.status)?b.cost:0),sum(ledger,f=>f.status==='Reconciled'?f.amount:0)];
+    }),'ยังไม่มีค่าใช้จ่าย');
+  }
   function financePage() {
     if (!canFinance()) return '<section class="panel"><p>Financial access is required.</p></section>';
-    return `<section class="panel">${heading('Financial reconciliation',editable()?button('Add line','new-financial',rotationId,true):'')}${filter('Find vendor or reference',['Pending','Reconciled'])}
+    return `<section class="panel">${heading('Financial reconciliation',editable()||financeEditor()?button('Add line','new-financial',rotationId,true):'')}${filter('Find vendor or reference',['Pending','Reconciled'])}
       ${grid(['Rotation','Vendor','Reference','Amount','Status',''],state().financial.filter(f=>applies(f.vendor+' '+f.reference,'')&&(!statusFilter||f.status===statusFilter))
         .map(f=>[esc(state().rotations.find(r=>r.id===f.rotationId)?.date),esc(f.vendor),esc(f.reference),esc(money(f.amount,f.currency)),esc(f.status),button('Open','edit-financial',f.id)]))}</section>`;
   }
@@ -463,18 +578,30 @@ export function openFvsbOperations(section,targetDate='') {
   const contactChoices=()=>emptyOption(Object.fromEntries(state().contacts.map(c=>[c.id,c.name])),'No contact');
   const movementChoices=id=>emptyOption(Object.fromEntries(state().movements.filter(m=>m.rotationId===id&&m.active).map(m=>[m.id,(person(m.personId)?.name||'')+' · '+m.direction])),'Rotation level');
   const bookChoices=()=>emptyOption(Object.fromEntries(state().bookings.map(b=>[b.id,b.type+' '+(b.number||b.reference||b.date)])),'No linked booking');
+  function members(rid,item){
+    return Object.entries(movementChoices(rid)).filter(([id])=>id).map(([id,name])=>
+      '<label class="fv-check"><input type="checkbox" name="members" value="'+esc(id)+'" '+(item.members?.includes(id)&&item.movementId!==id?'checked':'')+'>'+esc(name)+'</label>').join('');
+  }
+  function passengerDetails(rid,item){
+    return Object.entries(movementChoices(rid)).filter(([id])=>id).map(([id,name])=>{
+      const data=item.travellers?.find(t=>t.movementId===id)||{};
+      return '<details data-pax="'+esc(id)+'" '+(!item.members?.includes(id)&&item.movementId!==id?'hidden':'')+'><summary>'+esc(name)+'</summary>'+
+        field('option-'+id,'Flight options',data.option)+field('fare-'+id,'Fare',data.fare==null?'':currencyInput(data.fare/100),'number','min=0 step=0.01')+
+        field('cue-'+id,'Travel Cue Ref',data.travelCue)+field('pnr-'+id,'PNR',data.pnr)+'</details>';
+    }).join('');
+  }
   function bookingDetailsFields(type,item,move) {
     const info=item.details || {};
-    if (type==='Flight') return field('flightNo','Flight number',info.flightNo)+
+    if (type==='Flight') return '<div data-passenger-details>'+passengerDetails(item.rotationId,item)+'</div>'+field('travelCue','Travel Cue Ref',info.travelCue)+field('pnr','PNR',info.pnr)+note('options','Options · one line per passenger',info.options)+field('flightNo','Flight number',info.flightNo)+
       field('origin','From airport',info.origin)+field('destination','To airport',info.destination)+field('arrivalTime','Arrival time',info.arrivalTime,'time');
     if (type==='Hotel') return field('checkIn','Check-in',info.checkIn,'date')+field('checkOut','Check-out',info.checkOut,'date')+
-      field('payer','Room charge payer',info.payer)+check('transfer','Airport transfer confirmed',info.transfer);
-    if (type==='Training') return field('course','Course name',info.course)+
+      check('dayUse','Day Use',info.dayUse)+field('inTime','Arrival',info.inTime,'time')+field('outTime','Departure',info.outTime,'time')+field('room','Room type',info.room)+field('meal','Meals',info.meal)+field('payer','Room charge payer',info.payer)+check('transfer','Airport transfer confirmed',info.transfer);
+    if (type==='Training') return field('transportCost','Transfer cost',currencyInput((info.transportCost||0)/100),'number','min="0" step="0.01"')+field('course','Course name',info.course)+
       field('hotelCost','Training hotel cost',currencyInput((info.hotelCost || 0)/100),'number','min="0" step="0.01"')+
       field('flightCost','Training flight cost',currencyInput((info.flightCost || 0)/100),'number','min="0" step="0.01"')+
       select('certificateId','Certificate',emptyOption(Object.fromEntries(state().documents.filter(d=>d.kind==='Training'&&move?.personId===d.personId)
         .map(d=>[d.id,d.label+(d.expiry?' · expires '+d.expiry:'')])),'No certificate'),info.certificateId);
-    if (type==='Transportation') return field('pickup','Pickup point',info.pickup)+field('destination','Destination',info.destination);
+    if (type==='Transportation') return field('driver','Driver and phone',info.driver)+field('vehicle','Vehicle',info.vehicle)+field('seats','Capacity',info.seats||1,'number','min=1 max=150')+field('pickup','Pickup point',info.pickup)+field('destination','Destination',info.destination);
     return '';
   }
   const checklistEntry=(task={})=>`<div class="fv-check-entry">
@@ -489,8 +616,8 @@ export function openFvsbOperations(section,targetDate='') {
     const available=state().movements.filter(m=>m.rotationId===r.id && m.active);
     const crew=available.find(m=>m.id===movementId);
     const drafts=(state().emailDrafts || []).filter(d=>d.rotationId===r.id && d.step===step && d.template===template);
-    const saved=drafts.find(d=>d.movementId===(crew?.id || ''));
-    const flights=state().bookings.filter(b=>b.rotationId===r.id && b.movementId===(crew?.id || '') && b.type==='Flight' && b.status!=='Cancelled');
+    const saved=drafts.find(d=>d.movementId===(crew?.id || '')&&(selectFlight===undefined||d.bookingId===selectFlight));
+    const flights=state().bookings.filter(b=>b.rotationId===r.id && (b.movementId===(crew?.id || '')||b.members?.includes(crew?.id)) && b.type===(template==='hotel'?'Hotel':'Flight') && b.status!=='Cancelled');
     const flight=flights.find(b=>b.id===(selectFlight ?? saved?.bookingId)) ||
       (selectFlight===undefined && !saved && flights.length===1?flights[0]:null);
     const scope={rotationId:r.id,step,template,movementId:crew?.id || '',bookingId:flight?.id || ''};
@@ -498,7 +625,24 @@ export function openFvsbOperations(section,targetDate='') {
       composeRotationEmail({template,rotationDate:r.date,movement:crew,person:person(crew?.personId),flight,contacts:state().contacts,
         roster:template==='vessel-brief'||template==='rotation-plan'?available.map(m=>({name:person(m.personId)?.name,direction:m.direction,
           flights:state().bookings.filter(b=>b.movementId===m.id && b.type==='Flight' && ['Confirmed','Completed'].includes(b.status))})):[]});
-    showForm('email',{...scope,draft,flights,r,recommended});
+    if(template==='hotel'&&crew&&!saved&&!emailEdits.has(draftKey(scope))){
+      const guest=person(crew.personId);
+      const monthly=guest.classification==='Crew'&&crew.direction===state().policy.hoDirection;
+      const hotelContact=state().contacts.find(c=>c.id===flight?.contactId)||state().contacts.find(c=>monthly?c.workflowRole==='hotel':flight?.vendor&&c.organization===flight.vendor);
+      Object.assign(draft,hotelDraft({booking:flight,guest,monthly:monthly?roomingList(r.date.slice(0,7),true):null,month:r.date.slice(0,7),
+        contact:hotelContact,policy:mealPolicy(state().policy,crew,guest)}));
+    }
+    if(template==='flight-request'&&flight&&!saved&&!emailEdits.has(draftKey(scope))){
+      const seq=plannerNumbers(state()).get(r.id);
+      const on=shortDate.format(new Date(r.date))+"'"+r.date.slice(2,4);
+      draft.subject='FSO Suksan Salamander / Flight reservation of '+(seq?ordinal(seq.number)+' ':'')+'crew change on '+on;
+      const options=flight.details?.options?.split('\n')||[];
+      draft.body='Good day,\n\nKindly arrange the flights as per below.\n\n'+
+        (flight.members?.length?flight.members:[crew?.id]).map((mid,i)=>(i+1)+'. '+(person(movement(mid)?.personId)?.name||'').toUpperCase()+'\n\n'+
+          (flight.travellers?.find(t=>t.movementId===mid)?.option||options[i]||[flight.date,flight.details?.flightNo,flight.details?.origin,flight.details?.destination,flight.time,flight.details?.arrivalTime].filter(Boolean).join(' '))).join('\n\n')+'\n\nThank you.';
+    }
+    const previous=(state().mailHistory||[]).filter(d=>draftKey(d)===draftKey(scope));
+    showForm('email',{...scope,draft,flights,r,recommended,previous,changed:!!(saved&&flight&&(saved.bookingVersion||0)!==(flight.version||0))});
   }
   function formFields(kind,item={}) {
     switch(kind) {
@@ -509,10 +653,12 @@ export function openFvsbOperations(section,targetDate='') {
         return `<p class="fv-sub">${esc(item.r.date)} · ${esc(flowForRotation(item.r)[item.step].title)}</p>`+
           select('emailTemplate','เทมเพลต',Object.fromEntries(item.recommended.map(id=>[id,emailTemplates[id].label])),item.template)+
           select('emailMovement','ลูกเรือ / ผู้รับ',movementChoices(item.rotationId),item.movementId)+
-          (item.flights.length?select('emailBooking','เที่ยวบินในรอบ',emptyOption(Object.fromEntries(item.flights.map(b=>[
-            b.id,[b.date,b.details?.flightNo,b.time,b.status].filter(Boolean).join(' · ')
+          (item.flights.length?select('emailBooking',item.template==='hotel'?'Hotel':'เที่ยวบินในรอบ',emptyOption(Object.fromEntries(item.flights.map(b=>[
+            b.id,[b.date,b.vendor,b.details?.flightNo,b.time,b.status].filter(Boolean).join(' · ')
           ])),'ไม่เลือกเที่ยวบิน'),item.bookingId):'')+
-          field('to','To',item.draft.to,'text','maxlength="2000"')+field('cc','CC',item.draft.cc,'text','maxlength="2000"')+
+          (item.changed?chip('การจองเปลี่ยนแล้ว กรุณาทบทวนร่างเดิม','wait'):'')+
+          (item.previous.length?'<details><summary>ประวัติ · '+item.previous.length+'</summary>'+item.previous.slice().reverse().map(d=>'<details><summary>'+esc((d.sentAt||d.updatedAt)+' · '+(d.mailStatus||'Draft'))+'</summary><pre style="white-space:pre-wrap">'+esc([d.to,d.cc,d.subject,d.body].join('\n'))+'</pre></details>').join('')+'</details>':'')+
+          select('mailStatus','สถานะ',['Draft','Waiting for Reply','Confirmed'],item.draft.mailStatus)+field('followUp','ติดตาม',item.draft.followUp,'date')+check('sent','บันทึกว่าส่งแล้วใน Outlook และล็อกเลขรอบ')+field('to','To',item.draft.to,'text','maxlength="2000"')+field('cc','CC',item.draft.cc,'text','maxlength="2000"')+
           `<div class="fv-email-text">${field('subject','Subject',item.draft.subject,'text','maxlength="200" required')}${note('body','Body',item.draft.body)}</div>`+
           (required.length?`<fieldset class="fv-email-files"><legend>ไฟล์แนบสำหรับดาวน์โหลด .eml</legend>${files}
             <p class="fv-sub">${record.grant.personal?'แนบไฟล์ฉบับที่ตรวจแล้ว ไฟล์จะรวมใน .eml ตอนดาวน์โหลด':'เฉพาะผู้มีสิทธิ์ Personal documents จึงจะเพิ่มไฟล์แนบได้'}</p></fieldset>`:'');
@@ -526,11 +672,25 @@ export function openFvsbOperations(section,targetDate='') {
       case 'checklist':return `<div class="fv-check-editor"><p class="fv-sub">เพิ่ม แก้ไข หรือลบรายการเสริมของรอบนี้</p>
         <div data-checklist-entries>${customChecklist(state(),item.id).map(checklistEntry).join('')}</div>
         ${button('เพิ่มรายการ','add-check-entry')}</div>`;
+      case 'heli':return field('code','Flight',item.code,'text','required')+
+        ['checkIn','departure','arrival'].map(k=>field(k,k,item[k],'time','required')).join('')+field('manifest','Manifest ref',item.manifest)+
+        state().movements.filter(m=>m.active&&!m.executed&&m.rotationId===item.rotationId).map(m=>
+          '<label class="fv-check"><input type="checkbox" name="passengers" value="'+esc(m.id)+'" '+(item.id&&m.flightId===item.id?'checked':'')+'>'+esc(person(m.personId).name+' · '+m.direction+' · '+(rotation().flights?.find(f=>f.id===m.flightId)?.code||'Unassigned'))+'</label>').join('');
+      case 'outcome':return select('outcome','Passenger status',['Scheduled','Standby','No-show','Rescheduled'],item.outcome)+field('date','New rotation (Rescheduled)','', 'date');
+      case 'review':return check('zero','ยืนยันไม่มีค่าใช้จ่ายในรอบนี้');
+      case 'reopen':return field('reason','เหตุผล','','text','required');
+      case 'limits':return select('type','Service',serviceTypes)+select('currency','Currency',['THB','USD','SGD','EUR','GBP'])+field('amount','Threshold','','number','required step="0.01" min="0"')+
+        grid(['Service','Limit'],Object.entries(state().limits||{}).map(([key,v])=>[esc(key),esc(money(v,key.split(':')[1]))]));
+      case 'confirmImport':return item.preview+check('confirm','ยืนยันการนำเข้าตามรายการนี้');
       case 'import':return `<p>${esc(item.source)} · ${item.people.length} people · ${item.months.length} months</p>
         <p>HO and HI use the mapping in FVSB internal rules. Existing booking and audit records stay with their rotation.</p>
         <p>HarborFlow trial workspaces use fictional or de-identified records.</p>
-        ${field('revision','Revision date',item.revision,'date','required')}`;
+        ${field('revision','Revision date',item.revision,'date','required')}
+        ${select('mode','Import mode',{partial:'Partial · เฉพาะช่องที่มีข้อมูล',full:'Full · แทนที่ช่วงที่เลือก'})}
+        ${field('from','From',item.months[0]+'-01','date','required')}${field('to','To',iso(Date.UTC(...item.months.at(-1).split('-').map(Number),0)),'date','required')}
+        ${item.people.map((row,i)=>candidates(state(),row).length===1?'':select('match'+i,esc(row.name),emptyOption(rosterChoices(),'สร้างรายชื่อใหม่'))).join('')}`;
       case 'person':return field('name','Name',item.name,'text','required')+field('company','Company',item.company)+field('position','Position',item.position)+
+        [...(record.grant.personal?['phone']:[]),'airport','airline','hotel','pickup','preferences'].map(k=>field(k,k,item[k])).join('')+
         select('classification','Classification',personnelTypes,item.classification)+field('nationality','Nationality code',item.nationality)+note('notes','Operations remarks',item.notes)+
         field('offsignDelay','Individual off-signer travel delay (days)',item.offsignDelay ?? '','number','min="0" max="14"')+
         field('offsignReason','Travel exception reason',item.offsignReason,'text','maxlength="500"');
@@ -554,6 +714,10 @@ export function openFvsbOperations(section,targetDate='') {
         field('reference','Reference',item.reference)+select('contactId','External contact',contactChoices(),item.contactId)+
         select('status','Status',['Planned','Requested','Confirmed','Completed','Cancelled'],item.status)+
         field('cost','Cost',currencyInput((item.cost??0)/100),'number','min="0" step="0.01"')+select('currency','Currency',['THB','USD','SGD','EUR','GBP'],item.currency||'THB')+
+        field('pic','Booking PIC',item.pic||record.login)+field('estimate','Estimated cost',item.estimate==null?'':currencyInput(item.estimate/100),'number','min=0 step=0.01')+
+        field('approvalEvidence','Approval reference',item.approvalEvidence)+
+        '<details><summary>Group booking · Allocation</summary><div data-fv-members>'+members(item.rotationId,item)+'</div>'+
+        select('split','Allocation',['Equal','Custom','Shared'],item.split)+field('shares','Custom amounts · primary first, comma separated',item.shares?.map(x=>currencyInput(x.amount/100)).join(', '))+'</details>'+
         check('consolidated','Training costs consolidated',item.consolidated)+note('remarks','Remarks',item.remarks)+
         `<fieldset class="fv-book-details" data-booking-details>${bookingDetailsFields(item.type || 'Flight',item,movement(item.movementId))}</fieldset>`;
       case 'contact':return field('name','Name',item.name,'text','required')+field('organization','Organization',item.organization)+field('role','Role',item.role)+
@@ -577,7 +741,7 @@ export function openFvsbOperations(section,targetDate='') {
         select('status','Status',['Pending','Reconciled'],item.status)+note('remarks','Remarks',item.remarks);
       case 'policy':return note('policy','Internal policy JSON',JSON.stringify({...defaultPolicy,...state().policy},null,2));
       case 'grant':return field('login','GitHub login','','text','required')+field('confirmLogin','Confirm exact GitHub login','','text','required')+
-        select('role','Role',['viewer','coordinator','revoke'])+check('personal','Personal and permit documents')+
+        select('role','Role',['viewer','coordinator','finance','revoke'])+check('personal','Personal and permit documents')+
         check('medical','Medical documents')+check('finance','Reconciliation and finance');
       default:return '';
     }
@@ -662,13 +826,14 @@ export function openFvsbOperations(section,targetDate='') {
 
   function showForm(kind,item={}) {
     form={kind,item};
-    const lock=!editable() || ['task','booking','financial'].includes(kind) && item.id &&
+    const lock=item.restricted||(!editable()&&!(financeEditor()&&['financial','recurring-charge'].includes(kind))) || ['task','booking','financial'].includes(kind) && item.id &&
       state().rotations.find(r=>r.id===item.rotationId)?.phase==='Closed';
     dialog.innerHTML=kind==='task'?taskEditor(item,lock):`<form><div class="fv-bar"><h2 id="fv-dialog-title">${titles[kind]}</h2><button type="button" class="secondary" data-fv="close-dialog">Close</button></div>
       <fieldset class="fv-form">${formFields(kind,item)}</fieldset><div class="fv-notice fv-error" role="alert"></div>
       ${lock?'':kind==='email'?`<div class="fv-actions"><button class="primary" type="submit">บันทึกร่าง</button>
         ${button('ดาวน์โหลดร่าง .eml','download-draft')}</div>`:'<button class="primary" type="submit">Save</button>'}</form>`;
     if (!dialog.open) dialog.showModal();
+    if(kind==='import'||kind==='confirmImport')dialog.querySelector('[type=submit]').textContent=kind==='import'?'ดูผลต่าง':'Confirm Import';
     if (kind==='booking' && !item.id) suggestBooking();
   }
   async function command(action,input) {
@@ -679,7 +844,7 @@ export function openFvsbOperations(section,targetDate='') {
     try {
       const value=await api('fvsb.command',{}, {action:'fvsb.command',revision:record.revision,command:{action,input}});
       if (value.state) record=value;
-      if (action==='phase') Object.assign(timeline,{step:null,person:'',service:'',page:0});
+      if (action==='phase'||action==='fly') Object.assign(timeline,{step:null,person:'',service:'',page:0});
       if (action==='rotation') {rotationId=value.result.id;view='rotation';}
       if (action==='emergency') {view='documents';query='';statusFilter='';}
       if (action==='import') {
@@ -700,17 +865,42 @@ export function openFvsbOperations(section,targetDate='') {
   }
   dialog.addEventListener('submit',async(event)=>{
     event.preventDefault();
-    if (!form || saving || !editable()) return;
+    if (!form || saving || (!editable()&&!(financeEditor()&&['financial','recurring-charge'].includes(form.kind)))) return;
     const {kind,item}=form;
     const data=new FormData(event.target);
     const input=Object.fromEntries(data);
     if (item.id) input.id=item.id;
     if (item.rotationId && !input.rotationId) input.rotationId=item.rotationId;
     try {
-      if (kind==='import') return await command('import',{...item,revision:input.revision});
+      if(kind==='import'){
+        const payload={...item,revision:input.revision,from:input.from,to:input.to,mode:input.mode,confirmed:true,
+          people:item.people.map((row,i)=>({...row,crewId:input['match'+i]||row.crewId}))};
+        const after=applyFvsb(state(),{action:'import',input:payload},{now:new Date().toISOString(),id:()=>crypto.randomUUID(),actor:record.login}).state;
+        const diff=rosterDiff(state(),after);
+        const rows=[];
+        const rest=diff.added.slice();
+        const on=m=>after.rotations.find(r=>r.id===m.rotationId)?.date;
+        for(const m of diff.removed){
+          const i=rest.findIndex(x=>x.personId===m.personId&&x.direction===m.direction);
+          rows.push([i<0?'ถอน':'ย้ายวัน',esc(person(m.personId)?.name),on(m),i<0?'—':on(rest.splice(i,1)[0])]);
+        }
+        for(const m of rest)rows.push(['เพิ่ม',esc(after.people.find(p=>p.id===m.personId)?.name),'—',on(m)]);
+        const locked=state().rotations.filter(r=>r.date>=payload.from&&r.date<=payload.to&&(r.partial||['Executed','Reconciliation','Closed'].includes(r.phase)));
+        const preview='<div style="grid-column:1/-1">'+(locked.length?'<p>ข้ามรอบที่ล็อก · '+esc(locked.map(r=>r.date).join(', '))+'</p>':'')+'<p>'+esc(payload.mode+' · '+payload.from+' – '+payload.to)+' · คงเดิม '+diff.unchanged+'</p>'+
+          grid(['รายการ','ชื่อ','เดิม','ใหม่'],rows,'ไม่มีการเปลี่ยนรอบ')+'<h3>ตรวจสอบการจองเดิม · '+diff.affected.length+'</h3>'+
+          grid(['Service','Reference','Status'],diff.affected.map(b=>[esc(b.type),esc(b.number||b.reference),esc(b.status)]))+'</div>';
+        return showForm('confirmImport',{payload,preview});
+      }
+      if(kind==='confirmImport'){
+        if(!data.has('confirm'))throw Error('กรุณาตรวจรายการและยืนยัน');
+        return await command('import',item.payload);
+      }
+      if(kind==='heli')input.passengers=data.getAll('passengers');
+      if(kind==='review')input.zero=data.has('zero');
+      if(kind==='outcome')input.movementId=item.id;
       if (kind==='email') {
         const saved=await command('email-draft',{rotationId:item.rotationId,step:item.step,template:item.template,
-          movementId:item.movementId,bookingId:item.bookingId,...emailValues(input)});
+          movementId:item.movementId,bookingId:item.bookingId,sent:data.has('sent'),mailStatus:input.mailStatus,followUp:input.followUp,...emailValues(input)});
         if (saved) emailEdits.delete(draftKey(item));
         return;
       }
@@ -732,13 +922,18 @@ export function openFvsbOperations(section,targetDate='') {
       if (kind==='person') input.offsignDelay=input.offsignDelay===''?null:Number(input.offsignDelay);
       if (kind==='booking') {
         input.cost=minorUnits(input.cost);
+        input.estimate=input.estimate?minorUnits(input.estimate):undefined;
+        input.members=data.getAll('members');
+        if(input.type==='Flight')input.travellers=[input.movementId,...input.members].filter(Boolean).map(movementId=>({movementId,
+          option:input['option-'+movementId],pnr:input['pnr-'+movementId],travelCue:input['cue-'+movementId],fare:minorUnits(input['fare-'+movementId])}));
+        if(input.split==='Custom')input.custom=input.shares.split(',').map(x=>minorUnits(x.trim()));
         input.consolidated=data.has('consolidated');
-        input.details={checkIn:input.checkIn,checkOut:input.checkOut,payer:input.payer,transfer:data.has('transfer'),
+        input.details={dayUse:data.has('dayUse'),inTime:input.inTime,outTime:input.outTime,room:input.room,meal:input.meal,travelCue:input.travelCue,pnr:input.pnr,options:input.options,driver:input.driver,vehicle:input.vehicle,seats:Number(input.seats||1),transportCost:minorUnits(input.transportCost),checkIn:input.checkIn,checkOut:input.checkOut,payer:input.payer,transfer:data.has('transfer'),
           flightNo:input.flightNo,origin:input.origin,arrivalTime:input.arrivalTime,
           course:input.course,hotelCost:minorUnits(input.hotelCost),flightCost:minorUnits(input.flightCost),certificateId:input.certificateId,
           pickup:input.pickup,destination:input.destination};
       }
-      if (['financial','recurring-charge'].includes(kind)) input.amount=minorUnits(input.amount);
+      if (['limits','financial','recurring-charge'].includes(kind)) input.amount=minorUnits(input.amount);
       if (kind==='recurring') for (const k of ['year','month','day']) input[k]=Number(input[k]);
       if (kind==='document') {input.taskId=item.taskId||'';input.file=await fileBody(input.file);}
       await command(kind,input);
@@ -761,13 +956,18 @@ export function openFvsbOperations(section,targetDate='') {
         break;
       }
       case 'crew-filter':timeline.filter=id;renderBody();break;
+      case 'mail-reminder':{
+        const d=state().emailDrafts.find(d=>d.id===id);
+        if(d)openEmail(state().rotations.find(r=>r.id===d.rotationId),d.step,d.template,d.movementId,d.bookingId);
+        break;
+      }
       case 'compose-step': {
         const r=rotation();
         if (!r) break;
         const step=Number(id);
         const latest=lastDraft(r,step);
         if (target.dataset.mid || target.dataset.template) openEmail(r,step,target.dataset.template,target.dataset.mid);
-        else openEmail(r,step,latest?.template,latest?.movementId);
+        else openEmail(r,step,latest?.template,latest?.movementId,latest?.bookingId);
         break;
       }
       case 'download-draft': {
@@ -794,9 +994,19 @@ export function openFvsbOperations(section,targetDate='') {
         })();
         break;
       }
+      case 'heli':showForm('heli',{rotationId,...rotation().flights?.find(f=>f.id===id)});break;
+      case 'fly':if(window.confirm('ยืนยันว่าเที่ยวบินนี้เดินทางแล้ว?'))void command('fly',{id,rotationId});break;
+      case 'outcome':showForm('outcome',movement(id));break;
+      case 'reopen':case 'review':showForm(action,{rotationId:id});break;
+      case 'limits':showForm('limits');break;
+      case 'approve':void command('approve',{id});break;
+      case 'rooming':roomingList(id);break;
       case 'view': historyFor='';go(id);break;
       case 'week':week=plus(week,7*Number(id));renderBody();break;
-      case 'round-day':openDay(id);break;
+      case 'round-day':
+        openDay(id);
+        if(target.dataset.mid){Object.assign(timeline,{person:target.dataset.mid,step:4,page:0,filter:'all',service:''});renderBody();}
+        break;
       case 'round-bookings': {
         if (rotation()?.id!==id) break;
         form=null;
@@ -879,8 +1089,32 @@ export function openFvsbOperations(section,targetDate='') {
     query=event.target.value;renderBody();
     const search=find('[name="fv-search"]');search?.focus();search?.setSelectionRange(caret,caret);
   });
+  root.addEventListener('dragstart',event=>{
+    const row=event.target.closest('[data-passenger]');
+    if(row)event.dataTransfer.setData('application/x-fvsb-movement',row.dataset.passenger);
+  });
+  root.addEventListener('dragover',event=>{
+    if(event.target.closest('[data-flight]')&&event.dataTransfer.types.includes('application/x-fvsb-movement'))event.preventDefault();
+  });
+  root.addEventListener('drop',async event=>{
+    const flight=event.target.closest('[data-flight]')?.dataset.flight;
+    const mid=event.dataTransfer.getData('application/x-fvsb-movement');
+    const f=rotation()?.flights?.find(item=>item.id===flight);
+    if(!mid||!f||!editable()||movement(mid)?.rotationId!==rotationId)return;
+    event.preventDefault();
+    const passengers=state().movements.filter(m=>m.flightId===flight&&m.active).map(m=>m.id);
+    if(await command('heli',{...f,rotationId,passengers:[...passengers,mid]}))find('.fv-flights').open=true;
+  });
   root.addEventListener('change',async(event)=>{
     const element=event.target;
+    if(form?.kind==='booking'&&element.form){
+      queueMicrotask(()=>{
+        const values=new FormData(element.form);
+        const selected=[values.get('movementId'),...values.getAll('members')];
+        for(const row of dialog.querySelectorAll('[data-pax]'))row.hidden=!selected.includes(row.dataset.pax);
+      });
+    }
+    if(element.name==='fv-tools'&&element.value){historyFor='';go(element.value);return;}
     if (form?.kind==='email' && ['emailTemplate','emailMovement','emailBooking'].includes(element.name)) {
       const {item}=form;
       const data=Object.fromEntries(new FormData(element.form));
@@ -920,10 +1154,12 @@ export function openFvsbOperations(section,targetDate='') {
       element.form.elements.title.value=selected.title;
       element.form.elements.note.value=selected.note;
     } else if (form?.kind==='booking' && ['rotationId','movementId','type'].includes(element.name)) {
+      if(element.name==='rotationId')dialog.querySelector('[data-fv-members]').innerHTML=members(element.value,{});
       if (element.name==='rotationId') dialog.querySelector('[name="movementId"]').innerHTML=opts(movementChoices(element.value),'');
       const controls=element.form.elements;
       const fields=dialog.querySelector('[data-booking-details]');
       if (element.name==='type') fields.innerHTML=bookingDetailsFields(controls.type.value,form.item,movement(controls.movementId.value));
+      if(element.name==='rotationId'&&controls.type.value==='Flight')dialog.querySelector('[data-passenger-details]').innerHTML=passengerDetails(element.value,{});
       if (element.name!=='type' && controls.type.value==='Training' && controls.certificateId) {
         const selected=movement(controls.movementId.value);
         const choices=emptyOption(Object.fromEntries(state().documents.filter(d=>d.kind==='Training'&&selected?.personId===d.personId)
