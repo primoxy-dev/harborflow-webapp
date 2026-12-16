@@ -1,5 +1,5 @@
 import {candidates,rosterDiff,plannerNumbers,ordinal} from './lib/fvsb-planning.mjs';
-import {hotelDraft,formattedBody} from './lib/fvsb-hotel.mjs';
+import {hotelDraft,formattedBody,isHotel,hotelKey,hotelLabels} from './lib/fvsb-hotel.mjs';
 import {applyFvsb,mealPolicy} from './lib/fvsb-model.mjs';
 import {rotationTimeline} from './lib/fvsb-timeline.mjs';
 import {readFvsbSchedule} from './fpso-schedule.mjs';
@@ -230,6 +230,7 @@ export function openFvsbOperations(section,targetDate='') {
         const p=person(m.personId);
         if(p.classification!=='Crew')continue;
         const b=state().bookings.find(b=>b.type==='Hotel'&&b.status!=='Cancelled'&&(b.movementId===m.id||b.members?.includes(m.id)));
+        if(asRows&&b?.vendor&&hotelKey(b.vendor)!=='kantary')continue;
         const start=b?.details?.checkIn||plus(r.date,-1),end=b?.details?.checkOut||r.date;
         rows.push([rows.length,p.name,p.phone,p.company,start,end,(Date.parse(end)-Date.parse(start))/dayMs,r.date,b?.remarks]);
       }
@@ -602,6 +603,7 @@ export function openFvsbOperations(section,targetDate='') {
     if (type==='Flight') return '<div data-passenger-details>'+passengerDetails(item.rotationId,item)+'</div>'+field('travelCue','Travel Cue Ref',info.travelCue)+field('pnr','PNR',info.pnr)+note('options','Options · one line per passenger',info.options)+field('flightNo','Flight number',info.flightNo)+
       field('origin','From airport',info.origin)+field('destination','To airport',info.destination)+field('arrivalTime','Arrival time',info.arrivalTime,'time');
     if (type==='Hotel') return field('checkIn','Check-in',info.checkIn,'date')+field('checkOut','Check-out',info.checkOut,'date')+
+      field('purpose','Purpose เช่น visa & work permit',info.purpose)+field('departureFlight','Departure flight',info.departureFlight)+field('departureTime','Flight time',info.departureTime,'time')+field('shuttleTime','Hotel shuttle',info.shuttleTime,'time')+
       check('dayUse','Day Use',info.dayUse)+field('inTime','Arrival',info.inTime,'time')+field('outTime','Departure',info.outTime,'time')+field('room','Room type',info.room)+field('meal','Meals',info.meal)+field('payer','Room charge payer',info.payer)+check('transfer','Airport transfer confirmed',info.transfer);
     if (type==='Training') return field('transportCost','Transfer cost',currencyInput((info.transportCost||0)/100),'number','min="0" step="0.01"')+field('course','Course name',info.course)+
       field('hotelCost','Training hotel cost',currencyInput((info.hotelCost || 0)/100),'number','min="0" step="0.01"')+
@@ -621,10 +623,13 @@ export function openFvsbOperations(section,targetDate='') {
     const recommended=emailTemplatesByStep[step];
     template=template || recommended[0];
     const available=state().movements.filter(m=>m.rotationId===r.id && m.active);
-    const crew=available.find(m=>m.id===movementId);
+    const hotel=isHotel(template);
+    const hotelId=template.startsWith('hotel-')?template.slice(6):'';
+    const matches=m=>hotelId==='kantary'?m.direction===state().policy.hoDirection&&person(m.personId)?.classification==='Crew':!hotelId||m.direction===state().policy.hiDirection;
+    const crew=available.find(m=>m.id===movementId&&matches(m));
     const drafts=(state().emailDrafts || []).filter(d=>d.rotationId===r.id && d.step===step && d.template===template);
     const saved=!fresh&&drafts.find(d=>d.movementId===(crew?.id || '')&&(selectFlight===undefined||d.bookingId===selectFlight));
-    const flights=state().bookings.filter(b=>b.rotationId===r.id && (b.movementId===(crew?.id || '')||b.members?.includes(crew?.id)) && b.type===(template==='hotel'?'Hotel':'Flight') && b.status!=='Cancelled');
+    const flights=state().bookings.filter(b=>b.rotationId===r.id && (b.movementId===(crew?.id || '')||b.members?.includes(crew?.id)) && b.type===(hotel?'Hotel':'Flight') && b.status!=='Cancelled'&&(!hotelId||hotelKey(b.vendor)===hotelId));
     const flight=flights.find(b=>b.id===(selectFlight ?? saved?.bookingId)) ||
       (selectFlight===undefined && !saved && flights.length===1?flights[0]:null);
     const scope={rotationId:r.id,step,template,movementId:crew?.id || '',bookingId:flight?.id || ''};
@@ -632,12 +637,16 @@ export function openFvsbOperations(section,targetDate='') {
       composeRotationEmail({template,rotationDate:r.date,movement:crew,person:person(crew?.personId),flight,contacts:state().contacts,
         roster:template==='vessel-brief'||template==='rotation-plan'?available.map(m=>({name:person(m.personId)?.name,direction:m.direction,
           flights:state().bookings.filter(b=>b.movementId===m.id && b.type==='Flight' && ['Confirmed','Completed'].includes(b.status))})):[]});
-    if(template==='hotel'&&crew&&!saved&&!emailEdits.has(draftKey(scope))){
-      const guest=person(crew.personId);
-      const monthly=guest.classification==='Crew'&&crew.direction===state().policy.hoDirection;
+    if(hotel&&!saved&&(fresh||!emailEdits.has(draftKey(scope)))){
+      const guest=person(crew?.personId);
+      const monthly=hotelId?hotelId==='kantary':guest?.classification==='Crew'&&crew?.direction===state().policy.hoDirection;
+      const key=hotelId||(monthly?'kantary':hotelKey(flight?.vendor));
+      const related=state().bookings.filter(b=>crew&&b.rotationId===r.id&&(b.movementId===crew.id||b.members?.includes(crew.id))&&['Confirmed','Completed'].includes(b.status));
+      const link=(type,on)=>{const list=related.filter(b=>b.type===type&&b.date===on);return list.length===1?list[0]:null;};
       const hotelContact=state().contacts.find(c=>c.id===flight?.contactId)||state().contacts.find(c=>monthly?c.workflowRole==='hotel':flight?.vendor&&c.organization===flight.vendor);
-      Object.assign(draft,hotelDraft({booking:flight,guest,monthly:monthly?roomingList(r.date.slice(0,7),true):null,month:r.date.slice(0,7),
-        contact:hotelContact,policy:mealPolicy(state().policy,crew,guest)}));
+      if(key||flight)Object.assign(draft,hotelDraft({booking:flight,guest,monthly:monthly?roomingList(r.date.slice(0,7),true):null,month:r.date.slice(0,7),
+        contact:hotelContact,policy:crew?mealPolicy(state().policy,crew,guest):null,profiles:state().hotelProfiles?.[0]?.profiles,key,
+        flight:link('Flight',flight?.details?.checkOut),transfer:link('Transportation',flight?.details?.checkOut)}));
     }
     if(template==='flight-request'&&flight&&!saved&&!emailEdits.has(draftKey(scope))){
       const seq=plannerNumbers(state()).get(r.id);
@@ -659,9 +668,11 @@ export function openFvsbOperations(section,targetDate='') {
     find('.fv-round-title')?.scrollIntoView({block:'nearest'});
   }
   function composePanel(item,g){
+    const hotel=isHotel(item.template);
+    const hotelId=item.template.startsWith('hotel-')?item.template.slice(6):'';
     const d=item.draft, required=emailTemplates[item.template].files||[];
     const files=mailFiles.get(draftKey(item))||{};
-    const crew=state().movements.filter(m=>m.rotationId===item.rotationId&&m.active);
+    const crew=state().movements.filter(m=>m.rotationId===item.rotationId&&m.active&&(!hotelId||(hotelId==='kantary'?m.direction===state().policy.hoDirection&&person(m.personId)?.classification==='Crew':m.direction===state().policy.hiDirection)));
     const templates=(state().mailTemplates||[]).filter(t=>t.template===item.template);
     const tools=[['B','**','ตัวหนา'],['I','__','ตัวเอียง'],['U','~~','ขีดเส้นใต้'],['• ≡','list','รายการ'],['1 ≡','number','ลำดับเลข'],['Tₓ','clear','ล้างรูปแบบ'],['↶','undo','ย้อนกลับ'],['↷','redo','ทำซ้ำ']];
     const input=(key,label,extra='')=>`<div class="fv-address fv-${key}" ${key==='bcc'&&!d.bcc?'hidden':''}><label for="fv-letter-${key}">${label}</label><input id="fv-letter-${key}" name="${key}" value="${esc(d[key])}" maxlength="${key==='subject'?200:2000}">${extra}</div>`;
@@ -669,9 +680,12 @@ export function openFvsbOperations(section,targetDate='') {
       <div class="fv-bar fv-letter-title"><h2>${mailIcon} ${item.step+1}. ${esc(g.short)}</h2><div class="fv-actions"><small data-mail-state>${emailEdits.has(draftKey(item))?'ยังไม่บันทึก':d.updatedAt?'บันทึกแล้ว':'ร่างใหม่'}</small>${button('บันทึกแม่แบบ','save-template')}</div></div>
       <div class="fv-letter-choices">
       ${select('emailTemplate','แม่แบบอีเมล',Object.fromEntries(item.recommended.map(id=>[id,emailTemplates[id].label])),item.template)}
-      ${select('emailMovement','ลูกเรือ / Crew',{'':'ทั้งรอบ',...Object.fromEntries(crew.map(m=>[m.id,person(m.personId)?.name+' · '+(m.direction===state().policy.hoDirection?'HO':'HI')]))},item.movementId)}
+      ${select('emailMovement','ลูกเรือ / Crew',{'':hotelId==='kantary'?'HO ทั้งเดือน':hotelId?'เลือกลูกเรือ HI':'ทั้งรอบ',...Object.fromEntries(crew.map(m=>[m.id,person(m.personId)?.name+' · '+(m.direction===state().policy.hoDirection?'HO':'HI')]))},item.movementId)}
       ${select('source','ใช้ข้อความจาก',{'':'HarborFlow',...Object.fromEntries(templates.map(t=>[t.id,t.subject]))},item.source)}
-      ${item.flights.length?select('emailBooking',item.template==='hotel'?'โรงแรม':'เที่ยวบิน',emptyOption(Object.fromEntries(item.flights.map(b=>[b.id,[b.date,b.vendor,b.details?.flightNo,b.time,b.status].filter(Boolean).join(' · ')])),'ไม่เลือกการจอง'),item.bookingId):''}</div>
+      ${item.flights.length?select('emailBooking',hotel?'โรงแรม':'เที่ยวบิน',emptyOption(Object.fromEntries(item.flights.map(b=>[b.id,[b.date,b.vendor,b.details?.flightNo,b.time,b.status].filter(Boolean).join(' · ')])),'ไม่เลือกการจอง'),item.bookingId):''}</div>
+      ${hotel?`<div class="fv-hotel-bar"><span>${hotelLabels[hotelId]||'ใช้โรงแรมจากรายการจอง'}</span>
+        <label>${state().hotelProfiles?.length?'แก้ไขข้อมูลโรงแรม':'นำเข้าผู้รับและข้อมูลออกบิล'}<input type="file" name="hotelProfiles" accept=".json"></label>
+        ${button(item.editText?'ดูตัวอย่าง':'แก้ไขข้อความ','hotel-text')}</div>`:''}
       ${item.changed?chip('การจองเปลี่ยนแล้ว กรุณาทบทวนร่างเดิม','wait'):''}
       ${input('to','To',button('Contacts','contacts-picker')+button('Bcc','bcc'))}${input('cc','Cc')}${input('bcc','Bcc')}${input('subject','Subject')}
       <div class="fv-mail-tools">${tools.map(([label,id,title])=>`<button type="button" title="${title}" aria-label="${title}" data-fv="format" data-id="${id}">${label}</button>`).join('')}
@@ -680,11 +694,12 @@ export function openFvsbOperations(section,targetDate='') {
       ${select('mailStatus','สถานะ',['Draft','Waiting for Reply','Confirmed'],d.mailStatus)}
       ${field('followUp','ติดตาม',d.followUp,'date')}${check('sent','ส่งแล้วใน Outlook · ล็อกเลขรอบ',d.sent)}
       ${item.previous.slice().reverse().map(h=>'<details><summary>'+esc((h.sentAt||h.updatedAt)+' · '+(h.mailStatus||'Draft'))+'</summary><pre>'+esc([h.to,h.cc,h.subject,h.body].join('\n'))+'</pre></details>').join('')}</div></details></div>
-      <textarea aria-label="Body" name="body" maxlength="12000">${esc(d.body)}</textarea>
+      ${hotel&&!item.editText?`<div class="fv-hotel-body" tabindex="0">${mailMarkup(d.body)}</div>`:`<textarea aria-label="Body" name="body" maxlength="12000">${esc(d.body)}</textarea>`}
       <div class="fv-bar fv-letter-bottom"><small>${Object.keys(files).length} attachments · ${esc(person(movement(item.movementId)?.personId)?.name||'ทั้งรอบ')} ${Object.entries(files).map(([key,file])=>button(file.name+' ×','remove-file',key)).join('')}</small>
       <div class="fv-actions">${button('Save draft','save-letter')}${button('ตรวจสอบอีเมล →','review-letter','',true)}</div></div>
     </form>`;
   }
+  const mailMarkup=text=>formattedBody(text).split('<body')[1].replace(/^[^>]+>/,'').split('</body>')[0];
   function mailDialog(title,content){
     form=null;
     dialog.innerHTML='<div class="fv-bar"><h2 id="fv-dialog-title">'+esc(title)+'</h2>'+button('ปิด','close-dialog')+'</div><div class="fv-mail-list">'+content+'</div><p role="alert" class="fv-error"></p>';
@@ -727,7 +742,7 @@ export function openFvsbOperations(section,targetDate='') {
         ${field('from','From',item.months[0]+'-01','date','required')}${field('to','To',iso(Date.UTC(...item.months.at(-1).split('-').map(Number),0)),'date','required')}
         ${item.people.map((row,i)=>candidates(state(),row).length===1?'':select('match'+i,esc(row.name),emptyOption(rosterChoices(),'สร้างรายชื่อใหม่'))).join('')}`;
       case 'person':return field('name','Name',item.name,'text','required')+field('company','Company',item.company)+field('position','Position',item.position)+
-        [...(record.grant.personal?['phone']:[]),'airport','airline','hotel','pickup','preferences'].map(k=>field(k,k,item[k])).join('')+
+        [...(record.grant.personal?['phone','email']:[]),'airport','airline','hotel','pickup','preferences'].map(k=>field(k,k,item[k])).join('')+
         select('classification','Classification',personnelTypes,item.classification)+field('nationality','Nationality code',item.nationality)+note('notes','Operations remarks',item.notes)+
         field('offsignDelay','Individual off-signer travel delay (days)',item.offsignDelay ?? '','number','min="0" max="14"')+
         field('offsignReason','Travel exception reason',item.offsignReason,'text','maxlength="500"');
@@ -964,7 +979,7 @@ export function openFvsbOperations(section,targetDate='') {
           option:input['option-'+movementId],pnr:input['pnr-'+movementId],travelCue:input['cue-'+movementId],fare:minorUnits(input['fare-'+movementId])}));
         if(input.split==='Custom')input.custom=input.shares.split(',').map(x=>minorUnits(x.trim()));
         input.consolidated=data.has('consolidated');
-        input.details={dayUse:data.has('dayUse'),inTime:input.inTime,outTime:input.outTime,room:input.room,meal:input.meal,travelCue:input.travelCue,pnr:input.pnr,options:input.options,driver:input.driver,vehicle:input.vehicle,seats:Number(input.seats||1),transportCost:minorUnits(input.transportCost),checkIn:input.checkIn,checkOut:input.checkOut,payer:input.payer,transfer:data.has('transfer'),
+        input.details={purpose:input.purpose,departureFlight:input.departureFlight,departureTime:input.departureTime,shuttleTime:input.shuttleTime,dayUse:data.has('dayUse'),inTime:input.inTime,outTime:input.outTime,room:input.room,meal:input.meal,travelCue:input.travelCue,pnr:input.pnr,options:input.options,driver:input.driver,vehicle:input.vehicle,seats:Number(input.seats||1),transportCost:minorUnits(input.transportCost),checkIn:input.checkIn,checkOut:input.checkOut,payer:input.payer,transfer:data.has('transfer'),
           flightNo:input.flightNo,origin:input.origin,arrivalTime:input.arrivalTime,
           course:input.course,hotelCost:minorUnits(input.hotelCost),flightCost:minorUnits(input.flightCost),certificateId:input.certificateId,
           pickup:input.pickup,destination:input.destination};
@@ -1032,6 +1047,7 @@ export function openFvsbOperations(section,targetDate='') {
         dialog.close();break;
       }
       case 'remove-file':delete mailFiles.get(draftKey(composer))[id];renderBody();break;
+      case 'hotel-text':composer.editText=!composer.editText;renderBody();break;
       case 'format':{
         const el=find('.fv-letter textarea'),start=el.selectionStart,end=el.selectionEnd,selected=el.value.slice(start,end);
         const value=id==='list'?selected.split('\n').map(line=>'• '+line).join('\n'):id==='number'?selected.split('\n').map((line,i)=>(i+1)+'. '+line).join('\n'):id==='clear'?selected.replace(/\*\*|__|~~/g,''):id+selected+id;
@@ -1054,7 +1070,7 @@ export function openFvsbOperations(section,targetDate='') {
       }
       case 'review-letter':{
         const d=composer.draft;
-        mailDialog('ตรวจสอบอีเมล','<p>To　'+esc(d.to)+'</p><p>Cc　'+esc(d.cc)+'</p>'+(d.bcc?'<p>Bcc　'+esc(d.bcc)+'</p>':'')+'<strong>'+esc(d.subject)+'</strong><div class="fv-review">'+formattedBody(d.body).split('<body')[1].replace(/^[^>]+>/,'').split('</body>')[0]+'</div><small>เปิดไฟล์ใน Outlook เพื่อตรวจทานและส่ง</small>'+button('ดาวน์โหลดร่าง .eml','download-draft','',true));break;
+        mailDialog('ตรวจสอบอีเมล','<p>To　'+esc(d.to)+'</p><p>Cc　'+esc(d.cc)+'</p>'+(d.bcc?'<p>Bcc　'+esc(d.bcc)+'</p>':'')+'<strong>'+esc(d.subject)+'</strong><div class="fv-review">'+mailMarkup(d.body)+'</div><small>เปิดไฟล์ใน Outlook เพื่อตรวจทานและส่ง</small>'+button('ดาวน์โหลดร่าง .eml','download-draft','',true));break;
       }
       case 'download-draft': {
         if (!composer || !editable()) break;
@@ -1066,6 +1082,12 @@ export function openFvsbOperations(section,targetDate='') {
           notice.textContent='เลือกลูกเรือให้ตรงกับทิศทางของเทมเพลต';break;
         }
         if (definition.files?.length && !record.grant.personal) break;
+        if(isHotel(item.template)&&values.body.includes('No.\t')&&!values.body.match(/^\d+\t/m)){
+          notice.textContent='ไม่มีรายชื่อใน Rooming List เดือนนี้';break;
+        }
+        if(isHotel(item.template)&&/\[[^\]\n]+\]/.test(values.body+' '+values.subject)){
+          notice.textContent='กรุณากรอกข้อมูลในวงเล็บ [ ] ให้ครบก่อนดาวน์โหลด';break;
+        }
         void (async()=>{
           target.disabled=true;
           try {
@@ -1204,12 +1226,27 @@ export function openFvsbOperations(section,targetDate='') {
     if(element.closest('.fv-letter')&&composer) {
       const item=composer;
       const data=Object.fromEntries(new FormData(element.form));
+      if(element.name==='hotelProfiles'){
+        const file=element.files[0];
+        if(!file)return;
+        try {
+          if(file.size>32000)throw Error('ไฟล์ข้อมูลโรงแรมใหญ่เกินกำหนด');
+          const profiles=JSON.parse(await file.text());
+          if((state().hotelProfiles?.length||emailEdits.has(draftKey(item)))&&!window.confirm('แทนที่ข้อมูลโรงแรมส่วนตัวและสร้างข้อความใหม่สำหรับร่างนี้หรือไม่?'))return;
+          if(await command('hotel-profiles',{profiles})){
+            emailEdits.delete(draftKey(item));
+            openEmail(rotation(),item.step,item.template,item.movementId,item.bookingId,true);
+          }
+        }catch{say('ตรวจสอบไฟล์ข้อมูลโรงแรม JSON',true);}
+        return;
+      }
       if(['emailTemplate','emailMovement','emailBooking'].includes(element.name)){
         openEmail(item.r,item.step,data.emailTemplate,data.emailMovement,element.name==='emailBooking'?data.emailBooking:undefined);
         find('[name="'+element.name+'"]')?.focus();
       }else if(element.name==='source'){
         const saved=(state().mailTemplates||[]).find(t=>t.id===element.value);
         if(saved) {
+          if(isHotel(item.template)&&!window.confirm('แม่แบบส่วนตัวอาจมีชื่อผู้เข้าพัก วันที่ และผู้รับเดิม กรุณาตรวจสอบก่อนใช้ ต้องการแทนที่ร่างนี้หรือไม่?')){element.value=item.source||'';return;}
           Object.assign(item.draft,emailValues(saved));
           item.source=saved.id;emailEdits.set(draftKey(item),{...item.draft});renderBody();
         }else{

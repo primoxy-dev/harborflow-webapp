@@ -152,3 +152,22 @@ test('formatting, hidden copy and optional PDF export keep HTML escaped',async()
   assert.match(email,/Content-Type: application\/pdf/);
   assert.match(formattedBody('**hello** <script>'),/<b>hello<\/b> &lt;script&gt;/);
 });
+
+test('Kantary HO uses offshore month and converts adjacent-month check-in to short format',()=>{
+  const d=hotelDraft({key:'kantary',month:'2026-12',monthly:[['No.','Name','Telephone','Company Name','Check-in','Check-out','Total night','Offshore Trip','Remark'],[1,'Demo','','FVSB','2026-11-30','2026-12-01',1,'2026-12-01','']],profiles:{kantary:{payer:'Fixture Co',meal:'THB 1,000.-'}}});
+  assert.match(d.subject,/December 2026/);
+  assert.match(d.body,/30-Nov-26\t01-Dec-26/);
+  assert.match(formattedBody(d.body),/#c00000/);
+  assert.match(formattedBody(d.body),/charge to Fixture Co/);
+});
+test('outbound hotel recipients and room instructions use the selected movement',async()=>{
+  const profiles={western:{to:'hotel@example.org',cc:'desk@example.org; office@example.org'},billing:{company:'Demo',tax:'123',delivery:'Example'}};
+  const d=hotelDraft({key:'western',profiles,guest:{name:'Guest',email:'crew@example.org'},policy:{limit:100000},booking:{details:{checkIn:'2026-12-15',checkOut:'2026-12-16',shuttleTime:'05:00',departureFlight:'FD3148',departureTime:'07:25'}}});
+  assert.equal(d.cc,'desk@example.org; crew@example.org; office@example.org');
+  assert.match(d.subject,/15 - 16 Dec'26/);
+  assert.match(d.body,/FD3148 @ 0725 hrs/);
+  assert.match(d.body,/0500 hrs/);
+  assert.match(d.body,/1,000/);
+  assert.match(formattedBody(d.body),/color:#ff0000;background-color:#ffff00/);
+  assert.match(await exportRotationEmail('hotel-western',d,{}),/multipart\/alternative/);
+});
