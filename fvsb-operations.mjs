@@ -1,7 +1,7 @@
 import {candidates,rosterDiff,plannerNumbers,ordinal} from './lib/fvsb-planning.mjs';
 import {hotelDraft,formattedBody,isHotel,hotelKey,hotelLabels} from './lib/fvsb-hotel.mjs';
 import {applyFvsb,mealPolicy} from './lib/fvsb-model.mjs';
-import {checkProgress,individualServices,routeText,passengerTicket} from './lib/fvsb-service-flow.mjs';
+import {parseFlightLine,checkProgress,individualServices,routeText,passengerTicket} from './lib/fvsb-service-flow.mjs';
 import {rotationTimeline} from './lib/fvsb-timeline.mjs';
 import {readFvsbSchedule} from './fpso-schedule.mjs';
 import {actionsRequired,flightPlan,flightWarnings,hotelPolicy,defaultPolicy,readiness,statuses,movementTypes,personnelTypes,serviceTypes,phases,flowForRotation,customChecklist} from './lib/fvsb-model.mjs';
@@ -963,7 +963,10 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         <fieldset><legend>Individual exceptions</legend>${serviceTypes.map(t=>check('skip',t,item.exceptions?.skipServices?.includes(t)).replace('name="skip"','name="skip" value="'+t+'"')).join('')}</fieldset>`+
         field('travelDate','Exception travel date',item.exceptions?.travelDate,'date')+field('departureAfter','Exception earliest departure',item.exceptions?.departureAfter,'time')+
         note('reason','Exception reason',item.exceptions?.reason)+check('active','Active in the round',item.active!==false);
-      case 'booking':return select('rotationId','Rotation',roundChoices(),item.rotationId)+
+      case 'booking':return '<div class="fq-wrap"><div data-book-person></div><div class="fq-grid" data-quick></div>'+
+        '<details class="fq-route" hidden><summary>เส้นทางและเวลา <span data-route-text></span></summary><div class="fq-grid" data-route-fields></div></details>'+
+        '<details class="fq-more"><summary>รายละเอียดการจองและค่าใช้จ่าย</summary><div class="fq-grid" data-advanced>'+
+        select('rotationId','Rotation',roundChoices(),item.rotationId)+
         select('movementId','Movement',movementChoices(item.rotationId),item.movementId)+select('type','Service',serviceTypes,item.type)+
         field('date','Service date',item.date||state().rotations.find(r=>r.id===item.rotationId)?.date||today,'date','required')+field('time','Time',item.time,'time')+
         field('vendor','Vendor',item.vendor,'text','list="fv-hotel-options"')+
@@ -976,7 +979,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         '<details><summary>Group booking · Allocation</summary><div data-fv-members>'+members(item.rotationId,item)+'</div>'+
         select('split','Allocation',['Equal','Custom','Shared'],item.split)+field('shares','Custom amounts · primary first, comma separated',item.shares?.map(x=>currencyInput(x.amount/100)).join(', '))+'</details>'+
         check('consolidated','Training costs consolidated',item.consolidated)+note('remarks','Remarks',item.remarks)+
-        `<fieldset class="fv-book-details" data-booking-details>${bookingDetailsFields(item.type || 'Flight',item,movement(item.movementId))}</fieldset>`;
+        `<fieldset class="fv-book-details" data-booking-details>${bookingDetailsFields(item.type || 'Flight',item,movement(item.movementId))}</fieldset></div></details></div>`;
       case 'contact':return field('name','Name',item.name,'text','required')+field('organization','Organization',item.organization)+field('role','Role',item.role)+
         select('workflowRole','Workflow contact',emptyOption(workflowContacts,'No default workflow'),item.workflowRole)+
         field('email','Email',item.email,'email')+field('phone','Phone',item.phone,'tel')+note('remarks','Remarks',item.remarks);
@@ -1001,6 +1004,92 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         select('role','Role',['viewer','coordinator','finance','revoke'])+check('personal','Personal and permit documents')+
         check('medical','Medical documents')+check('finance','Reconciliation and finance');
       default:return '';
+    }
+  }
+  function arrangeBooking(){
+    const f=dialog.querySelector('form'),c=f.elements;
+    const type=c.type.value, mid=c.movementId.value, m=movement(mid);
+    const quick=f.querySelector('[data-quick]'),route=f.querySelector('[data-route-fields]');
+    const title=f.querySelector('#fv-dialog-title');
+    title.textContent=({Flight:'Flight Booking',Hotel:'Hotel Booking',Transportation:'Transportation',Training:'Training',Medical:'Medical'})[type]||type;
+    const name=m?person(m.personId)?.name:'ทั้งรอบ';
+    const round=state().rotations.find(r=>r.id===c.rotationId.value);
+    f.querySelector('[data-book-person]').textContent=[name,m?(m.direction===state().policy.hoDirection?'HO':'HI'):'',round?.date].filter(Boolean).join(' · ');
+    const fields={
+      Flight:['flightNo','pnr','travelCue'],
+      Hotel:['vendor','checkIn','checkOut','reference'],
+      Transportation:['time','pickup','destination','driver'],
+      Training:['course','vendor','reference','consolidated'],
+      Medical:['vendor','time','reference']
+    };
+    const labels={date:'วันที่ใช้บริการ',status:'สถานะ',vendor:'ผู้ให้บริการ',reference:'เลขอ้างอิง',flightNo:'เลขเที่ยวบิน',origin:'ต้นทาง',destination:'ปลายทาง',arrivalTime:'เวลาถึง',time:'เวลา',airline:'สายการบิน',pickup:'จุดรับ',driver:'คนขับ / โทรศัพท์',course:'หลักสูตร',consolidated:'รวมค่าใช้จ่ายแล้ว'};
+    if(type==='Flight')Object.assign(labels,{date:'วันเดินทาง',time:'เวลาออก'});
+    if(type==='Hotel')Object.assign(labels,{vendor:'โรงแรม',date:'วันที่จองบริการ'});
+    if(type==='Training')labels.reference=state().policy.trainingReferenceContact+' Ref';
+    const place=(container,key)=>{
+      const input=c.namedItem(key),label=input?.closest('label');
+      if(!label)return;
+      if(labels[key])for(const node of label.childNodes)if(node.nodeType===3)node.textContent=labels[key];
+      label.classList.toggle('fq-wide',key==='flightNo'||key==='vendor'||key==='course');
+      container.append(label);
+    };
+    if(!form.item.id&&!form.item.movementId)for(const key of ['rotationId','movementId','type'])place(quick,key);
+    for(const key of ['date','status',...(fields[type]||['vendor','reference'])])place(quick,key);
+    c.consolidated.closest('label').hidden=type!=='Training';
+    route.parentElement.hidden=type!=='Flight';
+    if(type==='Flight'){
+      for(const key of ['origin','destination','time','arrivalTime','airline'])place(route,key);
+      c.flightNo.placeholder='FD3523 หรือวาง FD3523 BFV DMK 0830 0925';
+      c.flightNo.onpaste=event=>{
+        const parsed=parseFlightLine(event.clipboardData?.getData('text'));
+        if(!parsed)return;
+        event.preventDefault();
+        for(const [key,value] of Object.entries(parsed)){
+          c[key].value=value;c[key].dataset.edited='true';
+        }
+        route.parentElement.open=true;
+        bookingRoute(f);
+      };
+      bookingRoute(f);
+    }
+    if(form.item.id){
+      for(const key of ['rotationId','type']){
+        const input=c[key];
+        for(const option of input.options)option.disabled=!option.selected;
+      }
+    }
+    if(!form.item.id){
+      suggestBooking();
+      if(type==='Hotel'&&m&&m.direction===state().policy.hoDirection){
+        if(!c.checkIn.dataset.edited)c.checkIn.value=plus(round.date,-1);
+        if(!c.checkOut.dataset.edited)c.checkOut.value=round.date;
+      }
+      if(type==='Flight'){
+        if(!c.vendor.value&&!c.vendor.dataset.edited)c.vendor.value='Travel Cue';
+        for(const key of ['origin','destination'])if(!c[key].dataset.edited)c[key].value='';
+        bookingRoute(f);
+        if(m&&record.grant.personal){
+          const input=m.direction===state().policy.hoDirection?c.origin:c.destination;
+          api('fvsb.airport',{id:mid}).then(({airport})=>{
+            if(!input.isConnected||c.movementId.value!==mid||input.dataset.edited||input.value)return;
+            const code=String(airport||'').trim().toUpperCase();
+            if(/^[A-Z]{3}$/.test(code)){input.value=code;bookingRoute(f);}
+          }).catch(()=>{});
+        }
+      }
+    }
+  }
+  function bookingRoute(f){
+    const c=f.elements;
+    if(c.type.value!=='Flight')return;
+    f.querySelector('[data-route-text]').textContent=[c.origin.value||'ต้นทาง',c.time.value,'→',c.destination.value||'ปลายทาง',c.arrivalTime.value].filter(Boolean).join(' ');
+  }
+  function restoreBookingFields(f){
+    const more=f.querySelector('[data-advanced]'),specific=f.querySelector('[data-booking-details]');
+    for(const label of f.querySelectorAll('[data-quick]>label,[data-route-fields]>label')){
+      const key=label.querySelector('input,select').name;
+      const shared=['rotationId','movementId','type','date','status','time','vendor','reference','consolidated'].includes(key);
+      (shared?more:specific).append(label);
     }
   }
   function suggestBooking() {
@@ -1090,7 +1179,12 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       ${lock?'':'<button class="primary" type="submit">Save</button>'}</form>`;
     if (!dialog.open) dialog.showModal();
     if(kind==='import'||kind==='confirmImport')dialog.querySelector('[type=submit]').textContent=kind==='import'?'ดูผลต่าง':'Confirm Import';
-    if (kind==='booking' && !item.id) suggestBooking();
+    if(kind==='booking'){
+      arrangeBooking();
+      dialog.querySelector('[type=submit]')?.replaceChildren('บันทึกการจอง');
+      if(lock)dialog.querySelector('fieldset').disabled=true;
+      dialog.scrollTop=0;
+    }
   }
   async function command(action,input) {
     if (saving) return false;
@@ -1125,6 +1219,12 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       return false;
     } finally {saving=false;if(letter)letter.inert=false;if (submit?.isConnected) submit.disabled=false;}
   }
+  dialog.addEventListener('invalid',event=>{
+    if(form?.kind!=='booking')return;
+    for(let node=event.target.parentElement;node&&node!==dialog;node=node.parentElement){
+      if(node.tagName==='DETAILS')node.open=true;
+    }
+  },true);
   dialog.addEventListener('submit',async(event)=>{
     event.preventDefault();
     if (!form || saving || (!editable()&&!(financeEditor()&&['financial','recurring-charge'].includes(form.kind)))) return;
@@ -1420,8 +1520,9 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     }
   });
   root.addEventListener('input',event=>{
-    if (form?.kind==='booking' && event.target.closest('dialog') && ['date','time','vendor','payer','contactId'].includes(event.target.name)) {
+    if (form?.kind==='booking' && event.target.closest('dialog') && ['date','time','vendor','payer','contactId','checkIn','checkOut','origin','destination','arrivalTime'].includes(event.target.name)) {
       event.target.dataset.edited='true';
+      bookingRoute(event.target.form);
     }
     if (event.target.name!=='fv-search') return;
     const caret=event.target.selectionStart;
@@ -1452,7 +1553,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       if(row){hotelChoice.set(row.m.id,element.value);renderBody();}
       return;
     }
-    if(form?.kind==='booking'&&element.form){
+    if(form?.kind==='booking'&&element.form&&dialog.contains(element)){
       queueMicrotask(()=>{
         const values=new FormData(element.form);
         const selected=[values.get('movementId'),...values.getAll('members')];
@@ -1544,12 +1645,13 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       const selected=flowForRotation(form.item)[Number(element.value)];
       element.form.elements.title.value=selected.title;
       element.form.elements.note.value=selected.note;
-    } else if (form?.kind==='booking' && ['rotationId','movementId','type'].includes(element.name)) {
+    } else if (form?.kind==='booking' && dialog.contains(element)&&['rotationId','movementId','type'].includes(element.name)) {
+      restoreBookingFields(element.form);
       if(element.name==='rotationId')dialog.querySelector('[data-fv-members]').innerHTML=members(element.value,{});
       if (element.name==='rotationId') dialog.querySelector('[name="movementId"]').innerHTML=opts(movementChoices(element.value),'');
       const controls=element.form.elements;
       const fields=dialog.querySelector('[data-booking-details]');
-      if (element.name==='type') fields.innerHTML=bookingDetailsFields(controls.type.value,form.item,movement(controls.movementId.value));
+      if (element.name==='type') fields.innerHTML=bookingDetailsFields(controls.type.value,{...form.item,rotationId:controls.rotationId.value,movementId:controls.movementId.value},movement(controls.movementId.value));
       if(element.name==='rotationId'&&controls.type.value==='Flight')dialog.querySelector('[data-passenger-details]').innerHTML=passengerDetails(element.value,{});
       if (element.name!=='type' && controls.type.value==='Training' && controls.certificateId) {
         const selected=movement(controls.movementId.value);
@@ -1557,7 +1659,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
           .map(d=>[d.id,d.label+(d.expiry?' · expires '+d.expiry:'')])),'No certificate');
         controls.certificateId.innerHTML=opts(choices,controls.certificateId.value);
       }
-      if (!form.item.id) suggestBooking();
+      arrangeBooking();
     }
   });
   booted.set(section,load);

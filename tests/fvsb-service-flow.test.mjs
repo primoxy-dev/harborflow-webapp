@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {checkProgress,individualServices,routeText,passengerTicket} from '../lib/fvsb-service-flow.mjs';
+import {parseFlightLine,checkProgress,individualServices,routeText,passengerTicket} from '../lib/fvsb-service-flow.mjs';
 import {crewAirport,composeRotationEmail,emailTemplatesByStep} from '../lib/fvsb-mail.mjs';
 
 test('nearest airport uses the unique crew details row and only fills the home leg',()=>{
@@ -64,4 +64,13 @@ test('restricted and withdrawn tasks do not add invisible checks',()=>{
  const tasks=[{...t,service:'Training',withdrawn:true},{...t,service:'Medical'},{...t,evidence:'Visa'}];
  const items=individualServices({tasks,bookings:[]},row,()=>true,{medical:false,personal:false});
  assert.deepEqual(checkProgress(items),{n:0,total:0,complete:false});
+});
+
+test('single flight line fills route and times without guessing from multiple options',()=>{
+ const expected={flightNo:'FD3523',origin:'BFV',destination:'DMK',time:'08:30',arrivalTime:'09:25'};
+ assert.deepEqual(parseFlightLine('FD3523 BFV DMK 0830 0925'),expected);
+ assert.deepEqual(parseFlightLine(' fd 3523  bfv DMK 08:30 09:25 '),expected);
+ assert.equal(parseFlightLine('FD3523 BFV DMK 2580 0925'),null);
+ assert.equal(parseFlightLine('FD3523 BFV DMK 0830 0925 // FD3521 BFV DMK 1540 1630'),null);
+ assert.equal(parseFlightLine('FD3523'),null);
 });
