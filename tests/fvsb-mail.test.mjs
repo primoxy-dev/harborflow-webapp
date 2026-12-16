@@ -74,3 +74,23 @@ test('HO joining keeps the bold note and date format, but no fixed recipient whe
   assert.match(html,/<b>Note : any personnel.*confirmed\.<\/b>/);
   assert.match(eml,/Helicopter-Manifest.pdf/);
 });
+test('HI leaving uses the rotation and first name, requires a manifest and resets the recipient',async()=>{
+  const template='hi-leaving',rotationDate='2026-12-01',person={name:'Mr. Sample Guest'};
+  assert.ok(emailTemplatesByStep[0].includes(template));
+  const draft=composeRotationEmail({template,rotationDate,person});
+  assert.equal(draft.subject,"FSO Suksan Salamander / crew change chopper manifest on 1 Dec'26 (leaving)");
+  assert.equal(draft.body,[
+    'Dear Khun Sample,',
+    'The chopper manifest of crew change date on 1 Dec’26 is attached for your reference.',
+    'The working onboard confirmation letter will be issued by FPSO Ventures.',
+    'Please be guided.'
+  ].join('\n\n'));
+  draft.to='guest@example.org';
+  const master=joiningTemplate(rotationDate,person,draft);
+  assert.equal(master.to,'');
+  const next=joiningDraft('2027-01-05',{name:'Next Guest'},master,template);
+  assert.match(next.body,/Dear Khun Next,[\s\S]*5 Jan’27/);
+  await assert.rejects(exportRotationEmail(template,draft,{}),/Manifest/);
+  const eml=await exportRotationEmail(template,draft,{manifest:new File(['%PDF-demo'],'manifest.pdf')});
+  assert.match(eml,/To: guest@example.org/);
+});
