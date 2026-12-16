@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {individualServices,routeText,passengerTicket} from '../lib/fvsb-service-flow.mjs';
+import {checkProgress,individualServices,routeText,passengerTicket} from '../lib/fvsb-service-flow.mjs';
 import {crewAirport,composeRotationEmail,emailTemplatesByStep} from '../lib/fvsb-mail.mjs';
 
 test('nearest airport uses the unique crew details row and only fills the home leg',()=>{
@@ -18,7 +18,8 @@ test('five individual sections keep booking members, training and permits separa
  const s={tasks:[{rotationId:'r',movementId:'a',evidence:'Urgent Work Permit'},{rotationId:'r',movementId:'b',workflow:'Training'}],bookings:[b,{...b,type:'Hotel',status:'Cancelled'}]};
  const items=individualServices(s,row,()=>false);
  assert.deepEqual(items.map(x=>x.applicable),[true,false,false,false,true]);
- assert.ok(items[0].finished);
+ assert.equal(items[0].finished,false);
+ assert.equal(items[0].complete,0);
  assert.equal(items[4].finished,false);
  assert.deepEqual(passengerTicket(b,'a'),{pnr:'TEST1',ref:'TC1'});
 });
@@ -37,4 +38,30 @@ test('a confirmed flight still needs the route and ticket checks',()=>{
  assert.equal(flight().finished,false);
  s.tasks.push({...base,key:'r:a:flight-step-ticket'});
  assert.equal(flight().finished,true);
+});
+
+test('progress counts the same checkboxes as the panel, independent of bookings and extra tasks',()=>{
+ const row={m:{id:'a',rotationId:'r',services:['Hotel','Transportation','Flight']}};
+ const t={movementId:'a',rotationId:'r',status:'Completed'};
+ const tasks=[{...t,service:'Hotel'},{...t,service:'Transportation',status:'In Progress'},
+   {...t,workflow:'Hotel',key:'r:a:hotel-step-rooming'},{...t,service:'Meals',status:'Cancelled'},
+   {...t,service:'Flight'}, {...t,workflow:'Flight',key:'r:a:thai-inbound-Flight-verify'},
+   {...t,workflow:'Flight',key:'r:a:thai-inbound-Flight-ticket'},
+   {...t,workflow:'Flight',key:'r:a:thai-inbound-Flight-request',status:'Not Started'}];
+ const bookings=[{...t,type:'Hotel'},{...t,type:'Hotel',status:'Planned'},{...t,type:'Flight'}];
+ const read=()=>individualServices({tasks,bookings},row,task=>task.status==='Completed');
+ assert.deepEqual(checkProgress(read()),{n:4,total:5,complete:false});
+ assert.equal(read()[0].finished,true);
+ assert.equal(read()[1].checks.length,2);
+ tasks[1].status='Completed';
+ assert.deepEqual(checkProgress(read()),{n:5,total:5,complete:true});
+ tasks[0].status='Not Started';
+ assert.deepEqual(checkProgress(read()),{n:4,total:5,complete:false});
+});
+test('restricted and withdrawn tasks do not add invisible checks',()=>{
+ const row={m:{id:'a',rotationId:'r',services:[]}};
+ const t={movementId:'a',rotationId:'r',status:'Completed'};
+ const tasks=[{...t,service:'Training',withdrawn:true},{...t,service:'Medical'},{...t,evidence:'Visa'}];
+ const items=individualServices({tasks,bookings:[]},row,()=>true,{medical:false,personal:false});
+ assert.deepEqual(checkProgress(items),{n:0,total:0,complete:false});
 });
