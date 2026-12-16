@@ -169,7 +169,7 @@ return async function route(request) {
   const jobFiles = async input => jobFilesRoute({job:await loadJob(sql,input.jobId),grant,login,input});
   if (request.method === 'GET') {
     const action = url.searchParams.get('action') || 'state';
-    if (action.startsWith('fvsb.') && action !== 'fvsb.command') return fvsbRoute({sql,login,grant,input:{action,id:url.searchParams.get('id'),entityId:url.searchParams.get('entityId')}});
+    if (action.startsWith('fvsb.') && action !== 'fvsb.command') return fvsbRoute({sql,login,grant,input:{action,id:url.searchParams.get('id'),entityId:url.searchParams.get('entityId'),template:url.searchParams.get('template')??undefined}});
     if (action === 'handover') return handoverRoute({ sql, login, input: { action } });
     if (action === 'crewDetails') return crewDetailsRoute({ sql, login, grant, input: { action } });
     if (action === 'voucherMailDefaults') {
