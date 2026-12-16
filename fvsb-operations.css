@@ -422,6 +422,18 @@
 .fvsb-app .fs-track div{height:100%;background:#087c74}
 .fvsb-app .fs-layout .fs-head{padding:16px;min-height:77px;gap:12px;font-size:15px}
 .fvsb-app .fs-head strong{font-weight:550}
+.fvsb-app .fs-head .fs-cert-alert{display:block;margin-top:4px;font-size:12px;line-height:1.5;color:#60718b}
+.fvsb-app .fs-certs{margin:0 0 12px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font-size:13px}
+.fvsb-app .fs-certs .fv-bar{margin-bottom:8px}
+.fvsb-app .fs-certs summary{color:#08766f;cursor:pointer;padding-top:7px}
+.fvsb-app .fs-cert-row,.fvsb-app .fs-cert-row>div{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap}
+.fvsb-app .fs-cert-row{padding:8px 0;border-top:1px solid var(--line)}
+.fvsb-app .fs-cert-row>span{flex:1 1 155px;overflow-wrap:anywhere}
+.fvsb-app .fs-cert-row>div{font-size:12px;font-variant-numeric:tabular-nums}
+.fvsb-app .fs-layout [data-kind]{font-weight:600;color:#915300}
+.fvsb-app .fs-layout [data-kind]:is([data-kind=expired],[data-kind=before]){color:#b02940}
+.fvsb-app .fs-layout [data-kind=valid]{color:#08766f}
+.fvsb-app .fs-layout [data-kind]:is([data-kind=issue],[data-kind=review],[data-kind=required]){color:#5943a0}
 .fvsb-app .fs-icon{border-radius:11px;width:41px;height:41px;color:#087c74}
 .fvsb-app .fs-chevron{width:8px;height:8px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 6px 4px;flex:none}
 .fvsb-app .fs-head[aria-expanded=true] .fs-chevron{transform:rotate(225deg);margin-top:6px}
