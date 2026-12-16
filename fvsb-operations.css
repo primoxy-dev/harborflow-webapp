@@ -364,3 +364,6 @@
 .fvsb-app .fv-hotel-body table {width:auto;min-width:0}
 .fvsb-app .fv-hotel-body td {color:inherit;background:transparent;font:inherit}
 .fvsb-app dialog:has(.fv-review table){width:min(1140px,96vw)}
+
+.fvsb-app .fv-letter .fv-address textarea.fv-cc-list {min-height:0;line-height:1.55;padding:8px 0;field-sizing:content;max-height:140px;overflow-wrap:anywhere}
+.fvsb-app .fv-letter .fv-joining-body>div {font-size:16px!important;line-height:1.4!important}

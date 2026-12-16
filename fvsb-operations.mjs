@@ -5,7 +5,7 @@ import {rotationTimeline} from './lib/fvsb-timeline.mjs';
 import {readFvsbSchedule} from './fpso-schedule.mjs';
 import {actionsRequired,flightPlan,flightWarnings,hotelPolicy,defaultPolicy,readiness,statuses,movementTypes,personnelTypes,serviceTypes,phases,flowForRotation,customChecklist} from './lib/fvsb-model.mjs';
 import {workflowContacts} from './lib/fvsb-workflows.mjs';
-import {composeRotationEmail,emailTemplates,emailTemplatesByStep,exportRotationEmail} from './lib/fvsb-mail.mjs';
+import {joiningDraft,composeRotationEmail,emailTemplates,emailTemplatesByStep,exportRotationEmail} from './lib/fvsb-mail.mjs';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const dayMs=86400000;
@@ -648,22 +648,26 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   function openEmail(r,step,template,movementId='',selectFlight,fresh=false) {
     if (!editable() || !emailTemplatesByStep[step]) return;
     const recommended=emailTemplatesByStep[step];
+    if(!template&&step===0&&movement(movementId)?.direction===state().policy.hoDirection)template='ho-joining';
     template=template || recommended[0];
+    const joining=template==='ho-joining';
     const available=state().movements.filter(m=>m.rotationId===r.id && m.active);
     const hotel=isHotel(template);
     const hotelId=template.startsWith('hotel-')?template.slice(6):'';
-    const matches=m=>hotelId==='kantary'?m.direction===state().policy.hoDirection&&person(m.personId)?.classification==='Crew':!hotelId||m.direction===state().policy.hiDirection;
+    const matches=m=>joining?m.direction===state().policy.hoDirection:hotelId==='kantary'?m.direction===state().policy.hoDirection&&person(m.personId)?.classification==='Crew':!hotelId||m.direction===state().policy.hiDirection;
     const crew=available.find(m=>m.id===movementId&&matches(m));
     const drafts=(state().emailDrafts || []).filter(d=>d.rotationId===r.id && d.step===step && d.template===template);
     const saved=!fresh&&drafts.find(d=>d.movementId===(crew?.id || '')&&(selectFlight===undefined||d.bookingId===selectFlight));
-    const flights=state().bookings.filter(b=>b.rotationId===r.id && (b.movementId===(crew?.id || '')||b.members?.includes(crew?.id)) && b.type===(hotel?'Hotel':'Flight') && b.status!=='Cancelled'&&(!hotelId||hotelKey(b.vendor)===hotelId));
+    const flights=joining?[]:state().bookings.filter(b=>b.rotationId===r.id && (b.movementId===(crew?.id || '')||b.members?.includes(crew?.id)) && b.type===(hotel?'Hotel':'Flight') && b.status!=='Cancelled'&&(!hotelId||hotelKey(b.vendor)===hotelId));
     const flight=flights.find(b=>b.id===(selectFlight ?? saved?.bookingId)) ||
       (selectFlight===undefined && !saved && flights.length===1?flights[0]:null);
     const scope={rotationId:r.id,step,template,movementId:crew?.id || '',bookingId:flight?.id || ''};
-    const draft=(!fresh&&emailEdits.get(draftKey(scope))) || (saved?.bookingId===scope.bookingId?saved:null) ||
+    let draft=(!fresh&&emailEdits.get(draftKey(scope))) || (saved?.bookingId===scope.bookingId?saved:null) ||
       composeRotationEmail({template,rotationDate:r.date,movement:crew,person:person(crew?.personId),flight,contacts:state().contacts,
         roster:template==='vessel-brief'||template==='rotation-plan'?available.map(m=>({name:person(m.personId)?.name,direction:m.direction,
           flights:state().bookings.filter(b=>b.movementId===m.id && b.type==='Flight' && ['Confirmed','Completed'].includes(b.status))})):[]});
+    const personal=joining&&!fresh&&(state().mailTemplates||[]).find(t=>t.template===template);
+    if(joining&&!saved&&(fresh||!emailEdits.has(draftKey(scope))))draft=joiningDraft(r.date,person(crew?.personId),personal||{});
     if(hotel&&!saved&&(fresh||!emailEdits.has(draftKey(scope)))){
       const guest=person(crew?.personId);
       const monthly=hotelId?hotelId==='kantary':guest?.classification==='Crew'&&crew?.direction===state().policy.hoDirection;
@@ -691,25 +695,51 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     if(dialog.open)dialog.close();
     Object.assign(timeline,{rotation:r.id,step,page:0});
     composer={...scope,draft:{...draft},flights,r,recommended,previous,changed:!!(saved&&flight&&(saved.bookingVersion||0)!==(flight.version||0))};
+    if(joining){
+      composer.source=personal?.id||'';
+      composer.draft.to='';
+      composer.lookup=crew?"กำลังตรวจ Crew's details…":'เลือกลูกเรือ HO';
+      if(crew)void resolveJoining(composer);
+    }
     renderBody();
     find('.fv-round-title')?.scrollIntoView({block:'nearest'});
   }
+  async function resolveJoining(item){
+    let address='',message='';
+    try {
+      const result=await api('fvsb.joining',{id:item.movementId});
+      if(!result.email)throw Error("ไม่พบ EMAIL ใน Crew's details");
+      address=result.email;
+    }catch(error){message=error.message;}
+    if(composer!==item)return;
+    item.draft.to=address;
+    item.lookup=message;
+    const input=find('.fv-letter [name=to]'),status=find('[data-joining-status]');
+    if(input)input.value=address;
+    if(status)status.textContent=message||"To จาก Crew's details";
+  }
   function composePanel(item,g){
+    const joining=item.template==='ho-joining';
     const hotel=isHotel(item.template);
     const hotelId=item.template.startsWith('hotel-')?item.template.slice(6):'';
     const d=item.draft, required=emailTemplates[item.template].files||[];
     const files=mailFiles.get(draftKey(item))||{};
-    const crew=state().movements.filter(m=>m.rotationId===item.rotationId&&m.active&&(!hotelId||(hotelId==='kantary'?m.direction===state().policy.hoDirection&&person(m.personId)?.classification==='Crew':m.direction===state().policy.hiDirection)));
+    const crew=state().movements.filter(m=>m.rotationId===item.rotationId&&m.active&&(!joining||m.direction===state().policy.hoDirection)&&(!hotelId||(hotelId==='kantary'?m.direction===state().policy.hoDirection&&person(m.personId)?.classification==='Crew':m.direction===state().policy.hiDirection)));
     const templates=(state().mailTemplates||[]).filter(t=>t.template===item.template);
     const tools=[['B','**','ตัวหนา'],['I','__','ตัวเอียง'],['U','~~','ขีดเส้นใต้'],['• ≡','list','รายการ'],['1 ≡','number','ลำดับเลข'],['Tₓ','clear','ล้างรูปแบบ'],['↶','undo','ย้อนกลับ'],['↷','redo','ทำซ้ำ']];
-    const input=(key,label,extra='')=>`<div class="fv-address fv-${key}" ${key==='bcc'&&!d.bcc?'hidden':''}><label for="fv-letter-${key}">${label}</label><input id="fv-letter-${key}" name="${key}" value="${esc(d[key])}" maxlength="${key==='subject'?200:2000}">${extra}</div>`;
+    const input=(key,label,extra='')=>joining&&key==='cc'
+      ?`<div class="fv-address fv-cc"><label for="fv-letter-cc">Cc</label><textarea rows="2" class="fv-cc-list" id="fv-letter-cc" name="cc" maxlength="2000">${esc(d.cc)}</textarea></div>`
+      :`<div class="fv-address fv-${key}" ${key==='bcc'&&!d.bcc?'hidden':''}><label for="fv-letter-${key}">${label}</label><input id="fv-letter-${key}" name="${key}" ${joining&&key==='to'?'readonly':''} value="${esc(d[key])}" maxlength="${key==='subject'?200:2000}">${extra}</div>`;
     return `<form class="panel fv-letter">
       <div class="fv-bar fv-letter-title"><h2>${mailIcon} ${item.step+1}. ${esc(g.short)}</h2><div class="fv-actions"><small data-mail-state>${emailEdits.has(draftKey(item))?'ยังไม่บันทึก':d.updatedAt?'บันทึกแล้ว':'ร่างใหม่'}</small>${button('บันทึกแม่แบบ','save-template')}</div></div>
       <div class="fv-letter-choices">
       ${select('emailTemplate','แม่แบบอีเมล',Object.fromEntries(item.recommended.map(id=>[id,emailTemplates[id].label])),item.template)}
-      ${select('emailMovement','ลูกเรือ / Crew',{'':hotelId==='kantary'?'HO ทั้งเดือน':hotelId?'เลือกลูกเรือ HI':'ทั้งรอบ',...Object.fromEntries(crew.map(m=>[m.id,person(m.personId)?.name+' · '+(m.direction===state().policy.hoDirection?'HO':'HI')]))},item.movementId)}
+      ${select('emailMovement','ลูกเรือ / Crew',{'':joining?'เลือกลูกเรือ HO':hotelId==='kantary'?'HO ทั้งเดือน':hotelId?'เลือกลูกเรือ HI':'ทั้งรอบ',...Object.fromEntries(crew.map(m=>[m.id,person(m.personId)?.name+' · '+(m.direction===state().policy.hoDirection?'HO':'HI')]))},item.movementId)}
       ${select('source','ใช้ข้อความจาก',{'':'HarborFlow',...Object.fromEntries(templates.map(t=>[t.id,t.subject]))},item.source)}
       ${item.flights.length?select('emailBooking',hotel?'โรงแรม':'เที่ยวบิน',emptyOption(Object.fromEntries(item.flights.map(b=>[b.id,[b.date,b.vendor,b.details?.flightNo,b.time,b.status].filter(Boolean).join(' · ')])),'ไม่เลือกการจอง'),item.bookingId):''}</div>
+      ${joining?`<div class="fv-hotel-bar"><span role="status" data-joining-status>${esc(item.lookup||"To จาก Crew's details")}</span>
+        <label>นำเข้า Cc ส่วนตัว<input type="file" name="joiningCc" accept=".json"></label>
+        ${button(item.editText?'ดูตัวอย่าง':'แก้ไขข้อความ','hotel-text')}</div>`:''}
       ${hotel?`<div class="fv-hotel-bar"><span>${hotelLabels[hotelId]||'ใช้โรงแรมจากรายการจอง'}</span>
         <label>${state().hotelProfiles?.length?'แก้ไขข้อมูลโรงแรม':'นำเข้าผู้รับและข้อมูลออกบิล'}<input type="file" name="hotelProfiles" accept=".json"></label>
         ${button(item.editText?'ดูตัวอย่าง':'แก้ไขข้อความ','hotel-text')}</div>`:''}
@@ -721,12 +751,12 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       ${select('mailStatus','สถานะ',['Draft','Waiting for Reply','Confirmed'],d.mailStatus)}
       ${field('followUp','ติดตาม',d.followUp,'date')}${check('sent','ส่งแล้วใน Outlook · ล็อกเลขรอบ',d.sent)}
       ${item.previous.slice().reverse().map(h=>'<details><summary>'+esc((h.sentAt||h.updatedAt)+' · '+(h.mailStatus||'Draft'))+'</summary><pre>'+esc([h.to,h.cc,h.subject,h.body].join('\n'))+'</pre></details>').join('')}</div></details></div>
-      ${hotel&&!item.editText?`<div class="fv-hotel-body" tabindex="0">${mailMarkup(d.body)}</div>`:`<textarea aria-label="Body" name="body" maxlength="12000">${esc(d.body)}</textarea>`}
+      ${(hotel||joining)&&!item.editText?`<div class="fv-hotel-body ${joining?'fv-joining-body':''}" tabindex="0">${mailMarkup(d.body)}</div>`:`<textarea aria-label="Body" name="body" maxlength="12000">${esc(d.body)}</textarea>`}
       <div class="fv-bar fv-letter-bottom"><small>${Object.keys(files).length} attachments · ${esc(person(movement(item.movementId)?.personId)?.name||'ทั้งรอบ')} ${Object.entries(files).map(([key,file])=>button(file.name+' ×','remove-file',key)).join('')}</small>
       <div class="fv-actions">${button('Save draft','save-letter')}${button('ตรวจสอบอีเมล →','review-letter','',true)}</div></div>
     </form>`;
   }
-  const mailMarkup=text=>formattedBody(text).split('<body')[1].replace(/^[^>]+>/,'').split('</body>')[0];
+  const mailMarkup=text=>formattedBody(text).split('<body>')[1].split('</body>')[0];
   function mailDialog(title,content){
     form=null;
     dialog.innerHTML='<div class="fv-bar"><h2 id="fv-dialog-title">'+esc(title)+'</h2>'+button('ปิด','close-dialog')+'</div><div class="fv-mail-list">'+content+'</div><p role="alert" class="fv-error"></p>';
@@ -1062,7 +1092,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       case 'bcc':find('.fv-bcc').hidden=false;find('.fv-bcc input').focus();break;
       case 'contacts-picker':{
         const contacts=state().contacts.filter(c=>c.email);
-        mailDialog('Contacts',select('recipient','เพิ่มผู้รับ',['To','Cc','Bcc'])+contacts.map(c=>button(c.name+' · '+c.email,'pick-contact',c.id)).join('')||'');
+        mailDialog('Contacts',select('recipient','เพิ่มผู้รับ',composer.template==='ho-joining'?['Cc','Bcc']:['To','Cc','Bcc'])+contacts.map(c=>button(c.name+' · '+c.email,'pick-contact',c.id)).join('')||'');
         break;
       }
       case 'pick-contact':{
@@ -1076,7 +1106,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       case 'remove-file':delete mailFiles.get(draftKey(composer))[id];renderBody();break;
       case 'hotel-text':composer.editText=!composer.editText;renderBody();break;
       case 'format':{
-        const el=find('.fv-letter textarea'),start=el.selectionStart,end=el.selectionEnd,selected=el.value.slice(start,end);
+        const el=find('.fv-letter textarea[name=body]'),start=el.selectionStart,end=el.selectionEnd,selected=el.value.slice(start,end);
         const value=id==='list'?selected.split('\n').map(line=>'• '+line).join('\n'):id==='number'?selected.split('\n').map((line,i)=>(i+1)+'. '+line).join('\n'):id==='clear'?selected.replace(/\*\*|__|~~/g,''):id+selected+id;
         el.focus();
         if(id==='undo'||id==='redo')document.execCommand(id);
@@ -1087,6 +1117,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       case 'save-letter':case 'save-template':{
         if(!composer||!editable())break;
         const {rotationId,step,template,movementId,bookingId,draft}=composer;
+        if(template==='ho-joining'&&!draft.to){say(composer.lookup||'ตรวจสอบผู้รับ HO',true);break;}
         const input={rotationId,step,template,movementId,bookingId,...emailValues(draft),mailStatus:draft.mailStatus==='Sent'?'Draft':draft.mailStatus,followUp:draft.followUp,sent:draft.sent===true};
         if(action==='save-template'&&(state().mailTemplates||[]).some(t=>t.template===template)&&!window.confirm('แทนที่แม่แบบส่วนตัวของอีเมลประเภทนี้หรือไม่?'))break;
         target.disabled=true;
@@ -1097,6 +1128,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       }
       case 'review-letter':{
         const d=composer.draft;
+        if(composer.template==='ho-joining'&&!d.to){say(composer.lookup||'ตรวจสอบผู้รับ HO',true);break;}
         mailDialog('ตรวจสอบอีเมล','<p>To　'+esc(d.to)+'</p><p>Cc　'+esc(d.cc)+'</p>'+(d.bcc?'<p>Bcc　'+esc(d.bcc)+'</p>':'')+'<strong>'+esc(d.subject)+'</strong><div class="fv-review">'+mailMarkup(d.body)+'</div><small>เปิดไฟล์ใน Outlook เพื่อตรวจทานและส่ง</small>'+button('ดาวน์โหลดร่าง .eml','download-draft','',true));break;
       }
       case 'download-draft': {
@@ -1118,6 +1150,10 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         void (async()=>{
           target.disabled=true;
           try {
+            if(item.template==='ho-joining'){
+              const latest=await api('fvsb.joining',{id:item.movementId});
+              if(composer!==item||!latest.email||latest.email!==values.to)throw Error("ผู้รับใน Crew's details เปลี่ยนไป กรุณาเปิดร่างใหม่");
+            }
             const email=await exportRotationEmail(item.template,emailValues(values),values);
             const url=URL.createObjectURL(new Blob([email],{type:'message/rfc822'}));
             const link=document.createElement('a');
@@ -1253,6 +1289,20 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     if(element.closest('.fv-letter')&&composer) {
       const item=composer;
       const data=Object.fromEntries(new FormData(element.form));
+      if(element.name==='joiningCc'){
+        const file=element.files[0];
+        if(!file)return;
+        try{
+          if(file.size>4096)throw Error();
+          const {cc}=JSON.parse(await file.text());
+          if(typeof cc!=='string'||!cc.trim())throw Error();
+          if(composer!==item)return;
+          item.draft.cc=cc;
+          emailEdits.set(draftKey(item),{...item.draft});
+          renderBody();say('ตรวจสอบ Cc แล้วกดบันทึกแม่แบบเพื่อใช้กับ HO คนถัดไป');
+        }catch{say('ตรวจสอบไฟล์ Cc ส่วนตัว',true);}
+        return;
+      }
       if(element.name==='hotelProfiles'){
         const file=element.files[0];
         if(!file)return;
@@ -1268,13 +1318,15 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         return;
       }
       if(['emailTemplate','emailMovement','emailBooking'].includes(element.name)){
-        openEmail(item.r,item.step,data.emailTemplate,data.emailMovement,element.name==='emailBooking'?data.emailBooking:undefined);
+        const useJoining=element.name==='emailMovement'&&item.step===0&&movement(data.emailMovement)?.direction===state().policy.hoDirection;
+        openEmail(item.r,item.step,useJoining?'ho-joining':data.emailTemplate,data.emailMovement,element.name==='emailBooking'?data.emailBooking:undefined);
         find('[name="'+element.name+'"]')?.focus();
       }else if(element.name==='source'){
         const saved=(state().mailTemplates||[]).find(t=>t.id===element.value);
         if(saved) {
           if(isHotel(item.template)&&!window.confirm('แม่แบบส่วนตัวอาจมีชื่อผู้เข้าพัก วันที่ และผู้รับเดิม กรุณาตรวจสอบก่อนใช้ ต้องการแทนที่ร่างนี้หรือไม่?')){element.value=item.source||'';return;}
-          Object.assign(item.draft,emailValues(saved));
+          if(item.template==='ho-joining')Object.assign(item.draft,joiningDraft(item.r.date,person(movement(item.movementId)?.personId),saved),{to:item.draft.to});
+          else Object.assign(item.draft,emailValues(saved));
           item.source=saved.id;emailEdits.set(draftKey(item),{...item.draft});renderBody();
         }else{
           emailEdits.delete(draftKey(item));

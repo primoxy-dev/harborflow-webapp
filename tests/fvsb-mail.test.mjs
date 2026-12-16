@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {composeRotationEmail,emailTemplatesByStep,exportRotationEmail} from '../lib/fvsb-mail.mjs';
+import {joiningDraft,joiningTemplate,crewRecipient,composeRotationEmail,emailTemplatesByStep,exportRotationEmail} from '../lib/fvsb-mail.mjs';
 import {applyFvsb,emptyFvsb} from '../lib/fvsb-model.mjs';
 
 test('every flow step has a template and travel dates are taken from the selected flight',()=>{
@@ -43,4 +43,34 @@ test('a saved draft belongs to its author, rotation, step, template and recipien
   assert.equal(state.emailDrafts.find(row=>row.actor==='editor').subject,'Revised crew list');
   assert.throws(()=>run('email-draft',{...draft,template:'manifest'}),/Invalid email template/);
   assert.throws(()=>run('email-draft',{...draft,step:4,template:'inbound-ticket'}),/matching the email template/);
+});
+
+test('HO joining uses a unique full roster name and validates one address',()=>{
+  const user={name:'  Demo   Crew ',email:'ignore@example.com'};
+  const row=['1','Mr. DEMO CREW','Deck','','','','','','','','right@example.com'];
+  assert.equal(crewRecipient({rows:[row]},user),'right@example.com');
+  assert.throws(()=>crewRecipient({rows:[row,row]},user));
+  assert.throws(()=>crewRecipient({rows:[row]},{name:'Demo'}));
+  assert.throws(()=>crewRecipient({rows:[[...row.slice(0,10),'']]},user));
+  assert.throws(()=>crewRecipient({rows:[[...row.slice(0,10),'x@example.org;y@example.org']]},user));
+});
+test('HO joining keeps the bold note and date format, but no fixed recipient when reusing',async()=>{
+  const person={name:'Demo Crew'},date='2026-12-01';
+  const draft=joiningDraft(date,person,{cc:'ops@example.org'});
+  assert.equal(draft.subject,"FSO Suksan Salamander / crew change chopper manifest on 1 Dec'26 (joining)");
+  assert.ok(draft.body.startsWith('Dear Khun Demo,'));
+  assert.ok(draft.body.includes('1 Dec’26 is attached'));
+  draft.to='demo@example.org';
+  const master={...draft,...joiningTemplate(date,person,draft)};
+  assert.equal(master.to,'');
+  const next=joiningDraft('2027-01-05',{name:'New Guest'},master);
+  assert.match(next.subject,/5 Jan'27/);
+  assert.match(next.body,/Dear Khun New,/);
+  assert.match(next.body,/5 Jan’27/);
+  assert.equal(next.cc,'ops@example.org');
+  await assert.rejects(exportRotationEmail('ho-joining',draft,{}),/Manifest/);
+  const eml=await exportRotationEmail('ho-joining',draft,{manifest:new File(['%PDF-demo'],'file.pdf')});
+  const html=Buffer.from(eml.split('Content-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n')[1].split('\r\n--')[0],'base64').toString();
+  assert.match(html,/<b>Note : any personnel.*confirmed\.<\/b>/);
+  assert.match(eml,/Helicopter-Manifest.pdf/);
 });
