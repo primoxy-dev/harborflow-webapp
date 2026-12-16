@@ -1,3 +1,4 @@
+import { trainingRecords } from '../lib/fv-training-store.mjs';
 import { jobFilesRoute } from '../lib/job-files.mjs';
 import { fvsbRoute } from '../lib/fvsb-api.mjs';
 import { provisionRoute } from '../lib/provision.mjs';
@@ -24,7 +25,7 @@ const parse = async request => {
     if (Buffer.byteLength(raw) > handoverByteLimit) throw Error('Handover file is too large');
     return input;
   }
-  if (input?.action === 'saveCrewDetails') {
+  if (['saveCrewDetails','saveFvTraining'].includes(input?.action)) {
     if (Buffer.byteLength(raw) > crewDetailsByteLimit) throw Error('Crew details file is too large');
     return input;
   }
@@ -171,6 +172,7 @@ return async function route(request) {
     const action = url.searchParams.get('action') || 'state';
     if (action.startsWith('fvsb.') && action !== 'fvsb.command') return fvsbRoute({sql,login,grant,input:{action,id:url.searchParams.get('id'),entityId:url.searchParams.get('entityId'),template:url.searchParams.get('template')??undefined}});
     if (action === 'handover') return handoverRoute({ sql, login, input: { action } });
+    if (action === 'fvTraining') return trainingRecords({sql,login,grant,input:{action}});
     if (action === 'crewDetails') return crewDetailsRoute({ sql, login, grant, input: { action } });
     if (action === 'voucherMailDefaults') {
       const service = await loadService(sql, url.searchParams.get('serviceId'));
@@ -239,6 +241,7 @@ return async function route(request) {
   const action = input.action;
   if (action === 'fvsb.command') return fvsbRoute({sql,login,grant,input});
   if (['importHandover','checkHandoverStep'].includes(action)) return handoverRoute({ sql, login, input });
+  if (action === 'saveFvTraining') return trainingRecords({sql,login,grant,input});
   if (action === 'saveCrewDetails') return crewDetailsRoute({ sql, login, grant, input });
   if (['createJobFileFolder','uploadJobFile','renameJobFile','deleteJobFile'].includes(action))return jobFiles(input);
   if (['saveProvisionItem','removeProvisionItem','previewProvisionEmailFile'].includes(action))return provision(input);

@@ -38,7 +38,7 @@
     sidebar.querySelector('[data-view="fvsboperations"]')?.click();
   });
   const groups = [
-    ['Operations', [['operations','Port Call Calendar','▦'],['allservices','Summary report','☷'],['readerdatabase','Reader data base','▧'],['training','Crew Training','◎'],['handover','Operations Handover','✓'],['crewdetails',"Crew's details",'▤'],['fvsboperations','FVSB Operations','▦']]],
+    ['Operations', [['operations','Port Call Calendar','▦'],['allservices','Summary report','☷'],['readerdatabase','Reader data base','▧'],['training','Crew Training','◎'],['handover','Operations Handover','✓'],['crewdetails',"Crew's details",'▤'],['fvtraining','Training Record','▥'],['fvsboperations','FVSB Operations','▦']]],
     ['Quotation & Payments', [['commercial','Quotation / PDA / FDA','◫'],['pv','Payment Voucher','▧'],['price','Price Master','¤'],['approvals','Approvals','✓']]]
   ];
   const title = document.getElementById('title');
@@ -53,6 +53,7 @@
     allservices: '<div class="panel" role="status">กำลังโหลด Summary report…</div>',
     training: '<div class="panel" role="status">กำลังโหลด Crew Training…</div>',
     handover: '<div class="panel" role="status">กำลังโหลด Operations Handover…</div>',
+    fvtraining: '<div class="panel" role="status">Loading Training Record…</div>',
     fvsboperations: '<div class="panel" role="status">Loading FVSB Operations…</div>',
     crewdetails: '<div class="panel" role="status">กำลังโหลดข้อมูลลูกเรือ…</div>',
     readerdatabase: '<div class="panel" role="status">Loading Reader data base…</div>'
@@ -70,7 +71,7 @@
     for (const [id,label,icon] of items) {
       let parent = details;
       let breadcrumb = name;
-      if (['handover','crewdetails','fvsboperations'].includes(id)) {
+      if (['handover','crewdetails','fvtraining','fvsboperations'].includes(id)) {
         if (!fpso) {
           fpso = document.createElement('details');
           fpso.className = 'workspace-subgroup';
@@ -103,6 +104,13 @@
           const section = document.getElementById(id);
           void import('./operations-crew-details.mjs').then(module => module.openCrewDetails(section)).catch(() => {
             section.innerHTML='<div class="panel" role="alert">เปิดข้อมูลลูกเรือไม่สำเร็จ กรุณาลองอีกครั้ง</div>';
+          });
+        }
+        if(id==='fvtraining'){
+          document.getElementById('headerMonth').hidden=true;
+          const section=document.getElementById(id);
+          void import('./fv-training.mjs').then(m=>m.openTraining(section)).catch(()=>{
+            section.innerHTML='<div class="panel" role="alert">เปิด Training Record ไม่สำเร็จ กรุณาลองใหม่</div>';
           });
         }
         if (id === 'fvsboperations') {

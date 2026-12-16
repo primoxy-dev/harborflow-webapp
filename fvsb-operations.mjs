@@ -2,6 +2,7 @@ import {candidates,rosterDiff,plannerNumbers,ordinal} from './lib/fvsb-planning.
 import {hotelDraft,formattedBody,isHotel,hotelKey,hotelLabels} from './lib/fvsb-hotel.mjs';
 import {applyFvsb,mealPolicy} from './lib/fvsb-model.mjs';
 import {parseFlightLine,checkProgress,individualServices,routeText,passengerTicket} from './lib/fvsb-service-flow.mjs';
+import {courses as certCourses,rotationTraining} from './lib/fv-certificates.mjs';
 import {rotationTimeline} from './lib/fvsb-timeline.mjs';
 import {readFvsbSchedule} from './fpso-schedule.mjs';
 import {actionsRequired,flightPlan,flightWarnings,hotelPolicy,defaultPolicy,readiness,statuses,movementTypes,personnelTypes,serviceTypes,phases,flowForRotation,customChecklist} from './lib/fvsb-model.mjs';
@@ -78,6 +79,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   const dialog=find('[data-fv-dialog]');
   const body=find('[data-fv-body]');
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  let trainingRequest=null;
   let record=null, loading=false, saving=false, requestId=0;
   let view='planner', month=today.slice(0,7), chosenDay=today, week=plus(today,-((new Date(today).getUTCDay()+6)%7));
   let rotationId='', query='', statusFilter='', events=[], grants=[], historyFor='', form=null;
@@ -129,6 +131,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     loading=true;
     try {
       record=await api('fvsb.state');
+      trainingRequest=null;
       if(invoiceEdit&&(!canFinance()||record.revision!==invoiceEdit.revision)){
         invoiceEdit=null;say('ข้อมูลเปลี่ยนแล้ว กรุณาตรวจรายการก่อนแก้ไขอีกครั้ง',true);
       }
@@ -211,6 +214,9 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const nav=find('[data-fv-nav]');
     if(body.contains(nav))root.insertBefore(nav,body);
     body.innerHTML=pages[view]();
+    const training=find('[data-training-summary]');
+    if(training)void fillTraining(training,find('[data-training-items]'));
+    else trainingRequest=null;
     const airport=find('[data-fv-airport]');if(airport)void fillRoute(airport);
     // Keep identifiers only. Resolve them against the freshly authorized workspace on reload.
     const position={view,month};
@@ -467,6 +473,35 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         '<div class="ft-path">'+route.map(format).join('<span>→</span>')+'</div></div>';
     }).join('');
   }
+  async function fillTraining(summary,detail){
+    const crew=person(movement(summary.dataset.trainingSummary)?.personId);
+    const round=rotation();
+    const displayMessage=text=>{
+      summary.textContent=text;
+      if(detail)detail.textContent='Training Record · '+text;
+    };
+    if(!crew||!round)return displayMessage('ไม่พบข้อมูลลูกเรือ');
+    try{
+      trainingRequest??=api('fvTraining');
+      const data=await trainingRequest;
+      if(!root.contains(summary))return;
+      const on=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Bangkok'}).format(new Date());
+      const result=rotationTraining(data,crew.name,on,round.date);
+      if(result.message)return displayMessage(result.message);
+      summary.dataset.kind=result.kind;
+      summary.textContent=result.summary+(result.alerts.length>1&&result.alerts.some(a=>a.kind!==result.kind)?' · รวม '+result.alerts.length+' รายการที่ต้องดู':'');
+      if(!detail)return;
+      const row=({code,kind,date,label})=>'<div class="fs-cert-row"><span>'+esc(certCourses[code][1])+'</span><div><span data-kind="'+kind+'">'+esc(label)+'</span>'+
+        (date?'<time datetime="'+date+'">'+esc(ticketDate(date))+'</time>':'')+'</div></div>';
+      const others=result.items.slice(result.alerts.length);
+      detail.innerHTML='<div class="fv-bar"><strong>Training Record</strong><small>วันเดินทาง '+esc(ticketDate(round.date))+'</small></div>'+
+        result.alerts.map(row).join('')+(others.length?'<details><summary>อายุเกิน 90 วัน ('+others.length+')</summary>'+others.map(row).join('')+'</details>':'');
+    }catch(error){
+      if(!root.contains(summary))return;
+      trainingRequest=null;
+      displayMessage(error.status===403?'ไม่มีสิทธิ์ดู Training Record':'โหลด Training Record ไม่สำเร็จ');
+    }
+  }
   function compactFlow(r,data,taskRow,canEdit){
     const {rows,groups,done}=data;
     const current=composer?mailStage(composer):compactStep(timeline.step??(rows.length?4:0));
@@ -555,6 +590,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       const validity=records.map(doc=>'<div class="ft-card ft-inset"><div class="ft-banner"><strong>'+esc(doc.kind)+'</strong>'+esc(doc.expiry&&doc.expiry<r.date?'หมดอายุก่อนวันเดินทาง':'เอกสาร')+'</div>'+fields([['ชื่อเอกสาร',doc.label],['วันหมดอายุ',ticketDate(doc.expiry)]])+'</div>').join('');
       const detail=i===1?[policy.hotel,policy.roomPayer].filter(Boolean).join(' · '):i===2?'Training · '+state().policy.trainingReferenceContact:i===3?'Medical · นัดตรวจสุขภาพ':'Visa & Work Permit · ตรวจอายุเอกสาร ณ วันเดินทาง';
       return '<div class="ft-panel fs-content">'+
+        (i===2?'<div class="fs-certs" data-training-items>กำลังตรวจ Training Record…</div>':'')+
         (s.applicable?'<div class="ft-route">'+esc(ticketDate(r.date)+' · '+detail)+'</div>':'<small>ยังไม่ได้ระบุบริการนี้สำหรับรอบงาน</small>')+
         main.map(t=>line(t,title(t))).join('')+s.records.map(booking).join('')+validity+
         '<div class="fv-actions">'+s.types.filter(t=>t!=='Meals').map(editBooking).join('')+(canEdit&&i>1?button('แนบเอกสาร','fs-doc',s.types[0]):'')+'</div>'+
@@ -586,8 +622,8 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     }
     function panel(s,i){
       const opened=index===i;
-      const summary=s.restricted?'จำกัดสิทธิ์':!s.applicable?'ไม่เกี่ยวข้อง':s.finished?'✓ ครบแล้ว':s.total?s.complete+'/'+s.total+' · ค้าง':'ไม่มีรายการ';
-      const header=`<button type="button" class="fs-head" data-fv="fs-service" data-id="${s.types[0]}" aria-expanded="${opened}"><span class="fs-icon">${flowIcon(i)}</span><strong>${s.title}</strong>${chip(summary,s.finished?'ready':s.total?'wait':'')}<span class="fs-chevron"></span></button>`;
+      const summary=s.restricted?'จำกัดสิทธิ์':!s.applicable?(i===2?'ไม่มีงานจอง':'ไม่เกี่ยวข้อง'):s.finished?'✓ ครบแล้ว':s.total?s.complete+'/'+s.total+' · ค้าง':'ไม่มีรายการ';
+      const header=`<button type="button" class="fs-head" data-fv="fs-service" data-id="${s.types[0]}" aria-expanded="${opened}"><span class="fs-icon">${flowIcon(i)}</span><strong>${s.title}${i===2?'<small class="fs-cert-alert" data-training-summary="'+esc(mid)+'" aria-live="polite">กำลังตรวจใบรับรอง…</small>':''}</strong>${chip(summary,s.finished?'ready':s.total?'wait':'')}<span class="fs-chevron"></span></button>`;
       if(!opened)return header;
       if(i===3&&!record.grant.medical)return header+'<p class="fs-box">ต้องมีสิทธิ์ Medical เพื่อดูรายละเอียด</p>';
       let actions=mail('Compose Email',serviceTemplate(s.types[0]));

@@ -1,0 +1,52 @@
+.cert-app{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;color:var(--ink);font-size:13px}
+.cert-app .panel{min-width:0;padding:18px;border-radius:14px}
+.cert-app :is(header,header>div:last-child,.cert-filter,footer){display:flex;flex-wrap:wrap;align-items:center;gap:9px}
+.cert-app header{justify-content:space-between}
+.cert-app :is(h2,h3){margin:0;font-size:19px}
+.cert-app :is(small,p,.cert-sub){display:block;color:#587088;font-weight:400;font-size:12px;line-height:1.6}
+.cert-app :where(button,select,input:not([hidden])){border:1px solid #d1dfeb;border-radius:8px;background:white;color:#153454;font:inherit;padding:8px 12px;max-width:100%;min-width:0}
+.cert-app button{cursor:pointer}
+.cert-app button.primary{background:#047c74;color:white;border-color:#047c74}
+.cert-app header button:disabled{opacity:.6;cursor:default}
+.cert-counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px}
+.cert-app .cert-counts button{display:flex;align-items:center;justify-content:space-between;padding:11px 13px;border:1px solid transparent;font-weight:500}
+.cert-app .cert-counts strong{font-size:21px}
+.cert-app button:is([aria-pressed=true],:hover:not(:disabled)){outline:2px solid #0d887f;outline-offset:-2px}
+.cert-filter input{flex:1 1 185px}
+.cert-sub{margin:12px 0 7px}
+.cert-scroll{overflow:auto;border:1px solid #d7e3ef;border-radius:10px;max-height:57vh}
+.cert-app table{border-collapse:separate;border-spacing:0;width:100%;font-size:12px;line-height:1.45}
+.cert-app :is(th,td){padding:4px;border:solid #e2eaf2;border-width:0 1px 1px 0;text-align:left;vertical-align:middle;background:white;white-space:nowrap}
+.cert-app thead th{position:sticky;top:0;z-index:3;background:#16344e;color:white;font-weight:600;padding:12px;text-align:center}
+.cert-body th:first-child:not([colspan]){position:sticky;left:0;z-index:1;width:218px;max-width:218px;min-width:218px}
+.cert-body thead th:first-child:not([colspan]){z-index:4;background:#087870;text-align:left}
+.cert-body thead .cert-course{min-width:142px;max-width:175px;white-space:normal;text-wrap:balance;vertical-align:top;padding:10px 9px;line-height:1.4}
+.cert-body thead .cert-course:nth-child(2){min-width:214px}
+.cert-course span{display:block;color:#86e3d6;font-size:11px;margin-bottom:5px}
+.cert-app .cert-group th{background:#e9f2fa;color:#244765;padding:6px 12px}
+.cert-group span{position:sticky;left:12px}
+.cert-app tbody button{border:0;width:100%;font-size:12px;padding:8px 6px;opacity:1;font-variant-numeric:tabular-nums}
+.cert-body tbody th button{white-space:normal;overflow-wrap:anywhere;text-align:left;font-weight:600;padding:3px 7px}
+.cert-app tbody td button{min-width:99px}
+.cert-app .ct-expired{background:#ffeaeb;color:#a62737}
+.cert-app .ct-soon{background:#ffeedb;color:#964103}
+.cert-app .ct-watch{background:#fff6cf;color:#795600}
+.cert-app .ct-valid{background:#e5f6f1;color:#08685e}
+.cert-app .ct-required{background:#e9edff;color:#424cab}
+.cert-app .ct-review{background:#f6ebff;color:#7a3692}
+.cert-app .ct-issue{background:#edf5fc;color:#305c89}
+.cert-app :is(.ct-na,.ct-empty,.ct-optional){background:#f5f7fa;color:#627388}
+.cert-guide .cert-scroll{max-height:none}
+.cert-guide :is(td,th){white-space:normal;min-width:115px;padding:11px}
+.cert-guide td{min-width:190px}
+.cert-guide a{color:#05766d;display:block}
+.cert-app dialog{padding:22px;width:min(390px,90vw);border:none;border-radius:14px;color:inherit}
+.cert-app dialog::backdrop{background:#0b264958}
+.cert-app dialog label{display:grid;gap:4px;margin-bottom:12px}
+.cert-app footer{justify-content:end}
+@media(max-width:650px){
+ .cert-app .panel{padding:10px}
+ .cert-body th:first-child:not([colspan]){width:137px;min-width:137px;max-width:137px}
+ .cert-filter select{flex:1 1 115px}
+ .cert-app .cert-counts button{padding:7px;font-size:12px}
+}

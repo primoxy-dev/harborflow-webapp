@@ -65,7 +65,7 @@ export function openWorkbookZip(buffer) {
   };
 }
 
-function documentXml(text) {
+export function documentXml(text) {
   if (!text || /<!DOCTYPE/i.test(text)) throw new Error('โครงสร้างไฟล์ Excel ไม่สมบูรณ์');
   const document = new DOMParser().parseFromString(text,'application/xml');
   if (document.querySelector('parsererror')) throw new Error('โครงสร้างไฟล์ Excel ไม่สมบูรณ์');
