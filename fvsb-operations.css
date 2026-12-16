@@ -354,3 +354,13 @@
   .fvsb-app .fv-letter textarea {min-height:286px}
   .fvsb-app .fv-letter-bottom .fv-actions {margin-left:auto}
 }
+
+.fvsb-app .fv-hotel-bar {display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:7px 18px;font-size:12px}
+.fvsb-app .fv-hotel-bar span {margin-right:auto;color:var(--muted)}
+.fvsb-app .fv-hotel-bar label {position:relative;overflow:hidden;cursor:pointer;color:var(--teal)}
+.fvsb-app .fv-hotel-bar input {position:absolute;inset:0;opacity:0;cursor:pointer}
+.fvsb-app .fv-letter:has(.fv-hotel-body) [data-fv=format] {display:none}
+.fvsb-app .fv-hotel-body {padding:18px;min-width:0;max-height:52vh;overflow:auto;background:white;color:#252525;font:14px/1.32 Calibri,Arial,sans-serif}
+.fvsb-app .fv-hotel-body table {width:auto;min-width:0}
+.fvsb-app .fv-hotel-body td {color:inherit;background:transparent;font:inherit}
+.fvsb-app dialog:has(.fv-review table){width:min(1140px,96vw)}
