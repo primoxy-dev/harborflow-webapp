@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {joiningDraft,joiningTemplate,crewRecipient,composeRotationEmail,emailTemplatesByStep,exportRotationEmail} from '../lib/fvsb-mail.mjs';
+import {withDefaultCc,joiningDraft,joiningTemplate,crewRecipient,composeRotationEmail,emailTemplatesByStep,exportRotationEmail} from '../lib/fvsb-mail.mjs';
 import {applyFvsb,emptyFvsb} from '../lib/fvsb-model.mjs';
 
 test('every flow step has a template and travel dates are taken from the selected flight',()=>{
@@ -93,4 +93,13 @@ test('HI leaving uses the rotation and first name, requires a manifest and reset
   await assert.rejects(exportRotationEmail(template,draft,{}),/Manifest/);
   const eml=await exportRotationEmail(template,draft,{manifest:new File(['%PDF-demo'],'manifest.pdf')});
   assert.match(eml,/To: guest@example.org/);
+});
+
+test('shared FVSB Cc preserves service contacts and avoids duplicate addresses across templates',()=>{
+  const shared='a@example.org; b@example.org; c@example.org; d@example.org; e@example.org';
+  assert.equal(withDefaultCc(shared),shared);
+  const merged=withDefaultCc(shared,'Admin <B@example.org>; hotel@example.org, A@example.org');
+  assert.equal(merged,shared+'; hotel@example.org');
+  assert.equal(withDefaultCc(shared,merged),merged);
+  assert.equal(withDefaultCc('',merged),merged);
 });
