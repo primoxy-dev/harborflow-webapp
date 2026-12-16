@@ -422,7 +422,15 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
           focus(ready?chip('พร้อม','ready'):chip('ค้าง '+remaining.length+' งาน','wait')),mailLink(4,p?.name,m.id,mail)];
       }),rows.length?'ไม่มีรายชื่อที่ต้องติดตาม':'ยังไม่มีลูกเรือในรอบนี้')}</section>`;
   }
-  let fullFlow=false;
+  const flowIcons=[
+    'M21 3c-2-1-4 1-5 2l-4 4-8-2-2 2 7 4-3 4-3-1-1 1 5 5 1-1-1-3 4-3 4 7 2-2-2-8 4-4c1-1 3-3 2-5Z',
+    'M4 21V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v16M2 21h20M17 10h4v11M8 7h1m3 0h1m-5 4h1m3 0h1M9 21v-6h4v6',
+    'M2 9l10-5 10 5-10 5L2 9Zm4 2v6q6 5 12 0v-6m4-2v7',
+    'M4 14C-2 7 6 0 12 6c6-6 14 1 8 8l-8 7-5-5M2 12h6l2-3 3 7 2-4h7',
+    'M12 22H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8l6 6v5M14 2v6h6m-6 10 3 3 5-6',
+    'M3 6h18v15H3zM3 10h18M7 3v5m10-5v5M7 14h1m4 0h1m4 0h1m-11 4h1m4 0h1'
+  ];
+  const flowIcon=i=>'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+flowIcons[i]+'"/></svg>';
   const hotelChoice=new Map();
   const compactStep=n=>n===0?0:n===2||n===6?2:4;
   async function fillRoute(el){
@@ -449,16 +457,23 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     if(current===4&&!composer){timeline.person=mid;timeline.step=4;}
     const maps=new Map(rows.map(x=>[x.m.id,individualServices(state(),x,done)]));
     const list=maps.get(mid)||[];
-    const index=timeline.service==='collapse'?-1:Math.max(0,list.findIndex(x=>x.types.includes(timeline.service)));
-    const stats=row=>{
-      const relevant=maps.get(row.m.id).filter(x=>x.applicable);
-      const n=relevant.filter(x=>x.finished).length;
-      return chip(relevant.length?n+'/'+relevant.length:'—',n&&n===relevant.length?'ready':'wait');
+    const index=list.findIndex(x=>x.types.includes(timeline.service));
+    const progress=row=>{
+      const active=maps.get(row.m.id).filter(x=>x.applicable);
+      const n=active.filter(x=>x.finished).length;
+      return {n,total:active.length,complete:active.length>0&&n===active.length};
     };
+    const stats=row=>{
+      const {n,total,complete}=progress(row);
+      return chip(complete?'✓':total?n+'/'+total:'—',complete?'ready':total?'wait':'');
+    };
+    const finished=rows.filter(row=>progress(row).complete).length;
+    const totalText='บริการครบ '+finished+'/'+rows.length;
+    const hints=[groups[0].status==='done'?'ตรวจแล้ว '+rows.length+' คน':'รายชื่อ '+rows.length+' คน',totalText+' คน','สรุป Crew Change'];
     const mail=(name,template,step=4,who=mid)=>editable()?mailLink(step,name,who,template,true).replace(' Compose Email</button>',' '+esc(name)+'</button>'):'';
     const rail=[0,4,2].map((num,i)=>{
       const complete=i===0?groups[0].status==='done':i===1?rows.length&&rows.every(x=>maps.get(x.m.id).every(a=>!a.applicable||a.finished))&&data.gate.ready:state().emailDrafts?.some(d=>d.rotationId===r.id&&d.template==='vessel-brief'&&d.mailStatus==='Sent');
-      return `<div class="fv-stop ${complete?'done':'later'}"><button type="button" data-fv="stage" data-id="${num}" aria-current="${current===num?'step':'false'}"><span>${complete?'✓':i+1}</span><strong>${labels[num]}</strong></button>${mailLink(num,labels[num],num===4?mid:'',num===2?'vessel-brief':num===4?serviceTemplate(list[index]?.types[0]):'')}</div>`;
+      return '<div class="fv-stop '+(complete?'done':'later')+'"><button type="button" data-fv="stage" data-id="'+num+'" aria-current="'+(current===num?'step':'false')+'"><span>'+(complete&&current!==num?'✓':i+1)+'</span><div><strong>'+labels[num]+'</strong><small>'+hints[i]+'</small></div></button></div>';
     }).join('');
     function group(row){
       return '<strong>'+esc(row.person?.name)+'</strong><small>'+esc(row.person?.position||row.person?.classification)+'</small>';
@@ -466,8 +481,9 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const roster=interactive=>['HO','HI'].map(code=>{
       const members=rows.filter(x=>x.code===code);
       return '<div class="fs-group">'+code+' · '+(code==='HO'?'ขึ้นเรือ':'ลงเรือ')+' ('+members.length+')</div>'+members.map(row=>{
+        const initials=(row.person?.name||'').trim().split(/\s+/).slice(0,3).map(w=>w[0]).join('').toUpperCase();
         const name=group(row);
-        return interactive?`<button type="button" class="fs-person" data-fv="fs-person" data-id="${esc(row.m.id)}" aria-pressed="${row===selected}"><span>${name}</span>${stats(row)}</button>`:
+        return interactive?`<button type="button" class="fs-person" data-fv="fs-person" data-id="${esc(row.m.id)}" aria-pressed="${row===selected}"><span class="fs-avatar" aria-hidden="true">${esc(initials)}</span><span class="fs-name">${name}</span>${stats(row)}</button>`:
           '<div class="fv-bar fs-member"><span>'+name+'</span><div class="fv-actions">'+(current===0?mailLink(0,code,row.m.id,manifestFor(row.m.id)):stats(row)+chip(row.ready?'พร้อม':'รอตรวจ',row.ready?'ready':'wait'))+
           (current===0&&canEdit?button('แก้ไข','edit-movement',row.m.id):current===2?button('ดูบริการ','fs-person',row.m.id):'')+'</div></div>';
       }).join('');
@@ -483,8 +499,8 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     }
     function panel(s,i){
       const opened=index===i;
-      const summary=!s.applicable?'ไม่เกี่ยวข้อง':s.finished?'✓ ครบแล้ว':s.total?s.complete+'/'+s.total+' รายการ':'รอตรวจ';
-      const header=`<button type="button" class="fs-head" data-fv="fs-service" data-id="${s.types[0]}" aria-expanded="${opened}"><strong>${s.title}</strong>${chip(summary,s.finished?'ready':s.applicable?'wait':'')}<span>${opened?'⌃':'⌄'}</span></button>`;
+      const summary=!s.applicable?'ไม่เกี่ยวข้อง':s.finished?'✓ ครบแล้ว':s.total?s.complete+'/'+s.total+' · ค้าง':'รอตรวจ';
+      const header=`<button type="button" class="fs-head" data-fv="fs-service" data-id="${s.types[0]}" aria-expanded="${opened}"><span class="fs-icon">${flowIcon(i)}</span><strong>${s.title}</strong>${chip(summary,s.finished?'ready':s.applicable?'wait':'')}<span class="fs-chevron"></span></button>`;
       if(!opened)return header;
       if(i===3&&!record.grant.medical)return header+'<p class="fs-box">ต้องมีสิทธิ์ Medical เพื่อดูรายละเอียด</p>';
       let actions=mail('Compose Email',serviceTemplate(s.types[0]));
@@ -502,45 +518,30 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         (s.tasks.length?'<details class="fs-tasks" '+(s.tasks.length<=4?'open':'')+'><summary>Checklist · '+s.tasks.filter(done).length+'/'+s.tasks.length+'</summary>'+s.tasks.map(taskRow).join('')+'</details>':'')+actions+'</div>';
     }
     const captain=current===2;
+    function roundActions(){
+      const next=phases[phases.indexOf(r.phase)+1];
+      const advance=next&&(next==='Closed'?financeEditor()&&r.review:editable())&&!(next==='Executed'&&r.flights?.length);
+      const tasks=state().tasks.filter(t=>t.rotationId===r.id&&!t.withdrawn&&!['Cancelled','Not Applicable'].includes(t.status));
+      return '<details class="fs-ops"><summary>จัดการรอบงาน · '+esc(r.phase)+'</summary>'+
+        '<div class="fv-actions">'+(advance?button('Move to '+next,'advance',r.id):'')+(canEdit?button('แนบเอกสาร','new-document'):'')+'</div>'+
+        rotationTools(r,data)+'<details><summary>Checklist · '+tasks.filter(done).length+'/'+tasks.length+'</summary>'+tasks.map(taskRow).join('')+'</details>'+
+        (canFinance()?costSummary(r.id)+grid(['Vendor','Reference','Amount','Status',''],state().financial.filter(f=>f.rotationId===r.id).map(f=>[esc(f.vendor),esc(f.reference),esc(money(f.amount,f.currency)),esc(f.status),button('Open','edit-financial',f.id)]))+(canEdit?button('Add line','new-financial',r.id):''):'')+'</details>';
+    }
+    const {n,total}=selected?progress(selected):{n:0,total:0};
     const page=()=>current===4&&selected?
-      '<div class="fs-split"><section class="panel fs-people"><h2>ลูกเรือ · '+rows.length+'</h2>'+roster(true)+'</section><section class="panel fs-services"><div class="fv-bar"><span>'+group(selected)+'</span>'+chip(selected.code)+' '+stats(selected)+'</div>'+
-      list.map(panel).join('')+'<div class="fv-bar fs-footer">'+(canEdit&&phases.indexOf(r.phase)<4?button('แก้ไขบริการ','edit-movement',mid)+(!r.detailedWorkflow?button('สร้าง Checklist ทั้งรอบ','generate',r.id):''):'')+button('สรุปแจ้งกัปตัน →','stage','2',true)+'</div></section></div>':
+      '<div class="fs-split"><section class="panel fs-people"><div class="fs-count"><h2>ลูกเรือ '+rows.length+' คน</h2>'+chip(totalText,'ready')+'</div>'+roster(true)+'</section><section class="panel fs-services">'+
+      '<div class="fs-summary"><div class="fv-bar"><div><h2>'+esc(selected.person.name)+' '+chip(selected.code,'ready')+'</h2><small>'+esc(selected.person.position||selected.person.classification)+' · '+(selected.code==='HO'?'On-signer':'Off-signer')+'</small></div><strong>ครบ '+n+' / '+total+' บริการ</strong></div><div class="fs-track"><div style="width:'+(total?n/total*100:0)+'%"></div></div></div>'+
+      list.map(panel).join('')+'<div class="fv-bar fs-footer"><span>'+(finished===rows.length?'บริการครบทุกคน':'ยังมีบริการค้าง '+(rows.length-finished)+' คน')+'</span>'+button('สรุปแจ้งกัปตัน →','stage','2',true)+'</div></section></div>':
       '<section class="panel"><h2>'+(captain?'สรุป Crew Change เพื่อแจ้งกัปตัน':'รับ Crew List')+'</h2><p>'+esc(r.date)+' · U-Tapao ⇄ FSO Suksan Salamander</p>'+roster(false)+
-      (captain?'<p>'+chip(data.gate.ready?'พร้อม':'แผนเบื้องต้น · ยังไม่ผ่าน Readiness Check',data.gate.ready?'ready':'wait')+'</p>'+mail('ร่างอีเมลแจ้งกัปตัน','vessel-brief',2,''):
-      groups[0].items.map(taskRow).join('')+'<div class="fv-actions">'+(canEdit?button('บันทึกรับ Crew List','edit-intake',r.id)+button('Add movement','new-movement',r.id)+button('Generate checklist','generate',r.id):'')+(rows.length?button('Service Management →','stage','4',true):'')+'</div>')+'</section>';
-    return '<div class="fv-timeline fs-layout"><section class="panel fv-rail"><div class="fv-bar"><h2>Rotation & Flow</h2><small>'+([0,4,2].indexOf(current)+1)+' / 3</small></div><div class="fv-stops">'+rail+'</div>'+button('รายละเอียดทั้ง 9 ขั้นตอน','fs-mode')+'</section><div class="fv-right">'+(composer?composePanel(composer,{short:labels[current],number:[0,4,2].indexOf(current)+1}):page())+'</div></div>';
+      (captain?'<p>'+chip(data.gate.ready?'พร้อม':'แผนเบื้องต้น · ยังไม่ผ่าน Readiness Check',data.gate.ready?'ready':'wait')+'</p>'+mail('ร่างอีเมลแจ้งกัปตัน','vessel-brief',2,'')+roundActions():
+      groups[0].items.map(taskRow).join('')+'<div class="fv-actions">'+mail('Compose Email','crew-list',0,'')+(canEdit?button('บันทึกรับ Crew List','edit-intake',r.id)+button('Add movement','new-movement',r.id)+button('Generate checklist','generate',r.id):'')+(rows.length?button('Service Management →','stage','4',true):'')+'</div>')+'</section>';
+    return '<div class="fv-timeline fs-layout"><section class="panel fv-rail"><div class="fv-bar"><h2>ขั้นตอนรอบงาน</h2><small>'+([0,4,2].indexOf(current)+1)+' / 3</small></div><div class="fv-stops">'+rail+'</div>' + '</section><div class="fv-right">'+(composer?composePanel(composer,{short:labels[current],number:[0,4,2].indexOf(current)+1}):page())+'</div></div>';
   }
   function timelinePanel(r,data) {
     if (timeline.rotation!==r.id) Object.assign(timeline,{rotation:r.id,step:null,filter:data.rows.some(row=>!row.ready)?'pending':'all',page:0,person:'',service:''});
-    const {groups,gate,rows,done}=data;
-    const step=timeline.step??(fullFlow?data.current:rows.length?4:0), g=groups[step];
-    const focused=rows.find(row=>row.m.id===timeline.person);
-    const service=focused?.services.find(s=>s.type===timeline.service);
-    const items=service?.related || (focused?state().tasks.filter(t=>t.rotationId===r.id && t.movementId===focused.m.id&&!t.withdrawn):g.items);
-    const count=items.filter(done).length;
-    const pages=Math.max(1,Math.ceil(items.length/5));
-    timeline.page=Math.min(timeline.page,pages-1);
-    const canEdit=editable() && r.phase!=='Closed';
-    const controls=canEdit?[
-      button('บันทึกรับ Crew List','edit-intake',r.id),'',button('Add movement','new-movement',r.id),
-      button('Generate checklist','generate',r.id)+button('แก้ไข Checklist','edit-checklist',r.id),
-      button('Add booking','new-booking',r.id),button('แนบเอกสาร','new-document'),'',canFinance()?button('Add line','new-financial',r.id):'',''
-    ][step]:'';
-    const planning=phases.indexOf(r.phase)<phases.indexOf('Executed');
-    let stageActions=!planning && step<4?'':controls;
-    if (step===3 && canEdit) stageActions+=button('Add task','new-task',r.id);
-    if (step===4 && state().bookings.some(b=>b.rotationId===r.id)) {
-      stageActions+=button('ดูรายการจอง','round-bookings',r.id);
-    }
-    const warnings=step===4?flightWarnings(state(),r,today).filter(w=>!focused || w.movementId===focused.m.id):[];
-    const next=phases[phases.indexOf(r.phase)+1];
-    const progress=items.length?`<div class="fv-bar"><strong>Checklist</strong><span class="fv-sub">${count} จาก ${items.length} รายการ</span></div>
-      <progress value="${count}" max="${items.length}"></progress>`:'';
-    const rail=groups.map((item,i)=>`<div class="fv-stop ${item.status}">
-      <button type="button" data-fv="stage" data-id="${i}" aria-current="${step===i?'step':'false'}">
-      <span>${item.status==='done'?'✓':String(i+1)}</span>
-      <div><strong>${esc(item.short)}</strong></div>
-      </button>${mailLink(i,item.short)}</div>`).join('');
+    const {gate,rows,done}=data;
+    const step=compactStep(timeline.step??(rows.length?4:0));
+    const canEdit=editable()&&r.phase!=='Closed';
     const taskRow=t=>{
       const m=movement(t.movementId), p=person(m?.personId);
       const checked=done(t);
@@ -549,27 +550,9 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       const detail=[p?.name,t.pic,t.due?showDate(t.due):'',t.mandatory?'บังคับ':''].filter(Boolean).join(' · ');
       return `<div class="fv-todo"><input type="checkbox" data-fv-check="${esc(t.id)}" aria-label="${esc(t.title)}" ${checked?'checked':''} ${!canEdit||restricted?'disabled':''}>
         <button type="button" class="fv-task-name" data-fv="edit-task" data-id="${esc(t.id)}">${esc(t.title)}<small>${esc(detail)}</small></button>
-        ${chip(label,checked?'ready':'wait')}${fullFlow||step===0?mailLink(step,t.title,m?.id,step===4?serviceTemplate(t.service||t.workflow):''):''}</div>`;
+        ${chip(label,checked?'ready':'wait')}${step===0?mailLink(step,t.title,m?.id,step===4?serviceTemplate(t.service||t.workflow):''):''}</div>`;
     };
-    if(!fullFlow)return compactFlow(r,data,taskRow,canEdit);
-    const stepsDone=groups.filter(item=>item.status==='done').length;
-    return `<div class="fv-timeline"><section class="panel fv-rail"><div class="fv-bar"><h2>Rotation &amp; Flow</h2><span>${stepsDone} / 9 ขั้นตอน</span></div>
-      <progress aria-label="ขั้นตอนที่เสร็จ" value="${stepsDone}" max="9"></progress>
-      <div class="fv-stops">${rail}</div>${button('กลับสู่ 3 ขั้นตอน','fs-mode')}</section><div class="fv-right">
-      ${composer?composePanel(composer,g):`<section class="panel fv-step-panel"><div class="fv-bar"><div><strong class="fv-step-no">STEP ${String(step+1).padStart(2,'0')} / 09</strong>
-      <h2>${esc(g.title)}</h2></div>${next&&(next==='Closed'?financeEditor()&&r.review:editable())&&!(next==='Executed'&&r.flights?.length)?button('Move to '+next,'advance',r.id):chip(r.phase)}</div>
-      <p class="fv-sub">${esc(g.note)}</p>
-      ${focused?`<div class="fv-bar fv-focusing"><strong>${esc(focused.person?.name)} · ${esc(service?.type || 'ทุกงาน')}</strong><div class="fv-actions">${canEdit&&planning?button('แก้ไขการขึ้น–ลงเรือ','edit-movement',focused.m.id):''}${button('ดูทั้งขั้นตอน','stage',String(step))}</div></div>`:''}
-      ${warnings.length?`<details class="fv-workflow"><summary>แจ้งเตือนเที่ยวบิน · ${warnings.length}</summary>${flightAlerts(warnings)}</details>`:''}
-      ${progress}${items.slice(timeline.page*5,timeline.page*5+5).map(taskRow).join('')}
-      ${service?.records.length?service.records.map(b=>button([b.type,b.date,b.status].join(' · '),'edit-booking',b.id)).join(''):''}
-      ${step===5?`<p>${chip(gate.ready?'พร้อมดำเนินการ':rows.length?'ค้าง '+gate.pending.length+' งานบังคับ':'ยังไม่มีลูกเรือ',gate.ready?'ready':'wait')}</p>`:''}
-      ${step===7 && canFinance()?costSummary(r.id)+grid(['Vendor','Reference','Amount','Status',''],state().financial.filter(f=>f.rotationId===r.id).map(f=>[esc(f.vendor),esc(f.reference),esc(money(f.amount,f.currency)),esc(f.status),button('Open','edit-financial',f.id)])):''}
-      <div class="fv-bar fv-task-footer"><div class="fv-actions">${stageActions}</div>
-      ${pages>1?`<div class="fv-actions">${timeline.page?button('‹','task-page','-1'):''}${timeline.page+1} / ${pages}${timeline.page<pages-1?button('›','task-page','1'):''}</div>`:''}</div>
-      </section>
-      <details class="fv-fold" data-crew-panel ${timeline.showPeople?'open':''}><summary>สถานะรายบุคคล · พร้อม ${rows.filter(x=>x.ready).length} / ${rows.length} คน</summary>${personnelPanel(data)}</details>
-      ${rotationTools(r,data)}`}</div></div>`;
+    return compactFlow(r,data,taskRow,canEdit);
   }
   function taskRows(tasks) {
     return grid(['Task','Personnel','Due','PIC','Status'],tasks.map(t=>[
@@ -584,18 +567,20 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     if (!r) return `<section class="panel">${heading('Rotation & Flow',selector)}
       <p>No rotation selected · ${esc(chosenDay)}</p>${editable()?button('Create rotation','new-rotation',chosenDay,true):''}</section>`;
     const data=rotationTimeline(state(),r);
-    const closed=r.phase==='Closed';
     const n=plannerNumbers(state()).get(r.id)?.number;
-    const step=fullFlow?(timeline.rotation===r.id?(timeline.step??data.current):data.current):compactStep(timeline.rotation===r.id?timeline.step??(data.rows.length?4:0):data.rows.length?4:0);
-    const focus=data.rows.find(x=>timeline.rotation===r.id&&x.m.id===timeline.person)?.m.id||(!fullFlow&&data.rows[0]?.m.id);
+    const planning=editable()&&phases.indexOf(r.phase)<4;
+    const focus=data.rows.find(x=>timeline.rotation===r.id&&x.m.id===timeline.person)?.m.id||data.rows[0]?.m.id;
     return `<div class="fv-round-title fv-bar">
-      <div><div class="fv-actions"><h2>FVSB Operations</h2>${chip('Bualuang · Crew Change','ready')}</div>
+      <div><h2>Rotation &amp; Flow</h2>
       <div class="fv-crumb">${button('FSO Suksan Salamander','view','planner')}<span>/</span>
       <select aria-label="Rotation" name="fv-rotation">${opts(Object.fromEntries(rounds.map(x=>[x.id,x.id===r.id?'Rotation '+(n?'#'+n:'· '+x.phase):x.date+' · '+x.phase])),r.id)}</select>
-      · ${esc(showDate(r.date))} ${r.date.slice(0,4)}</div></div>
-      <div class="fv-actions">${editable()?button('Drafts ('+rotationDrafts(r).length+')','drafts')+mailLink(step,data.groups[step].short,step===4?focus||'':'',!fullFlow&&step===2?'vessel-brief':step===4&&focus?serviceTemplate(timeline.service||'Flight'):'',true):''}
+      </div></div>
+      <div class="fv-actions fs-date">${flowIcon(5)} ${esc(showDate(r.date))} ${r.date.slice(0,4)} · U-Tapao
       <details class="fv-more"><summary aria-label="ตัวเลือกรอบงาน">•••</summary><div data-round-menu>
-      ${editable()&&!closed?button('แก้ไข Flow','edit-flow',r.id):''}</div></details></div></div>
+      ${editable()?button('Drafts ('+rotationDrafts(r).length+')','drafts'):''}
+      ${planning&&focus?button('แก้ไขบริการ','edit-movement',focus):''}
+      ${planning?button('สร้าง Checklist ทั้งรอบ','generate',r.id)+button('แก้ไข Checklist','edit-checklist',r.id)+button('Add task','new-task',r.id):''}
+      ${button('ดูรายการจอง','round-bookings',r.id)}</div></details></div></div>
       ${timelinePanel(r,data)}`;
   }
   function peoplePage() {
@@ -790,7 +775,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     lastSelection.set(r.id+'|'+step,scope);
     if(view!=='rotation'||rotationId!==r.id)openDay(r.date);
     if(dialog.open)dialog.close();
-    Object.assign(timeline,{rotation:r.id,step,page:0,...(!fullFlow&&crew?{person:crew.id}:{})});
+    Object.assign(timeline,{rotation:r.id,step,page:0,...(crew?{person:crew.id}:{})});
     composer={...scope,draft:{...draft},flights,r,recommended,previous,changed:!!(saved&&flight&&(saved.bookingVersion||0)!==(flight.version||0))};
     if(joining){
       composer.source=personal?.id||'';
@@ -828,7 +813,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       ?`<div class="fv-address fv-cc"><label for="fv-letter-cc">Cc</label><textarea rows="2" class="fv-cc-list" id="fv-letter-cc" name="cc" maxlength="2000">${esc(d.cc)}</textarea></div>`
       :`<div class="fv-address fv-${key}" ${key==='bcc'&&!d.bcc?'hidden':''}><label for="fv-letter-${key}">${label}</label><input id="fv-letter-${key}" name="${key}" ${joining&&key==='to'?'readonly':''} value="${esc(d[key])}" maxlength="${key==='subject'?200:2000}">${extra}</div>`;
     return `<form class="panel fv-letter">
-      <div class="fv-bar fv-letter-title"><h2>${mailIcon} ${g.number??item.step+1}. ${esc(g.short)}</h2><div class="fv-actions"><small data-mail-state>${emailEdits.has(draftKey(item))?'ยังไม่บันทึก':d.updatedAt?'บันทึกแล้ว':'ร่างใหม่'}</small>${!fullFlow?button('กลับ','fs-back'):''}${button('บันทึกแม่แบบ','save-template')}</div></div>
+      <div class="fv-bar fv-letter-title"><h2>${mailIcon} ${g.number??item.step+1}. ${esc(g.short)}</h2><div class="fv-actions"><small data-mail-state>${emailEdits.has(draftKey(item))?'ยังไม่บันทึก':d.updatedAt?'บันทึกแล้ว':'ร่างใหม่'}</small>${button('กลับ','fs-back')}${button('บันทึกแม่แบบ','save-template')}</div></div>
       <div class="fv-letter-choices">
       ${select('emailTemplate','แม่แบบอีเมล',Object.fromEntries(item.recommended.map(id=>[id,emailTemplates[id].label])),item.template)}
       ${select('emailMovement','ลูกเรือ / Crew',{'':joining?'เลือกลูกเรือตามประเภทที่เลือก':hotelId==='kantary'?'HO ทั้งเดือน':hotelId?'เลือกลูกเรือ HI':'ทั้งรอบ',...Object.fromEntries(crew.map(m=>[m.id,person(m.personId)?.name+' · '+(m.direction===state().policy.hoDirection?'HO':'HI')]))},item.movementId)}
@@ -1152,14 +1137,13 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     if (action==='reload') {void load();return;}
     if (!record||saving) return;
     switch(action) {
-      case 'fs-mode':fullFlow=!fullFlow;composer=null;renderBody();break;
       case 'fs-back':composer=null;renderBody();break;
       case 'fs-person':case 'fs-service':{
         const active=rotationTimeline(state(),rotation()).rows;
         const row=active.find(x=>x.m.id===(action==='fs-person'?id:timeline.person))||active[0];
         if(!row)break;
-        const type=timeline.service||'Flight';
-        Object.assign(timeline,{rotation:rotation().id,step:4,person:row.m.id,service:action==='fs-person'?(type==='collapse'?'Flight':type):type===id?'collapse':id});
+        const type=timeline.service||'';
+        Object.assign(timeline,{rotation:rotation().id,step:4,person:row.m.id,service:action==='fs-person'?type:type===id?'':id});
         composer=null;renderBody();break;
       }
       case 'fs-add':{
@@ -1172,7 +1156,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         composer=null;
         if (action==='task-page') timeline.page=Math.max(0,timeline.page+Number(id));
         else Object.assign(timeline,{step:action==='stage'?Number(id):4,page:0,
-          person:action==='stage'?fullFlow?'':timeline.person:id,service:target.dataset.service||(!fullFlow&&action==='stage'?timeline.service:'')});
+          person:action==='stage'?timeline.person:id,service:target.dataset.service||(action==='stage'?timeline.service:'')});
         renderBody();
         const panel=find('.fv-step-panel');
         if (panel && (panel.getBoundingClientRect().top<0 || action==='crew-focus')) panel.scrollIntoView({block:'start'});
@@ -1196,7 +1180,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       }
       case 'drafts':{
         const drafts=rotationDrafts(rotation()).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
-        mailDialog('Drafts',drafts.map(d=>button((d.step+1)+'. '+d.subject,'open-letter',d.id)).join('')||'<p>ยังไม่มีร่างในรอบนี้</p>');break;
+        mailDialog('Drafts',drafts.map(d=>button(([0,4,2].indexOf(compactStep(d.step))+1)+'. '+d.subject,'open-letter',d.id)).join('')||'<p>ยังไม่มีร่างในรอบนี้</p>');break;
       }
       case 'open-letter':{
         const d=rotationDrafts(rotation()).find(x=>x.id===id);
