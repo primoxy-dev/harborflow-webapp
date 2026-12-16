@@ -26,3 +26,15 @@ test('empty transportation draft is independent of hotel and other services',()=
  assert.ok(emailTemplatesByStep[4].includes('transportation'));
  assert.deepEqual(composeRotationEmail({template:'transportation'}),{to:'',cc:'',bcc:'',body:'',subject:''});
 });
+
+test('a confirmed flight still needs the route and ticket checks',()=>{
+ const row={m:{rotationId:'r',id:'a',services:['Flight']}};
+ const base={rotationId:'r',movementId:'a',workflow:'Flight',status:'Confirmed'};
+ const s={tasks:[{...base,service:'Flight'}],bookings:[{...base,type:'Flight'}]};
+ const flight=()=>individualServices(s,row,t=>t.status==='Confirmed')[0];
+ assert.equal(flight().finished,false);
+ s.tasks.push({...base,key:'r:a:flight-step-list'});
+ assert.equal(flight().finished,false);
+ s.tasks.push({...base,key:'r:a:flight-step-ticket'});
+ assert.equal(flight().finished,true);
+});
