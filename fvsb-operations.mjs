@@ -65,7 +65,7 @@ async function fileBody(file) {
   return {name:file.name,data:btoa(binary)};
 }
 
-export function openFvsbOperations(section,targetDate='') {
+export function openFvsbOperations(section,targetDate='',resume=null) {
   if (booted.has(section)) return booted.get(section)(targetDate);
   addStyles();
   section.innerHTML=`<div class="fvsb-app"><header class="panel fv-header"><div><h2>FVSB Operations</h2><p>Bualuang · Crew Change</p></div>
@@ -126,6 +126,26 @@ export function openFvsbOperations(section,targetDate='') {
     loading=true;
     try {
       record=await api('fvsb.state');
+      if(resume&&!on){
+        const pos=resume;
+        resume=null;
+        const pages=['planner','rotation','people','search','mine','alerts','dashboard','services','documents','contacts','recurring','activity',
+          ...(canFinance()?['finance']:[]),...(owner()?['access','policy']:[])];
+        if(pages.includes(pos.view))view=pos.view;
+        if(/^20\d\d-(0[1-9]|1[012])$/.test(pos.month))month=pos.month;
+        if(view==='rotation'){
+          const round=state().rotations.find(r=>r.id===pos.rotationId);
+          if(!round)view='planner';
+          else {
+            chosenDay=round.date;rotationId=round.id;
+            const selected=state().movements.find(m=>m.active&&m.rotationId===round.id&&m.id===pos.person);
+            if(Number.isInteger(pos.step)&&pos.step>=0&&pos.step<9)
+              Object.assign(timeline,{rotation:round.id,step:pos.step,person:selected?.id||'',service:serviceTypes.includes(pos.service)?pos.service:'',filter:'all'});
+            const saved=editable()&&rotationDrafts(round).find(d=>d.id===pos.draftId);
+            if(saved)openEmail(round,saved.step,saved.template,saved.movementId,saved.bookingId);
+          }
+        }
+      }
       if (!rotationId) rotationId=rotationDay(chosenDay)?.id || '';
       render();
       if (view==='activity' || view==='access') await loadAux();
@@ -184,6 +204,13 @@ export function openFvsbOperations(section,targetDate='') {
     const nav=find('[data-fv-nav]');
     if(body.contains(nav))root.insertBefore(nav,body);
     body.innerHTML=pages[view]();
+    // Keep identifiers only. Resolve them against the freshly authorized workspace on reload.
+    const position={view,month};
+    if(view==='rotation'&&rotation()){
+      const saved=composer&&rotationDrafts(rotation()).find(d=>draftKey(d)===draftKey(composer));
+      Object.assign(position,{rotationId,step:timeline.step,person:timeline.person,service:timeline.service,draftId:saved?.id});
+    }
+    section.dispatchEvent(new CustomEvent('harborflow:position',{bubbles:true,detail:position}));
     const menu=body.querySelector('[data-round-menu]');
     if(menu)menu.append(nav);
     const current=body.querySelector('.fv-stop:has([aria-current="step"])');

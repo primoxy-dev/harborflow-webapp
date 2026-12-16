@@ -2,6 +2,30 @@
 (() => {
   const sidebar = document.getElementById('primaryNav');
   if (!sidebar) return;
+  // A history entry belongs to this tab and survives F5 without changing the URL.
+  const resume=history.state?.harborFlow;
+  const remember=(workspace,fvsb)=>{
+    try { history.replaceState({...history.state,harborFlow:{workspace,fvsb}},''); }
+    catch { /* Navigation must also work in restricted browser contexts. */ }
+  };
+  sidebar.addEventListener('click',event=>{
+    const button=event.target.closest('button.nav[data-view]');
+    if(button?.classList.contains('active'))remember(button.dataset.view);
+  });
+  document.addEventListener('harborflow:position',event=>{
+    if(event.target.id==='fvsboperations'&&event.target.classList.contains('active'))
+      remember('fvsboperations',event.detail);
+  });
+  document.addEventListener('DOMContentLoaded',()=>{
+    if(!resume?.workspace||resume.workspace==='operations')return;
+    const button=Array.from(sidebar.querySelectorAll('button.nav[data-view]')).find(b=>b.dataset.view===resume.workspace);
+    if(!button||button.disabled||!document.getElementById(resume.workspace))return;
+    for(let ancestor=button.parentElement;ancestor&&ancestor!==sidebar;ancestor=ancestor.parentElement){
+      if(ancestor.tagName==='DETAILS')ancestor.open=true;
+    }
+    button.click();
+  },{once:true});
+  let pendingPosition=resume?.workspace==='fvsboperations'?resume.fvsb:null;
   let fvsbDate = '';
   document.addEventListener('harborflow:fvsb-round',event=>{
     if (!/^20\d{2}-\d{2}-\d{2}$/.test(event.detail?.date || '')) return;
@@ -88,8 +112,10 @@
           document.getElementById('headerMonth').hidden = true;
           const section = document.getElementById(id);
           const targetDate = fvsbDate;
+          const position=targetDate?null:pendingPosition;
+          pendingPosition=null;
           fvsbDate = '';
-          void import('./fvsb-operations.mjs').then(module => module.openFvsbOperations(section,targetDate)).catch(() => {
+          void import('./fvsb-operations.mjs').then(module => module.openFvsbOperations(section,targetDate,position)).catch(() => {
             section.innerHTML = '<div class="panel" role="alert">FVSB Operations could not open. Select the menu again to retry.</div>';
           });
         }
