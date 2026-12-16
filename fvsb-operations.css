@@ -478,3 +478,22 @@
 .fvsb-app .ft-compose>.primary{font-size:13px;border:1px solid #d5e1ee;background:white;color:#06766e;padding:9px 12px;border-radius:9px}
 .fvsb-app .ft-compose small{margin-top:8px}
 @media(max-width:600px){.fvsb-app .ft-panel.fs-content .ft-inset{margin-left:0}.fvsb-app .ft-fields{padding:12px;gap:10px}}
+
+.fvsb-app dialog:has(.fq-wrap){width:min(510px,calc(100% - 24px));padding:20px;border-radius:15px}
+.fvsb-app dialog:has(.fq-wrap) h2{font-size:19px;margin:0}
+.fvsb-app dialog:has(.fq-wrap) .fv-error:empty{display:none}
+.fvsb-app .fq-wrap{grid-column:1/-1;min-width:0;display:grid;gap:13px;margin:0 0 6px}
+.fvsb-app .fq-wrap [hidden]{display:none}
+.fvsb-app .fq-wrap [data-book-person]{font-size:14px;background:#e4f6f2;color:#066b65;padding:11px 13px;border-radius:9px;overflow-wrap:anywhere}
+.fvsb-app .fq-grid,.fvsb-app .fq-grid .fv-book-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.fvsb-app .fq-grid label{font-size:13px;display:grid;gap:5px;min-width:0;color:#45617a;align-content:start}
+.fvsb-app .fq-grid :is(input:not([type=checkbox]),textarea,select){box-sizing:border-box;min-width:0;width:100%;border:1px solid #d8e3ec;padding:8px 10px;min-height:39px;font-size:14px;background:white;color:#102c4d;border-radius:8px}
+.fvsb-app .fq-grid :is(input,select,textarea):focus{outline:2px solid #60b9b0;outline-offset:1px}
+.fvsb-app .fq-grid label.fv-check:not([hidden]){display:flex;align-items:center;gap:6px}
+.fvsb-app .fq-grid :is(.fq-wide,details,[data-passenger-details],label:has(textarea)){grid-column:1/-1}
+.fvsb-app .fq-wrap details{border:1px solid #dce6ef;border-radius:9px}
+.fvsb-app .fq-wrap summary{cursor:pointer;padding:11px;color:#335069;font-size:13px;overflow-wrap:anywhere}
+.fvsb-app .fq-wrap [data-route-text]{color:#007970;margin-left:8px;font-weight:600}
+.fvsb-app .fq-wrap details>div,.fvsb-app .fq-wrap .fq-grid details>label{padding:0 11px 11px}
+.fvsb-app dialog:has(.fq-wrap) [type=submit]{min-height:42px;background:#077c74;border-radius:9px;color:white}
+@media(max-width:480px){.fvsb-app dialog:has(.fq-wrap){padding:13px}.fvsb-app .fq-grid,.fvsb-app .fq-grid .fv-book-details{gap:9px}.fvsb-app .fq-grid :is(input:not([type=checkbox]),select){padding:6px;font-size:13px}.fvsb-app [data-advanced]{grid-template-columns:1fr}}
