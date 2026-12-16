@@ -497,3 +497,33 @@
 .fvsb-app .fq-wrap details>div,.fvsb-app .fq-wrap .fq-grid details>label{padding:0 11px 11px}
 .fvsb-app dialog:has(.fq-wrap) [type=submit]{min-height:42px;background:#077c74;border-radius:9px;color:white}
 @media(max-width:480px){.fvsb-app dialog:has(.fq-wrap){padding:13px}.fvsb-app .fq-grid,.fvsb-app .fq-grid .fv-book-details{gap:9px}.fvsb-app .fq-grid :is(input:not([type=checkbox]),select){padding:6px;font-size:13px}.fvsb-app [data-advanced]{grid-template-columns:1fr}}
+.fvsb-app .fi-sheet {display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.fi-sheet .fv-filter label:first-child {flex:1 1 260px}
+.fi-sheet .fv-filter label {min-width:0}
+.fi-sheet .fi-total {display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;background:#edf8f6;color:#356161;border-radius:7px;font-size:13px}
+.fi-total strong {margin-right:16px;color:#10334b;font-variant-numeric:tabular-nums}
+.fi-grid {overflow:auto;max-height:60vh;border:1px solid #cad9e6;border-radius:8px;scroll-padding-inline:150px 110px}
+.fi-grid table {width:max-content;min-width:100%;border-collapse:separate;border-spacing:0;font-size:13px;font-variant-numeric:tabular-nums}
+.fi-grid :is(td,th) {padding:9px 11px;text-align:left;white-space:nowrap;border:solid #d9e3ed;border-width:0 1px 1px 0;background:white;line-height:1.55}
+.fi-grid tbody tr:nth-child(even)>* {background:#f7fafc}
+.fi-grid tr>th:first-child {position:sticky;left:0;z-index:1;color:#00786e}
+.fi-grid tr>:nth-child(13) {position:sticky;right:0;box-shadow:-3px 0 6px #0e2d4610}
+.fi-grid thead tr>th {position:sticky;top:0;z-index:2;background:#16334d;color:white;font-weight:600}
+.fi-grid thead tr>th:is(:first-child,:nth-child(13)){z-index:3;color:white;background:#08786f}
+.fi-grid tbody tr:is(:hover,.editing)>* {background:#e3f6f1}
+.fi-grid .num {text-align:right}
+.fi-grid small {display:block}
+.fi-grid :is(input,select) {width:145px;border:1px solid #058579;padding:6px;background:white;border-radius:4px}
+.fi-grid button {font-size:12px;padding:6px 9px}
+.fi-grid button+button {margin-left:4px}
+@container fvsb (max-width:720px) {
+ .fi-grid tr>:nth-child(13),.fi-grid tr>th:first-child {position:static}
+ .fi-grid thead tr>th:is(:first-child,:nth-child(13)){position:sticky;left:auto;right:auto}
+ .fi-grid {scroll-padding-inline:10px}
+}
+.fi-sheet .fv-filter {margin:2px 0}
+.fi-sheet .fv-filter :is(input,select) {display:block;margin-top:4px;width:100%;height:37px;padding:6px 10px;border:1px solid #cddcea;border-radius:7px;color:#16334d;background:white;font:inherit}
+.fi-sheet .fv-filter label:first-child {max-width:500px}
+.fi-grid tbody tr>th:first-child {max-width:175px;overflow-wrap:anywhere;white-space:normal}
+.fi-grid td:nth-child(12),.fi-grid td:last-child {max-width:230px;white-space:normal;overflow-wrap:anywhere}
+.fi-grid .num[data-delta] {font-weight:600}

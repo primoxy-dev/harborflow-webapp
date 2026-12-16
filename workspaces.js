@@ -14,7 +14,12 @@
   });
   document.addEventListener('harborflow:position',event=>{
     if(event.target.id==='fvsboperations'&&event.target.classList.contains('active'))
+    {
       remember('fvsboperations',event.detail);
+      const invoice=event.detail.view==='invoices';
+      sidebar.querySelector('[data-fv-invoice]')?.classList.toggle('active',invoice);
+      sidebar.querySelector('[data-view="fvsboperations"]')?.classList.toggle('active',!invoice);
+    }
   });
   document.addEventListener('DOMContentLoaded',()=>{
     if(!resume?.workspace||resume.workspace==='operations')return;
@@ -112,7 +117,7 @@
           document.getElementById('headerMonth').hidden = true;
           const section = document.getElementById(id);
           const targetDate = fvsbDate;
-          const position=targetDate?null:pendingPosition;
+          const position=targetDate?null:pendingPosition??(section.querySelector('.fi-sheet')?{view:'planner'}:null);
           pendingPosition=null;
           fvsbDate = '';
           void import('./fvsb-operations.mjs').then(module => module.openFvsbOperations(section,targetDate,position)).catch(() => {
@@ -125,6 +130,13 @@
         if(window.matchMedia('(max-width: 900px)').matches) document.getElementById('closeNav').click();
       });
       parent.append(button);
+      if(id==='fvsboperations'){
+        const invoice=document.createElement('button');
+        invoice.type='button';invoice.className='nav';invoice.dataset.fvInvoice='';
+        invoice.innerHTML='<i aria-hidden="true">▤</i><span class="nav-label">Travel Cue · Invoice</span>';
+        invoice.addEventListener('click',()=>{pendingPosition={view:'invoices'};button.click();});
+        parent.append(invoice);
+      }
     }
     anchor.after(details);
   }
