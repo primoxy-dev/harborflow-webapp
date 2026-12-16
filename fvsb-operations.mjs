@@ -5,7 +5,7 @@ import {rotationTimeline} from './lib/fvsb-timeline.mjs';
 import {readFvsbSchedule} from './fpso-schedule.mjs';
 import {actionsRequired,flightPlan,flightWarnings,hotelPolicy,defaultPolicy,readiness,statuses,movementTypes,personnelTypes,serviceTypes,phases,flowForRotation,customChecklist} from './lib/fvsb-model.mjs';
 import {workflowContacts} from './lib/fvsb-workflows.mjs';
-import {isCrewManifest,manifestDirection,joiningDraft,composeRotationEmail,emailTemplates,emailTemplatesByStep,exportRotationEmail} from './lib/fvsb-mail.mjs';
+import {withDefaultCc,isCrewManifest,manifestDirection,joiningDraft,composeRotationEmail,emailTemplates,emailTemplatesByStep,exportRotationEmail} from './lib/fvsb-mail.mjs';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const dayMs=86400000;
@@ -693,6 +693,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         (flight.members?.length?flight.members:[crew?.id]).map((mid,i)=>(i+1)+'. '+(person(movement(mid)?.personId)?.name||'').toUpperCase()+'\n\n'+
           (flight.travellers?.find(t=>t.movementId===mid)?.option||options[i]||[flight.date,flight.details?.flightNo,flight.details?.origin,flight.details?.destination,flight.time,flight.details?.arrivalTime].filter(Boolean).join(' '))).join('\n\n')+'\n\nThank you.';
     }
+    draft={...draft,cc:withDefaultCc(state().defaultCc,draft.cc)};
     if(fresh)emailEdits.set(draftKey(scope),{...draft});
     const previous=(state().mailHistory||[]).filter(d=>draftKey(d)===draftKey(scope));
     lastSelection.set(r.id+'|'+step,scope);
@@ -732,7 +733,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const crew=state().movements.filter(m=>m.rotationId===item.rotationId&&m.active&&(!joining||m.direction===manifestDirection(state().policy,item.template))&&(!hotelId||(hotelId==='kantary'?m.direction===state().policy.hoDirection&&person(m.personId)?.classification==='Crew':m.direction===state().policy.hiDirection)));
     const templates=(state().mailTemplates||[]).filter(t=>t.template===item.template);
     const tools=[['B','**','ตัวหนา'],['I','__','ตัวเอียง'],['U','~~','ขีดเส้นใต้'],['• ≡','list','รายการ'],['1 ≡','number','ลำดับเลข'],['Tₓ','clear','ล้างรูปแบบ'],['↶','undo','ย้อนกลับ'],['↷','redo','ทำซ้ำ']];
-    const input=(key,label,extra='')=>joining&&key==='cc'
+    const input=(key,label,extra='')=>(joining||state().defaultCc)&&key==='cc'
       ?`<div class="fv-address fv-cc"><label for="fv-letter-cc">Cc</label><textarea rows="2" class="fv-cc-list" id="fv-letter-cc" name="cc" maxlength="2000">${esc(d.cc)}</textarea></div>`
       :`<div class="fv-address fv-${key}" ${key==='bcc'&&!d.bcc?'hidden':''}><label for="fv-letter-${key}">${label}</label><input id="fv-letter-${key}" name="${key}" ${joining&&key==='to'?'readonly':''} value="${esc(d[key])}" maxlength="${key==='subject'?200:2000}">${extra}</div>`;
     return `<form class="panel fv-letter">
@@ -743,7 +744,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       ${select('source','ใช้ข้อความจาก',{'':'HarborFlow',...Object.fromEntries(templates.map(t=>[t.id,t.subject]))},item.source)}
       ${item.flights.length?select('emailBooking',hotel?'โรงแรม':'เที่ยวบิน',emptyOption(Object.fromEntries(item.flights.map(b=>[b.id,[b.date,b.vendor,b.details?.flightNo,b.time,b.status].filter(Boolean).join(' · ')])),'ไม่เลือกการจอง'),item.bookingId):''}</div>
       ${joining?`<div class="fv-hotel-bar"><span role="status" data-joining-status>${esc(item.lookup||"To จาก Crew's details")}</span>
-        <label>นำเข้า Cc ส่วนตัว<input type="file" name="joiningCc" accept=".json"></label>
+        <label ${state().defaultCc?"hidden":""}>นำเข้า Cc ส่วนตัว<input type="file" name="joiningCc" accept=".json"></label>
         ${button(item.editText?'ดูตัวอย่าง':'แก้ไขข้อความ','hotel-text')}</div>`:''}
       ${hotel?`<div class="fv-hotel-bar"><span>${hotelLabels[hotelId]||'ใช้โรงแรมจากรายการจอง'}</span>
         <label>${state().hotelProfiles?.length?'แก้ไขข้อมูลโรงแรม':'นำเข้าผู้รับและข้อมูลออกบิล'}<input type="file" name="hotelProfiles" accept=".json"></label>
@@ -1332,6 +1333,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
           if(isHotel(item.template)&&!window.confirm('แม่แบบส่วนตัวอาจมีชื่อผู้เข้าพัก วันที่ และผู้รับเดิม กรุณาตรวจสอบก่อนใช้ ต้องการแทนที่ร่างนี้หรือไม่?')){element.value=item.source||'';return;}
           if(isCrewManifest(item.template))Object.assign(item.draft,joiningDraft(item.r.date,person(movement(item.movementId)?.personId),saved,item.template),{to:item.draft.to});
           else Object.assign(item.draft,emailValues(saved));
+          item.draft.cc=withDefaultCc(state().defaultCc,item.draft.cc);
           item.source=saved.id;emailEdits.set(draftKey(item),{...item.draft});renderBody();
         }else{
           emailEdits.delete(draftKey(item));
