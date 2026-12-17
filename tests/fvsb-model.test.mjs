@@ -241,3 +241,23 @@ test('financial close requires reconciliation for each chargeable booking',()=>{
   w.phase(rotationId,'Closed');
   assert.throws(()=>w.save('booking',{rotationId,type:'Hotel',date:travel,status:'Planned'}),/closed/);
 });
+
+test('Travel Cue invoice received before ticket creates one planned flight, validates net and preserves finance details',()=>{
+  const w=workspace(),rotationId=w.round(),personId=w.person('Sample Crew');
+  const movementId=w.save('movement',{rotationId,personId,direction:'Inbound',services:['Flight']});
+  const cue={bookingType:'Training',documentDate:'2026-12-08',passenger:'Sample Crew',flightDetails:'Demo flight',fare:320000,taxes:22400,credit:10000};
+  const input={rotationId,movementId,reference:'DEMO-1',vendor:'Travel Cue',currency:'THB',status:'Pending',amount:332400,cue};
+  assert.throws(()=>w.save('financial',{...input,amount:320000}),/total/);
+  assert.equal(w.state.bookings.length,0);
+  const id=w.save('financial',input);
+  assert.equal(w.state.bookings[0].status,'Planned');
+  const bookingId=w.state.bookings[0].id;
+  assert.equal(w.state.financial[0].bookingId,bookingId);
+  assert.throws(()=>w.save('financial',input),/existing flight/);
+  w.save('financial',{...input,id,bookingId,cue:undefined,status:'Reconciled',remarks:'Checked'});
+  assert.deepEqual(w.state.financial[0].cue,cue);
+  assert.throws(()=>w.save('financial',{...input,id,bookingId,cue:undefined,amount:1}),/Travel Cue/);
+  w.save('financial',{...input,id,bookingId,cue:{...cue,bookingType:'Crew change'}});
+  assert.equal(w.state.financial[0].status,'Pending');
+  assert.equal(w.state.financial.length,1);
+});
