@@ -551,3 +551,8 @@
 .fi-grid tbody tr>th:first-child {max-width:175px;overflow-wrap:anywhere;white-space:normal}
 .fi-grid td:nth-child(12),.fi-grid td:last-child {max-width:230px;white-space:normal;overflow-wrap:anywhere}
 .fi-grid .num[data-delta] {font-weight:600}
+.fvsb-app .ft-upload{position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 8px 32px;padding:12px;border:1px dashed #83bdb9;border-radius:9px;font-size:12px;color:#536d85;cursor:pointer;background:#f7fcfc}
+.fvsb-app .ft-upload b{color:#007972;font-size:14px}
+.fvsb-app .ft-upload:is(:hover,:focus-within,.fv-dragging){background:#def6f2;outline:2px solid teal}
+.fvsb-app .ft-upload input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.fvsb-app .ft-inset a{overflow-wrap:anywhere}

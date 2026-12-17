@@ -598,7 +598,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     }).join('');
     const editBooking=type=>canEdit?button('+ '+type,'fs-add',type):'';
       const line=(t,label)=>{
-        const locked=!canEdit||!t||t.restricted||t.compliance||t.requiresAttachment||t.bookingConfirmed||t.nationalityReview;
+        const locked=!canEdit||!t||t.restricted||t.compliance||(t.requiresAttachment&&!(t.workflow==='Flight'&&record.grant.personal&&state().documents.some(d=>d.taskId===t.id&&d.file)))||t.bookingConfirmed||t.nationalityReview;
         const control='<input type="checkbox" aria-label="'+esc(label)+'" '+(t?'data-fv-check="'+esc(t.id)+'" ':'')+(t&&done(t)?'checked ':'')+(locked?'disabled':'')+'>';
         return '<div class="ft-check">'+control+(t?button(label,'edit-task',t.id):'<span>'+label+'</span>')+'</div>';
       };
@@ -644,7 +644,10 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     }
     function flights(s,actions){
       const {records,checks}=s;
-      const [verify,confirm,ticket]=checks;
+      const [request,reconfirm,issue,ticket]=checks;
+      const files=ticket&&record.grant.personal?state().documents.filter(d=>d.taskId===ticket.id&&d.file):[];
+      const upload=ticket&&canEdit&&record.grant.personal?'<label class="ft-upload" data-ticket="'+esc(ticket.id)+'"><b>+ Flight ticket</b> ลากไฟล์มาวาง หรือคลิกอัปโหลด · PDF, PNG, JPG ≤ 2 MB<input type="file" accept=".pdf,.jpg,.jpeg,.png" data-ticket-input></label>':'';
+      const links=files.map(d=>'<div class="ft-inset">'+attachment(d.id,d.label||'Flight ticket')+'</div>').join('');
       const flightLine=(t,label)=>checks.length?line(t,label):'';
       const cards=records.map(b=>{
         const d=b.details||{}, {pnr,ref}=passengerTicket(b,mid);
@@ -655,15 +658,15 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         '<div class="ft-times"><div>ออก · '+esc(d.origin||'—')+'<b>'+esc(b.time||'—')+'</b></div><span>'+flowIcon(0)+'</span><div>ถึง · '+esc(d.destination||'—')+'<b>'+esc(d.arrivalTime||'—')+'</b></div></div>'+
         '<div class="ft-refs"><span>PNR <b>'+esc(pnr)+'</b></span><span>Travel Cue Ref <b>'+esc(ref)+'</b></span></div></div></div>';
       }).join('');
-      const setup=!r.detailedWorkflow&&confirm&&canEdit&&phases.indexOf(r.phase)<4;
-      return '<div class="ft-panel">'+(setup?'<small>สร้าง Checklist ทั้งรอบเพื่อเปิดรายการตรวจเส้นทางและรับ E-ticket</small>':'')+flightLine(verify,'ตรวจสอบวันเดินทางและเส้นทางบิน')+
+      const setup=!r.detailedWorkflow&&issue&&canEdit&&phases.indexOf(r.phase)<4;
+      return '<div class="ft-panel">'+(setup?'<small>สร้าง Checklist ทั้งรอบเพื่อเปิดรายการตรวจเส้นทางและรับ E-ticket</small>':'')+flightLine(request,'ขอราคา และ รายละเอียดเที่ยวบิน')+
         '<div class="ft-route ft-inset" data-fv-airport="'+esc(mid)+'">กำลังตรวจ Crew’s details…</div>'+
-        flightLine(confirm,'ขอราคาและยืนยันเที่ยวบินกับ Travel Cue')+
-        flightLine(ticket,'รับ E-ticket และบันทึกเลขอ้างอิง')+cards+
-        (!cards?'<p class="ft-inset">ยังไม่มีข้อมูลจาก Travel Cue</p>':'')+
+        flightLine(reconfirm,'ขอการยืนยันราคา และ เที่ยวบินล่าสุด')+
+        flightLine(issue,'ยืนยันออกเอกสารเที่ยวบิน')+
+        flightLine(ticket,'รับ E-ticket และ กรอก Ref. เอกสาร')+upload+links+cards+
         '<div class="fv-actions">'+actions+editBooking('Flight')+
         (setup?button('สร้าง Checklist ทั้งรอบ','generate',r.id):'')+
-        (ticket?.requiresAttachment&&!done(ticket)&&canEdit&&record.grant.personal?button('แนบ E-ticket','task-document',ticket.id):'')+'</div>'+
+        '</div>'+
         '</div>';
     }
     function panel(s,i){
@@ -961,7 +964,12 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   }
   function openEmail(r,step,template,movementId='',selectFlight,fresh=false) {
     if (!editable() || !emailTemplatesByStep[step]) return;
-    const recommended=emailTemplatesByStep[step].filter(id=>step!==0||isCrewManifest(id)===isCrewManifest(template));
+    const flightMail=id=>emailTemplates[id]?.role==='flight';
+    const recommended=emailTemplatesByStep[step].filter(id=>{
+      if(step===0)return isCrewManifest(id)===isCrewManifest(template);
+      if(step===4||step===3)return flightMail(id)===flightMail(template);
+      return true;
+    });
     template=template || recommended[0];
     const joining=isCrewManifest(template);
     const available=state().movements.filter(m=>m.rotationId===r.id && m.active);
@@ -1724,7 +1732,38 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const row=event.target.closest('[data-passenger]');
     if(row)event.dataTransfer.setData('application/x-fvsb-movement',row.dataset.passenger);
   });
-  const uploadTarget='.fv-file,[data-fv="planner-upload"]';
+  async function uploadTicket(zone,files){
+    const task=state().tasks.find(t=>t.id===zone.dataset.ticket&&t.rotationId===rotation()?.id&&t.workflow==='Flight'&&/-ticket$/.test(t.key));
+    const m=movement(task?.movementId);
+    if(!m||!editable()||!record.grant.personal||saving||zone.inert||!files.length)return;
+    const [file]=files;
+    if(files.length!==1||!file.size||!/[.](pdf|png|jpe?g)$/i.test(file.name))return say('เลือกตั๋ว PDF, PNG หรือ JPG ครั้งละ 1 ไฟล์',true);
+    zone.inert=true;
+    try{
+      const data=await fileBody(file);
+      if(!zone.isConnected)return;
+      const parsed=import('./lib/fvsb-ticket.mjs').then(mod=>mod.readTicket(file)).catch(()=>({}));
+      if(!await command('document',{taskId:task.id,personId:m.personId,kind:'Personal',label:file.name.slice(0,120),file:data}))return;
+      const matches=state().bookings.filter(b=>b.rotationId===m.rotationId&&b.type==='Flight'&&b.status!=='Cancelled'&&(b.movementId===m.id||b.members?.includes(m.id)));
+      if(matches.length>1||matches[0]?.members?.length>1)return say('แนบตั๋วแล้ว · เลือกแก้ไขข้อมูลการจองที่ตรงกับตั๋วเพื่อกรอก Ref.');
+      showForm('booking',matches[0]||{rotationId:m.rotationId,movementId:m.id,type:'Flight'});
+      const f=dialog.querySelector('form'),note=document.createElement('small');
+      f.querySelector('[data-book-person]').after(note);
+      note.textContent='แนบตั๋วแล้ว · '+file.name+' · ตรวจสอบข้อมูลและกรอก Ref.';
+      const fields=await parsed;
+      if(!f.isConnected||!dialog.open)return;
+      for(const [key,value] of Object.entries(fields)){
+        const el=f.elements.namedItem(key);
+        if(el&&!el.value&&!el.dataset.edited){el.value=value;el.dataset.edited='true';}
+      }
+      bookingRoute(f);
+      const summary=Object.values(fields).join(' · ');
+      note.textContent+=' '+(summary?'อ่านจากไฟล์ · '+summary:'กรุณากรอกข้อมูลจากตั๋วด้วยตนเอง');
+      if(fields.flightNo)f.querySelector('[data-route-fields]').parentElement.open=true;
+    }catch(error){say(error.message,true);}
+    finally{zone.inert=false;}
+  }
+  const uploadTarget='[data-ticket],.fv-file,[data-fv="planner-upload"]';
   let readingWorkbook=false;
   async function previewWorkbook(files){
     if(!editable()||saving||readingWorkbook||dialog.open)return;
@@ -1760,7 +1799,8 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     if(zone&&event.dataTransfer.types.includes('Files')){
       event.preventDefault();
       zone.classList.remove('fv-dragging');
-      await previewWorkbook([...event.dataTransfer.files]);
+      if(zone.hasAttribute('data-ticket'))await uploadTicket(zone,[...event.dataTransfer.files]);
+      else await previewWorkbook([...event.dataTransfer.files]);
       return;
     }
     const flight=event.target.closest('[data-flight]')?.dataset.flight;
@@ -1851,6 +1891,12 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         element.checked=!checked;
         element.disabled=false;
       }
+      return;
+    }
+    if(element.hasAttribute('data-ticket-input')){
+      const files=[...element.files];
+      element.value='';
+      await uploadTicket(element.closest('[data-ticket]'),files);
       return;
     }
     if (element.hasAttribute('data-fv-upload')) {
