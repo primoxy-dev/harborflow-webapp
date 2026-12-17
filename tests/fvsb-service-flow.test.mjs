@@ -28,13 +28,14 @@ test('empty transportation draft is independent of hotel and other services',()=
  assert.deepEqual(composeRotationEmail({template:'transportation'}),{to:'',cc:'',bcc:'',body:'',subject:''});
 });
 
-test('a confirmed flight still needs the route and ticket checks',()=>{
+test('a confirmed flight still needs the request, reconfirmation and ticket checks',()=>{
  const row={m:{rotationId:'r',id:'a',services:['Flight']}};
  const base={rotationId:'r',movementId:'a',workflow:'Flight',status:'Confirmed'};
  const s={tasks:[{...base,service:'Flight'}],bookings:[{...base,type:'Flight'}]};
  const flight=()=>individualServices(s,row,t=>t.status==='Confirmed')[0];
  assert.equal(flight().finished,false);
- s.tasks.push({...base,key:'r:a:flight-step-list'});
+ s.tasks.push({...base,key:'r:a:flight-step-request'},{...base,key:'r:a:flight-step-options'});
+ assert.equal(flight().total,4);
  assert.equal(flight().finished,false);
  s.tasks.push({...base,key:'r:a:flight-step-ticket'});
  assert.equal(flight().finished,true);
@@ -45,18 +46,18 @@ test('progress counts the same checkboxes as the panel, independent of bookings 
  const t={movementId:'a',rotationId:'r',status:'Completed'};
  const tasks=[{...t,service:'Hotel'},{...t,service:'Transportation',status:'In Progress'},
    {...t,workflow:'Hotel',key:'r:a:hotel-step-rooming'},{...t,service:'Meals',status:'Cancelled'},
-   {...t,service:'Flight'}, {...t,workflow:'Flight',key:'r:a:thai-inbound-Flight-verify'},
+   {...t,service:'Flight'}, {...t,workflow:'Flight',key:'r:a:thai-inbound-Flight-terms'},
    {...t,workflow:'Flight',key:'r:a:thai-inbound-Flight-ticket'},
-   {...t,workflow:'Flight',key:'r:a:thai-inbound-Flight-request',status:'Not Started'}];
+   {...t,workflow:'Flight',key:'r:a:thai-inbound-Flight-request'}];
  const bookings=[{...t,type:'Hotel'},{...t,type:'Hotel',status:'Planned'},{...t,type:'Flight'}];
  const read=()=>individualServices({tasks,bookings},row,task=>task.status==='Completed');
- assert.deepEqual(checkProgress(read()),{n:4,total:5,complete:false});
+ assert.deepEqual(checkProgress(read()),{n:5,total:6,complete:false});
  assert.equal(read()[0].finished,true);
  assert.equal(read()[1].checks.length,2);
  tasks[1].status='Completed';
- assert.deepEqual(checkProgress(read()),{n:5,total:5,complete:true});
+ assert.deepEqual(checkProgress(read()),{n:6,total:6,complete:true});
  tasks[0].status='Not Started';
- assert.deepEqual(checkProgress(read()),{n:4,total:5,complete:false});
+ assert.deepEqual(checkProgress(read()),{n:5,total:6,complete:false});
 });
 test('restricted and withdrawn tasks do not add invisible checks',()=>{
  const row={m:{id:'a',rotationId:'r',services:[]}};
