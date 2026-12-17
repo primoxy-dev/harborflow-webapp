@@ -1,4 +1,4 @@
-import {candidates,rosterDiff,plannerNumbers,ordinal} from './lib/fvsb-planning.mjs';
+import {plannerUploadDue,candidates,rosterDiff,plannerNumbers,ordinal} from './lib/fvsb-planning.mjs';
 import {hotelDraft,formattedBody,isHotel,hotelKey,hotelLabels} from './lib/fvsb-hotel.mjs';
 import {applyFvsb,mealPolicy} from './lib/fvsb-model.mjs';
 import {parseFlightLine,checkProgress,individualServices,routeText,passengerTicket} from './lib/fvsb-service-flow.mjs';
@@ -78,7 +78,8 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   const find=selector=>root.querySelector(selector);
   const dialog=find('[data-fv-dialog]');
   const body=find('[data-fv-body]');
-  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const thaiDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Bangkok'});
+  let today=thaiDay.format(new Date());
   let trainingRequest=null;
   let record=null, loading=false, saving=false, requestId=0;
   let view='planner', month=today.slice(0,7), chosenDay=today, week=plus(today,-((new Date(today).getUTCDay()+6)%7));
@@ -196,7 +197,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const tools=find('[data-fv-actions]');
     find('.fv-header').append(tools);
     find('[data-fv-actions]').innerHTML=button('Refresh','reload')+
-      (editable()?'<label class="fv-file">Import Excel<input type="file" accept=".xlsx" data-fv-upload></label>':'');
+      (editable()?'<label class="fv-file" title="คลิกหรือลากไฟล์ .xlsx มาวาง">Import Excel · ลากวางได้<input type="file" accept=".xlsx" data-fv-upload></label>':'');
     find('[data-fv-nav]').innerHTML=`<button type="button" data-fv="view" data-id="planner" aria-current="${view==='planner'?'page':'false'}">Monthly crew planner</button>`+
       (canFinance()?'<button type="button" data-fv="view" data-id="invoices" aria-current="'+(view==='invoices'?'page':'false')+'">Travel Cue · Invoice</button>':'')+
       select('fv-tools','',{'':'เครื่องมือ FVSB',search:'Search FVSB',mine:'My tasks',alerts:'Notifications',dashboard:'Weekly overview',people:'Personnel',services:'Bookings',documents:'Documents',contacts:'Contacts',recurring:'Recurring services',...(canFinance()?{finance:'Finance'}:{}),activity:'Activity',...(owner()?{access:'Access',policy:'Internal rules'}:{})},view);
@@ -234,6 +235,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     }
     const scroller=body.querySelector('.fv-month-scroll');
     if (scroller) scroller.scrollLeft=left;
+    if(view==='planner'||view==='alerts')refreshPlannerDay();
   }
   function dashboard() {
     const due=actionsRequired(state(),today);
@@ -288,7 +290,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const numbers=plannerNumbers(state());
     const overdue=(state().emailDrafts||[]).filter(d=>d.mailStatus!=='Confirmed'&&d.followUp&&d.followUp<=today);
     const conflicts=state().rotations.filter(r=>numbers.get(r.id)?.conflict);
-    return {due,mine,numbers,conflicts,overdue,count:overdue.length+due.tasks.length+due.expiries.length+due.flights.length+conflicts.length};
+    return {due,mine,numbers,conflicts,overdue,count:Number(plannerUploadDue(state().revisions,today))+overdue.length+due.tasks.length+due.expiries.length+due.flights.length+conflicts.length};
   }
   function summaryBar(){
     const {mine,count}=workItems();
@@ -301,7 +303,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   function worklist(){
     const s=state(),{mine,due,count,numbers,conflicts,overdue}=workItems();
     if(view==='mine')return '<section class="panel">'+heading('My tasks · '+mine.length)+taskRows(mine)+'</section>';
-    if(view==='alerts')return '<section class="panel">'+heading('Notifications · '+count)+taskRows(due.tasks)+
+    if(view==='alerts')return '<section class="panel">'+heading('Notifications · '+count)+uploadReminder()+taskRows(due.tasks)+
       grid(['Document','Expiry','Level'],due.expiries.map(d=>[esc(d.label),esc(d.expiry),esc(d.alert)]))+
       due.flights.map(f=>button('Flight · '+person(f.personId)?.name+' · '+f.date,'round-day',f.date)).join('')+
       overdue.map(d=>button('Follow-up · '+d.subject,'mail-reminder',d.id)).join('')+
@@ -330,6 +332,39 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       ${grid(['Personnel','Flight','Status',''],data.rows.map(({m,person:p,ready})=>[planning&&!m.executed?'<span draggable="true" data-passenger="'+esc(m.id)+'">⠿ '+esc(p.name)+'</span>':esc(p.name),esc(flights.find(f=>f.id===m.flightId)?.code||'Unassigned'),esc(m.executed?'Executed':m.outcome&&m.outcome!=='Scheduled'?m.outcome:ready?'Ready':'Pending'),planning&&!m.executed?button('เปลี่ยนสถานะ','outcome',m.id):'']))}
     </details><div class="fv-actions">${actions}${r.review?chip('ส่งตรวจโดย '+r.review.by,'ready'):''}</div>`;
   }
+  function uploadReminder(){
+    if(!plannerUploadDue(state().revisions,today))return '';
+    const day=new Date(today).getUTCDay()===1?'จันทร์':'พฤหัสบดี';
+    return '<div class="fv-upload-due" role="status"><div><strong>ถึงเวลาอัปโหลด Excel ฉบับใหม่</strong><small>Monthly Crew Planner · วัน'+day+'ที่ '+esc(ticketDate(today))+'</small></div>'+
+      (editable()?button('อัปโหลด Excel · ลากวางได้','planner-upload','',true):'<small>รอผู้รับผิดชอบอัปโหลดไฟล์</small>')+'</div>';
+  }
+  function refreshPlannerDay(){
+    const on=thaiDay.format(new Date());
+    if(on!==today){
+      today=on;
+      if(record&&['planner','alerts'].includes(view)){renderBody();return;}
+    }
+    const table=body.querySelector('.fv-month-scroll table');
+    if(!table)return;
+    for(const cell of table.querySelectorAll('[data-planner-day]')){
+      const current=cell.dataset.plannerDay===on;
+      cell.classList.toggle('fv-today',current);
+      if(cell.tagName==='TH'){
+        if(current)cell.setAttribute('aria-current','date');
+        else cell.removeAttribute('aria-current');
+      }
+    }
+  }
+  function scheduleMidnight(){
+    const day=86400000;
+    setTimeout(()=>{
+      if(!root.isConnected)return;
+      refreshPlannerDay();
+      scheduleMidnight();
+    },day-(Date.now()+7*3600000)%day+100);
+  }
+  scheduleMidnight();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPlannerDay();});
   function planner() {
     const workbook=state().schedule;
     const cells=new Map();
@@ -345,9 +380,10 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       for(const {m,ready} of rotationTimeline(state(),r).rows)
         cells.set(r.date+m.personId+m.direction,{id:m.id,ready,executed:m.executed||['Executed','Reconciliation','Closed'].includes(r.phase)});
     }
-    if (!workbook) return `<section class="panel">${heading('Monthly crew planner')}<p>Import the <b>MEDCO &amp; FVSB</b> sheet to create rotations and link movements.</p></section>`;
+    if (!workbook) return `<section class="panel">${heading('Monthly crew planner')}${uploadReminder()}<p>Import the <b>MEDCO &amp; FVSB</b> sheet to create rotations and link movements.</p></section>`;
     const archived=workbook.archivedMonths?.[month];
     const schedule=archived || workbook;
+    const changes=schedule.changes?.[month]||{};
     const start=new Date(month+'-01T00:00:00Z');
     const last=new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+1,0)).getUTCDate();
     const range=Array.from({length:last},(_,index)=>plus(month+'-01',index));
@@ -358,6 +394,12 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       return {...row,entries:{...row.entries,...extra?.entries}};
     });
     visibleRows.push(...manualById.values());
+    // Show withdrawn cells without reactivating the original movement.
+    for(const id of Object.keys(changes)){
+      const p=person(id);
+      if(p&&!visibleRows.some(row=>row.personId===id))
+        visibleRows.push({...p,personId:id,entries:{},removed:true});
+    }
     visibleRows.filter(p=>applies(p.name+' '+p.company+' '+p.position,'')).forEach((row,index)=>{
       const no=row.slot ?? index+1;
       const previous=slots.at(-1);
@@ -371,17 +413,21 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       if (!hues.has(key)) hues.set(key,(192+hues.size*137.508)%360);
       return `<tbody class="fv-slot" style="--role-hue:${hues.get(key).toFixed(1)}">
         ${slot.people.map((row,index)=>`<tr>${index===0?`<td class="fv-number" rowspan="${slot.people.length}">${esc(slot.no)}</td>`:''}
-          <th scope="row" class="fv-name">${esc(row.name)}<small class="fv-compact-meta">${esc(row.company)} · ${esc(row.position)}</small></th>
+          <th scope="row" class="fv-name">${esc(row.name)}${row.removed?chip('ถอนจากไฟล์','wait'):''}<small class="fv-compact-meta">${esc(row.company)} · ${esc(row.position)}</small></th>
           ${index===0?`<td class="fv-company" rowspan="${slot.people.length}">${esc(slot.company)}</td><td class="fv-position" rowspan="${slot.people.length}">${esc(slot.position)}</td>`:''}
           ${range.map(on=>{
             const code=row.entries[on];
             const cell=cells.get(on+row.personId+(code==='HO'?state().policy.hoDirection:state().policy.hiDirection));
-            if((code==='HO'||code==='HI')&&!cell)return '<td title="Withdrawn">—</td>';
-            return `<td>${code==='HO'||code==='HI'?`<button type="button" class="fv-code ${code.toLowerCase()}" data-fv="round-day" data-id="${on}" data-mid="${esc(cell?.id)}" data-gate="${!cell?'':cell.executed?'done':cell.ready?'ready':'pending'}" aria-label="${esc(row.name+' '+code+' '+showDate(on))}">${code}</button>`:esc(code??'–')}</td>`;
+            const withdrawn=(code==='HO'||code==='HI')&&!cell;
+            const delta=changes[row.personId];
+            const changed=delta&&Object.hasOwn(delta,on);
+            const note=changed?'Excel · '+(delta[on]??'ว่าง')+' → '+(schedule.people.find(p=>p.personId===row.personId)?.entries[on]??'ว่าง'):'';
+            const star=changed?'<span class="fv-change-star" role="img" aria-label="'+esc(note)+'">*</span>':'';
+            return `<td data-planner-day="${on}"${changed?' class="fv-changed" title="'+esc(note)+'"':withdrawn?' title="Withdrawn"':''}>${star}${withdrawn?'—':code==='HO'||code==='HI'?`<button type="button" class="fv-code ${code.toLowerCase()}" data-fv="round-day" data-id="${on}" data-mid="${esc(cell?.id)}" data-gate="${!cell?'':cell.executed?'done':cell.ready?'ready':'pending'}" aria-label="${esc(row.name+' '+code+' '+showDate(on))}">${code}</button>`:esc(code??'–')}</td>`;
           }).join('')}</tr>`).join('')}</tbody>`;
     }).join('');
-    return `<section class="panel">${heading('Monthly crew planner',chooseMonth())}${summaryBar()}
-      <p class="fv-sub"><span style="color:#a32a28">● ค้าง / รอจัดเที่ยว</span> · <span style="color:#087258">● พร้อมรายคน</span> · <span style="color:#2462a4">● เดินทางแล้ว</span></p>
+    return `<section class="panel">${heading('Monthly crew planner',chooseMonth())}${uploadReminder()}${summaryBar()}
+      <p class="fv-sub"><span style="color:#a32a28">● ค้าง / รอจัดเที่ยว</span> · <span style="color:#087258">● พร้อมรายคน</span> · <span style="color:#2462a4">● เดินทางแล้ว</span> · <span class="fv-change-key">*</span> เปลี่ยนจาก Excel ครั้งก่อน · <span class="fv-today-key">วันนี้</span></p>
       <p class="fv-sub">Revision ${esc(schedule.revision)} · ${esc(schedule.source)}${archived?' · Previous workbook':''}</p>${filter('Find name or position')}
       ${!archived && !workbook.months.includes(month)&&!visibleRows.some(row=>Object.keys(row.entries).some(on=>on.startsWith(month)))?'<p class="fv-empty">This month is outside the imported workbook.</p>':
         `<div class="fv-scroll fv-month-scroll" tabindex="0" role="region" aria-label="Scrollable month">
@@ -393,7 +439,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
               const active=r?state().movements.filter(m=>m.rotationId===r.id && m.active):[];
               const inbound=active.filter(m=>m.direction==='Inbound').length;
               const label=weekdayName.format(new Date(on))+' '+showDate(on)+(r?` · ${inbound} Inbound / ${active.length-inbound} Outbound`:'');
-              return `<th class="${state().policy.receiveDays.includes(day)?'fv-review ':''}${hasCode||active.length?'fv-travel':''}">
+              return `<th data-planner-day="${on}" class="${state().policy.receiveDays.includes(day)?'fv-review ':''}${hasCode||active.length?'fv-travel':''}">
                 <button type="button" data-fv="round-day" data-id="${on}" aria-label="${esc(label)}" title="${esc(label)}">${Number(on.slice(-2))}</button></th>`;
             }).join('')}</tr></thead>${rows}</table></div>`}
       <p class="fv-sub">Select an HO / HI cell or date to open its Rotation &amp; Flow.</p></section>`;
@@ -1423,6 +1469,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     if (action==='reload') {void load();return;}
     if (!record||saving) return;
     switch(action) {
+      case 'planner-upload':if(editable())find('[data-fv-upload]')?.click();break;
       case 'fi-clear':invoiceMonth=query=statusFilter='';renderBody();break;
       case 'fi-cancel':invoiceEdit=null;renderBody();say('');break;
       case 'fi-save':void saveInvoice(id);break;
@@ -1677,10 +1724,45 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const row=event.target.closest('[data-passenger]');
     if(row)event.dataTransfer.setData('application/x-fvsb-movement',row.dataset.passenger);
   });
+  const uploadTarget='.fv-file,[data-fv="planner-upload"]';
+  let readingWorkbook=false;
+  async function previewWorkbook(files){
+    if(!editable()||saving||readingWorkbook||dialog.open)return;
+    if(files.length!==1||!/[.]xlsx$/i.test(files[0].name))return say('เลือกไฟล์ Excel (.xlsx) ครั้งละ 1 ไฟล์',true);
+    const file=files[0];
+    readingWorkbook=true;
+    say('กำลังอ่านไฟล์ Excel…');
+    try {
+      const parsed=await readFvsbSchedule(file,{includePeople:true});
+      const stamp=file.name.match(/Updated\s+(\d{1,2})\s+([a-z]+)\s+(\d{4})/i);
+      const timestamp=stamp?Date.parse(stamp.slice(1).join(' ')+' UTC'):NaN;
+      say('');
+      if(editable()&&!dialog.open)showForm('import',{people:parsed.people,months:parsed.months,source:file.name,revision:Number.isFinite(timestamp)?iso(timestamp):today});
+    } catch(error) {say(error.message,true);}
+    finally {readingWorkbook=false;}
+  }
+  root.addEventListener('dragleave',event=>{
+    const zone=event.target.closest(uploadTarget);
+    if(zone&&!zone.contains(event.relatedTarget))zone.classList.remove('fv-dragging');
+  });
   root.addEventListener('dragover',event=>{
+    const zone=event.target.closest(uploadTarget);
+    if(zone&&event.dataTransfer.types.includes('Files')){
+      event.preventDefault();
+      event.dataTransfer.dropEffect='copy';
+      zone.classList.add('fv-dragging');
+      return;
+    }
     if(event.target.closest('[data-flight]')&&event.dataTransfer.types.includes('application/x-fvsb-movement'))event.preventDefault();
   });
   root.addEventListener('drop',async event=>{
+    const zone=event.target.closest(uploadTarget);
+    if(zone&&event.dataTransfer.types.includes('Files')){
+      event.preventDefault();
+      zone.classList.remove('fv-dragging');
+      await previewWorkbook([...event.dataTransfer.files]);
+      return;
+    }
     const flight=event.target.closest('[data-flight]')?.dataset.flight;
     const mid=event.dataTransfer.getData('application/x-fvsb-movement');
     const f=rotation()?.flights?.find(item=>item.id===flight);
@@ -1772,14 +1854,9 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       return;
     }
     if (element.hasAttribute('data-fv-upload')) {
-      const file=element.files?.[0];element.value='';
-      if (!file||!editable()) return;
-      try {
-        const parsed=await readFvsbSchedule(file,{includePeople:true});
-        const stamp=file.name.match(/Updated\s+(\d{1,2})\s+([a-z]+)\s+(\d{4})/i);
-        const timestamp=stamp?Date.parse(stamp.slice(1).join(' ')+' UTC'):NaN;
-        showForm('import',{people:parsed.people,months:parsed.months,source:file.name,revision:Number.isFinite(timestamp)?iso(timestamp):today});
-      } catch(error) {say(error.message,true);}
+      const files=[...element.files];
+      element.value='';
+      if(files.length)await previewWorkbook(files);
     } else if (element.name==='fv-month' && /^20\d{2}-(0[1-9]|1[0-2])$/.test(element.value)) {
       month=element.value;renderBody();
     } else if (element.name==='fv-rotation') {
