@@ -527,32 +527,42 @@
 .fi-sheet .fi-total {display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;background:#edf8f6;color:#356161;border-radius:7px;font-size:13px}
 .fi-total strong {margin-right:16px;color:#10334b;font-variant-numeric:tabular-nums}
 .fi-grid {overflow:auto;max-height:60vh;border:1px solid #cad9e6;border-radius:8px;scroll-padding-inline:150px 110px}
-.fi-grid table {width:max-content;min-width:100%;border-collapse:separate;border-spacing:0;font-size:13px;font-variant-numeric:tabular-nums}
-.fi-grid :is(td,th) {padding:9px 11px;text-align:left;white-space:nowrap;border:solid #d9e3ed;border-width:0 1px 1px 0;background:white;line-height:1.55}
+.fi-grid table {width:100%;min-width:1110px;border-collapse:separate;border-spacing:0;font-size:13px;font-variant-numeric:tabular-nums}
+.fi-grid :is(td,th) {padding:11px 10px;text-align:left;border:solid #d9e3ed;border-width:0 1px 1px 0;background:white;line-height:1.5;overflow-wrap:anywhere}
 .fi-grid tbody tr:nth-child(even)>* {background:#f7fafc}
-.fi-grid tr>th:first-child {position:sticky;left:0;z-index:1;color:#00786e}
-.fi-grid tr>:nth-child(13) {position:sticky;right:0;box-shadow:-3px 0 6px #0e2d4610}
-.fi-grid thead tr>th {position:sticky;top:0;z-index:2;background:#16334d;color:white;font-weight:600}
-.fi-grid thead tr>th:is(:first-child,:nth-child(13)){z-index:3;color:white;background:#08786f}
+.fi-grid tr>th:first-child {position:sticky;left:0;z-index:1;color:#00786e;white-space:nowrap}
+.fi-grid thead tr>th {position:sticky;top:0;z-index:2;background:#16334d;color:white;font-weight:600;white-space:nowrap}
+.fi-grid thead tr>th:first-child{z-index:3;color:white;background:#08786f}
 .fi-grid tbody tr:is(:hover,.editing)>* {background:#e3f6f1}
-.fi-grid .num {text-align:right}
-.fi-grid small {display:block}
-.fi-grid :is(input,select) {width:145px;border:1px solid #058579;padding:6px;background:white;border-radius:4px}
+.fi-grid .num,.fi-grid thead th:nth-child(n+7) {text-align:right;white-space:nowrap}
+.fi-grid td:nth-child(4){width:15%}
+.fi-grid td:nth-child(5){width:21%}
+.fi-grid td:nth-child(3){white-space:nowrap}
+.fi-grid small {display:block;margin-top:4px;color:#526b82;font-size:12px}
+.fi-grid .fi-variance{color:#9d5100}
+.fi-grid .fi-review>td {background:#eef9f7}
+.fi-review>td>div {display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.fi-grid :is(input,select) {border:1px solid #88b7b2;padding:7px;background:white;border-radius:6px}
+.fi-grid input {flex:1;min-width:195px}
 .fi-grid button {font-size:12px;padding:6px 9px}
-.fi-grid button+button {margin-left:4px}
-@container fvsb (max-width:720px) {
- .fi-grid tr>:nth-child(13),.fi-grid tr>th:first-child {position:static}
- .fi-grid thead tr>th:is(:first-child,:nth-child(13)){position:sticky;left:auto;right:auto}
- .fi-grid {scroll-padding-inline:10px}
-}
+.fi-grid button[data-fv=cue],.fi-grid button[data-fv=fi-edit]{padding:0;border:none;background:none;color:#00786e;text-align:left;font-weight:600;overflow-wrap:anywhere;max-width:150px}
+.fi-grid button[data-fv=cue]{font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.fi-grid button[data-fv=fi-edit]{color:#43617d;font-weight:500}
+@media(max-width:620px){.fi-grid tr>th:first-child{left:auto}.fi-grid {scroll-padding-inline:10px}.fi-review>td>div{position:sticky;left:10px;max-width:70vw}}
 .fi-sheet .fv-filter {margin:2px 0}
 .fi-sheet .fv-filter :is(input,select) {display:block;margin-top:4px;width:100%;height:37px;padding:6px 10px;border:1px solid #cddcea;border-radius:7px;color:#16334d;background:white;font:inherit}
 .fi-sheet .fv-filter label:first-child {max-width:500px}
-.fi-grid tbody tr>th:first-child {max-width:175px;overflow-wrap:anywhere;white-space:normal}
-.fi-grid td:nth-child(12),.fi-grid td:last-child {max-width:230px;white-space:normal;overflow-wrap:anywhere}
 .fi-grid .num[data-delta] {font-weight:600}
 .fvsb-app .ft-upload{position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 8px 32px;padding:12px;border:1px dashed #83bdb9;border-radius:9px;font-size:12px;color:#536d85;cursor:pointer;background:#f7fcfc}
 .fvsb-app .ft-upload b{color:#007972;font-size:14px}
 .fvsb-app .ft-upload:is(:hover,:focus-within,.fv-dragging){background:#def6f2;outline:2px solid teal}
 .fvsb-app .ft-upload input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .fvsb-app .ft-inset a{overflow-wrap:anywhere}
+.fvsb-app dialog:has(.fc-invoice){width:min(610px,94vw);padding:22px;border-radius:16px}
+.fvsb-app .fc-invoice .fv-form{gap:14px 16px;margin:18px 0}
+.fvsb-app .fc-invoice label{display:grid;gap:5px;font-size:13px;color:#425c75;min-width:0}
+.fvsb-app .fc-invoice label:has([name=flightDetails]){grid-column:1/-1}
+.fvsb-app .fc-invoice :is(input,select){box-sizing:border-box;width:100%;min-width:0;border:1px solid #d5e1ec;background:white;padding:9px 10px;color:#102c4d;border-radius:8px;font:inherit}
+.fvsb-app .fc-invoice input[readonly]{color:teal;background:#ebf8f6;font-weight:700}
+.fvsb-app .fc-invoice [data-net]{color:#007972}
+.fvsb-app .fc-invoice .fv-bar:last-child{border-top:1px solid #dce6ef;padding-top:15px}
