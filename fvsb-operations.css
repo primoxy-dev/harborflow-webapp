@@ -14,8 +14,11 @@
 .fvsb-app .fv-file { position:relative; overflow:hidden; display:inline-flex; padding:7px 11px; border-radius:7px; background:var(--teal); color:#fff; font-weight:650; }
 .fvsb-app .fv-file input { position:absolute; inset:0; opacity:0; cursor:pointer; }
 .fvsb-app .fv-file:focus-within { outline:2px solid var(--teal); outline-offset:2px; }
+.fvsb-app :is(.fv-file,[data-fv="planner-upload"]).fv-dragging {background:#dcfff6;color:#00594e;outline:2px dashed #0a9c87;outline-offset:3px}
 .fvsb-app .fv-notice { color:var(--teal); font-size:13px; }
 .fvsb-app .fv-notice:empty { display:none; }
+.fvsb-app .fv-upload-due {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:10px 0 14px;padding:11px 15px;background:#fff7e3;border:1px solid #f5da9a;border-left:4px solid #e59713;border-radius:9px;color:#764603;font-size:14px}
+.fvsb-app .fv-upload-due small {display:block;margin-top:3px;color:#865b20;font-size:12px}
 .fvsb-app .fv-error { color:var(--red); }
 .fvsb-app .fv-sub, .fvsb-app .fv-empty { color:var(--muted); font-size:12px; }
 .fvsb-app .fv-filter { align-items:end; margin:8px 0 12px; }
@@ -49,6 +52,13 @@
 .fvsb-app .fv-code { border:0; border-radius:5px; color:#fff; padding:2px 4px; font-size:12px; font-weight:550; }
 .fvsb-app .fv-code.ho { background:#006751; }
 .fvsb-app .fv-code.hi { background:#48329b; }
+.fvsb-app .fv-month-scroll td.fv-changed {position:relative}
+.fvsb-app :is(.fv-change-key,.fv-change-star) {color:#d4102d;font:bold 18px/1 Arial,sans-serif}
+.fvsb-app .fv-change-star {position:absolute;top:1px;right:1px;pointer-events:none;text-shadow:0 0 2px white,0 0 2px white}
+.fvsb-app .fv-month-scroll tbody td.fv-today {background:#d7edff;box-shadow:inset 2px 0 #62a4e5,inset -2px 0 #62a4e5}
+.fvsb-app .fv-month-scroll thead th.fv-today[aria-current="date"],.fvsb-app .fv-today-key {background:#1764ad;color:white}
+.fvsb-app .fv-month-scroll thead .fv-today button {color:white;font-weight:700}
+.fvsb-app .fv-today-key {padding:1px 6px;border-radius:4px}
 .fvsb-app .fv-phases { display:flex; flex-wrap:wrap; gap:5px; list-style:none; margin:9px 0; padding:0; }
 .fvsb-app .fv-phases li { padding:4px 7px; border:1px solid var(--line); border-radius:6px; font-size:12px; color:var(--muted); }
 .fvsb-app .fv-phases .reached { background:var(--green-bg); color:var(--teal); }

@@ -2,13 +2,43 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {applyFvsb,emptyFvsb} from '../lib/fvsb-model.mjs';
-import {plannerNumbers,ordinal,rosterDiff} from '../lib/fvsb-planning.mjs';
+import {plannerNumbers,ordinal,rosterDiff,plannerUploadDue} from '../lib/fvsb-planning.mjs';
 const ctx={actor:'ops',now:'2026-12-31T17:01:00Z',id:randomUUID,enforceReview:true};
 const run=(s,action,input)=>applyFvsb(s,{action,input},ctx).state;
 const day='2027-01-05',later='2027-01-08';
 const row=(name,entries={[day]:'HO'})=>({name,entries,company:'Fixture',position:'Deck'});
 const file={source:'Fixture.xlsx',revision:'2027-01-04',mode:'partial',confirmed:true,months:['2027-01'],from:'2027-01-01',to:'2027-01-31',people:[row('Demo A'),row('Demo B')]};
 const start=()=>run(emptyFvsb(),'import',file);
+test('Excel reminder follows Monday and Thursday in Bangkok and clears on committed import',()=>{
+  const week=Array.from({length:7},(_,i)=>plannerUploadDue([], '2026-12-'+(14+i)));
+  assert.deepEqual(week,[true,false,false,true,false,false,false]);
+  const thu='2026-12-17';
+  assert.equal(plannerUploadDue([{at:'2026-12-16T16:59:59Z'}],thu),true);
+  const {state}=applyFvsb(emptyFvsb(),{action:'import',input:file},{...ctx,now:'2026-12-16T17:00:00Z'});
+  assert.equal(plannerUploadDue(state.revisions,thu),false);
+  assert.equal(plannerUploadDue(state.revisions,'2026-12-21'),true);
+});
+test('planner compares cells by identity and day, including cleared and numeric days',()=>{
+  const s=start(),[a,b]=s.people;
+  assert.deepEqual(s.schedule.changes,{});
+  const next=run(s,'import',{...file,people:[row('Demo B'),row('Demo A',{[day]:null,[later]:'HI','2027-01-09':3})]});
+  assert.deepEqual(next.schedule.changes,{'2027-01':{[a.id]:{[day]:'HO',[later]:null,'2027-01-09':null}}});
+  const range=run(next,'import',{...file,from:'2027-01-09',people:[row('Demo A',{'2027-01-09':4})]});
+  assert.deepEqual(range.schedule.changes['2027-01'][a.id],{[day]:'HO',[later]:null,'2027-01-09':3});
+  const same=run(range,'import',{...file,people:[row('Demo A',{'2027-01-09':4})]});
+  assert.deepEqual(same.schedule.changes,{});
+  const full=run(same,'import',{...file,mode:'full',people:[row('Demo A')]});
+  assert.equal(full.schedule.changes['2027-01'][b.id][day],'HO');
+});
+test('planner keeps archived highlights and compares a returning month against its archive',()=>{
+  const s=start(),id=s.people[0].id;
+  const changed=run(s,'import',{...file,people:[row('Demo A',{[day]:'HI'})]});
+  const feb=run(changed,'import',{...file,months:['2027-02'],from:'2027-02-01',to:'2027-02-28',people:[row('Demo A',{'2027-02-01':4})]});
+  assert.deepEqual(feb.schedule.changes,{});
+  assert.equal(feb.schedule.archivedMonths['2027-01'].changes['2027-01'][id][day],'HO');
+  const back=run(feb,'import',file);
+  assert.equal(back.schedule.changes['2027-01'][id][day],'HI');
+});
 test('preview confirmation, stable crew aliases, reimport and full withdrawal',()=>{
   assert.throws(()=>run(emptyFvsb(),'import',{...file,confirmed:false}),/Confirm/);
   const s=start();
