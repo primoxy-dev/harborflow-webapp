@@ -603,6 +603,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         return '<div class="ft-check">'+control+(t?button(label,'edit-task',t.id):'<span>'+label+'</span>')+'</div>';
       };
     function serviceDetails(s,i,actions){
+      const editBooking=type=>canEdit?button('+ '+type,'fs-add',type):'';
       const p=selected.person;
       const labels={Hotel:'ยืนยันห้องพักและวันเข้าพัก',Transportation:'ยืนยันรถรับส่งและจุดนัดหมาย',Meals:'ตรวจสอบค่าอาหารและผู้รับผิดชอบ',Training:'ยืนยันการจองอบรม',Medical:'ยืนยันนัดตรวจสุขภาพ'};
       const title=t=>{
