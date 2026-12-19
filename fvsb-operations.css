@@ -574,3 +574,11 @@
 .fvsb-app .fv-quote-list input[type=checkbox] {accent-color:teal;width:16px;height:16px;flex:none}
 .fvsb-app .fv-quote-list input[type=text] {background:white;color:#16334d;border:1px solid #c9dce2;border-radius:6px;padding:8px;min-width:0;width:100%;font-size:12px}
 @media(max-width:760px){.fvsb-app .fv-quote-list>div{grid-template-columns:1fr;gap:4px}}
+.fvsb-app .ft-upload small{flex-basis:100%;font-size:12px}
+.fvsb-app .ft-mail-summary{background:#edf9f6;color:#17565c;padding:12px 15px;border-radius:9px;font-size:13px;line-height:1.65;overflow-wrap:anywhere}
+.fvsb-app .ft-mail-summary a{color:#00786b}
+.fvsb-app .ft-mail-select{display:grid;gap:12px}
+.fvsb-app .ft-mail-select label{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #d6e4ef;border-radius:9px;cursor:pointer;overflow-wrap:anywhere}
+.fvsb-app .ft-mail-select label:has(:checked){background:#edf9f6;border-color:teal}
+.fvsb-app .ft-mail-select small{display:block;color:#466582}
+.fvsb-app .ft-mail-select select{min-width:0;flex:1}

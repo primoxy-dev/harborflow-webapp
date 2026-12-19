@@ -277,3 +277,24 @@ test('flight quote drafts reject selections in another rotation and stale bookin
  assert.throws(()=>save({...row,bookingId}));
  save({...row,bookingId,version:1});
 });
+
+test('saving an imported ticket links the booking and personal file to the same movement atomically',()=>{
+ const w=workspace(),rotationId=w.round(),personId=w.person('Sample Crew');
+ const movementId=w.save('movement',{rotationId,personId,direction:'Inbound',services:['Flight']});
+ const other=w.save('movement',{rotationId,personId:w.person('Another Crew'),direction:'Outbound',services:['Flight']});
+ w.save('generate',{rotationId});
+ const task=w.state.tasks.find(t=>t.movementId===movementId&&t.workflow==='Flight'&&/-ticket$/.test(t.key));
+ const input={taskId:task.id,personId,kind:'Personal',file:{name:'demo.pdf',data:'test'},label:'demo.pdf',
+   ticketInvoice:{movementId,rotationId,vendor:'Travel Cue',reference:'INV-1',amount:11000,currency:'THB',status:'Pending',cue:{passenger:'Sample Crew',bookingType:'Crew change',flightDetails:'FD3523',documentDate:travel,fare:10000,taxes:1000,credit:0}}};
+ assert.throws(()=>w.save('document',{...input,ticketInvoice:{...input.ticketInvoice,movementId:other}}));
+ assert.throws(()=>w.save('document',{...input,kind:'Attachment'}));
+ assert.equal(w.state.bookings.length,0);
+ assert.equal(w.state.documents.length,0);
+ const id=w.save('document',input);
+ const file=w.state.documents.find(d=>d.id===id);
+ assert.equal(file.bookingId,w.state.bookings[0].id);
+ assert.equal(file.invoiceId,w.state.financial[0].id);
+ assert.equal(w.state.financial[0].cue.flightDetails,'FD3523');
+ assert.equal(file.file,true);
+ assert.equal(file.personId,personId);
+});
