@@ -574,3 +574,10 @@
 .fvsb-app .fv-quote-list input[type=checkbox] {accent-color:teal;width:16px;height:16px;flex:none}
 .fvsb-app .fv-quote-list input[type=text] {background:white;color:#16334d;border:1px solid #c9dce2;border-radius:6px;padding:8px;min-width:0;width:100%;font-size:12px}
 @media(max-width:760px){.fvsb-app .fv-quote-list>div{grid-template-columns:1fr;gap:4px}}
+.fvsb-app .fr-line{display:flex;align-items:center;gap:6px;padding:9px 11px;margin:4px 0 14px 31px;border:1px dashed #a2c8c6;border-radius:9px;background:#f7fcfc;flex-wrap:wrap}
+.fvsb-app .fr-line label{flex:1 1 185px;min-width:0;cursor:pointer;position:relative;font-size:13px;color:#00766d}
+.fvsb-app .fr-line small{display:block;font-size:12px;color:#526a83;margin-top:3px}
+.fvsb-app .fr-line input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.fvsb-app .fr-line:is(.fv-dragging,:focus-within){background:#e0f6f2;outline:2px solid teal}
+.fvsb-app .fr-line button{font-size:13px;color:teal}
+.fvsb-app .fr-line button:disabled{opacity:.55}

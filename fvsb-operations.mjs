@@ -1,3 +1,4 @@
+import {flightReply,replySteps} from './lib/fvsb-reply.mjs';
 import {plannerUploadDue,candidates,rosterDiff,plannerNumbers,ordinal} from './lib/fvsb-planning.mjs';
 import {hotelDraft,formattedBody,isHotel,hotelKey,hotelLabels} from './lib/fvsb-hotel.mjs';
 import {applyFvsb,mealPolicy} from './lib/fvsb-model.mjs';
@@ -86,7 +87,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   let rotationId='', query='', statusFilter='', events=[], grants=[], historyFor='', form=null;
   const emailEdits=new Map(),lastSelection=new Map();
   let composer=null;
-  const mailFiles=new Map();
+  const mailFiles=new Map(),replies=new Map();
   const rotationDrafts=r=>(state().emailDrafts||[]).filter(d=>d.rotationId===r.id&&(!d.movementId||movement(d.movementId)?.active));
   const state=()=>record.state;
   const editable=()=>['owner','coordinator'].includes(record?.grant.role);
@@ -108,7 +109,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   const showError=error=>{
     if ([401,403].includes(error.status)) {
       record=null;
-      emailEdits.clear();mailFiles.clear();lastSelection.clear();composer=null;
+      emailEdits.clear();mailFiles.clear();replies.clear();lastSelection.clear();composer=null;
       root.insertBefore(find('[data-fv-nav]'),body);
       find('.fv-header').append(find('[data-fv-actions]'));
       find('[data-fv-actions]').innerHTML='';
@@ -646,6 +647,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     function flights(s,actions){
       const {records,checks}=s;
       const [request,reconfirm,issue,ticket]=checks;
+      const reply=template=>canEdit&&record.grant.personal?replyBox(r,mid,template):'';
       const files=ticket&&record.grant.personal?state().documents.filter(d=>d.taskId===ticket.id&&d.file):[];
       const upload=ticket&&canEdit&&record.grant.personal?'<label class="ft-upload" data-ticket="'+esc(ticket.id)+'"><b>+ Flight ticket</b> ลากไฟล์มาวาง หรือคลิกอัปโหลด · PDF, PNG, JPG ≤ 2 MB<input type="file" accept=".pdf,.jpg,.jpeg,.png" data-ticket-input></label>':'';
       const links=files.map(d=>'<div class="ft-inset">'+attachment(d.id,d.label||'Flight ticket')+'</div>').join('');
@@ -662,8 +664,8 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       const setup=!r.detailedWorkflow&&issue&&canEdit&&phases.indexOf(r.phase)<4;
       return '<div class="ft-panel">'+(setup?'<small>สร้าง Checklist ทั้งรอบเพื่อเปิดรายการตรวจเส้นทางและรับ E-ticket</small>':'')+flightLine(request,'ขอราคา และ รายละเอียดเที่ยวบิน')+
         '<div class="ft-route ft-inset" data-fv-airport="'+esc(mid)+'">กำลังตรวจ Crew’s details…</div>'+
-        flightLine(reconfirm,'ขอการยืนยันราคา และ เที่ยวบินล่าสุด')+
-        flightLine(issue,'ยืนยันออกเอกสารเที่ยวบิน')+
+        flightLine(reconfirm,'ขอการยืนยันราคา และ เที่ยวบินล่าสุด')+reply('flight-reconfirm')+
+        flightLine(issue,'ยืนยันออกเอกสารเที่ยวบิน')+reply('flight-issue')+
         flightLine(ticket,'รับ E-ticket และ กรอก Ref. เอกสาร')+upload+links+cards+
         '<div class="fv-actions">'+actions+(records.length<2?cueButton(records[0]?.id||''):'')+
         (setup?button('สร้าง Checklist ทั้งรอบ','generate',r.id):'')+
@@ -1103,7 +1105,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
           body:quoteBody(selected),quoteRows:selected.map(({movementId,bookingId,option,version})=>({movementId,bookingId,option,version}))};
       }
       draft=restoreQuoteTo(state(),draft);
-    }else draft={...draft,cc:withDefaultCc(state().defaultCc,draft.cc)};
+    }else if(!draft.isReply)draft={...draft,cc:withDefaultCc(state().defaultCc,draft.cc)};
     if(fresh)emailEdits.set(draftKey(scope),{...draft});
     const previous=(state().mailHistory||[]).filter(d=>draftKey(d)===draftKey(scope));
     lastSelection.set(r.id+'|'+step,scope);
@@ -1147,12 +1149,13 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       ?`<div class="fv-address fv-cc"><label for="fv-letter-cc">Cc</label><textarea rows="2" class="fv-cc-list" id="fv-letter-cc" name="cc" maxlength="2000">${esc(d.cc)}</textarea></div>`
       :`<div class="fv-address fv-${key}" ${key==='bcc'&&!d.bcc?'hidden':''}><label for="fv-letter-${key}">${label}</label><input id="fv-letter-${key}" name="${key}" ${joining&&key==='to'?'readonly':''} value="${esc(d[key])}" maxlength="${key==='subject'?200:2000}">${extra}</div>`;
     return `<form class="panel fv-letter">
-      <div class="fv-bar fv-letter-title"><h2>${mailIcon} ${g.number??item.step+1}. ${esc(g.short)}</h2><div class="fv-actions"><small data-mail-state>${emailEdits.has(draftKey(item))?'ยังไม่บันทึก':d.updatedAt?'บันทึกแล้ว':'ร่างใหม่'}</small>${button('กลับ','fs-back')}${button('บันทึกแม่แบบ','save-template')}</div></div>
+      <div class="fv-bar fv-letter-title"><h2>${mailIcon} ${g.number??item.step+1}. ${esc(g.short)}</h2><div class="fv-actions"><small data-mail-state>${emailEdits.has(draftKey(item))?'ยังไม่บันทึก':d.updatedAt?'บันทึกแล้ว':'ร่างใหม่'}</small>${button('กลับ','fs-back')}${d.isReply?'':button('บันทึกแม่แบบ','save-template')}</div></div>
       <div class="fv-letter-choices">
       ${select('emailTemplate','แม่แบบอีเมล',Object.fromEntries(item.recommended.map(id=>[id,emailTemplates[id].label])),item.template)}
       ${select('emailMovement','ลูกเรือ / Crew',{'':joining?'เลือกลูกเรือตามประเภทที่เลือก':hotelId==='kantary'?'HO ทั้งเดือน':hotelId?'เลือกลูกเรือ HI':'ทั้งรอบ',...Object.fromEntries(crew.map(m=>[m.id,person(m.personId)?.name+' · '+(m.direction===state().policy.hoDirection?'HO':'HI')]))},item.movementId)}
-      ${select('source','ใช้ข้อความจาก',{'':'HarborFlow',...Object.fromEntries(templates.map(t=>[t.id,t.subject]))},item.source)}
+      ${d.isReply?'':select('source','ใช้ข้อความจาก',{'':'HarborFlow',...Object.fromEntries(templates.map(t=>[t.id,t.subject]))},item.source)}
       ${item.flights.length?select('emailBooking',hotel?'โรงแรม':'เที่ยวบิน',emptyOption(Object.fromEntries(item.flights.map(b=>[b.id,[b.date,b.vendor,b.details?.flightNo,b.time,b.status].filter(Boolean).join(' · ')])),'ไม่เลือกการจอง'),item.bookingId):''}</div>
+      ${d.isReply?'<div class="fv-quote">Reply All · ตรวจสอบ To และ Cc รวมถึงอีเมลของคุณก่อนส่ง'+(!d.reply?' · ไม่พบ Message-ID จึงอาจแยกเป็นหัวข้อใหม่':'')+'</div>':''}
       ${item.template==='flight-request'?quotePicker(item)+(!d.to||!d.cc?'<div class="fv-hotel-bar">กรอก To และ Cc ให้ครบ แล้วกดบันทึกแม่แบบเพื่อใช้ผู้รับเดิมครั้งถัดไป</div>':''):''}
       ${joining?`<div class="fv-hotel-bar"><span role="status" data-joining-status>${esc(item.lookup||"To จาก Crew's details")}</span>
         <label ${state().defaultCc?"hidden":""}>นำเข้า Cc ส่วนตัว<input type="file" name="joiningCc" accept=".json"></label>
@@ -1685,12 +1688,14 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
           if(!selected&&['**','__','~~'].includes(id))el.setSelectionRange(start+2,start+2);}
         el.dispatchEvent(new Event('input',{bubbles:true}));break;
       }
+      case 'reply-all':startReply(id);break;
+      case 'remove-reply':replies.delete(replyKey(rotationId,timeline.person,id));renderBody();break;
       case 'quote-apply':applyQuote();break;
       case 'save-letter':case 'save-template':{
         if(!composer||!editable())break;
         const {rotationId,step,template,movementId,bookingId,draft}=composer;
         if(isCrewManifest(template)&&!draft.to){say(composer.lookup||'ตรวจสอบผู้รับ',true);break;}
-        const input={rotationId,step,template,movementId,bookingId,...emailValues(draft),quoteRows:draft.quoteRows,mailStatus:draft.mailStatus==='Sent'?'Draft':draft.mailStatus,followUp:draft.followUp,sent:draft.sent===true};
+        const input={rotationId,step,template,movementId,bookingId,...emailValues(draft),quoteRows:draft.quoteRows,reply:draft.reply,isReply:draft.isReply,mailStatus:draft.mailStatus==='Sent'?'Draft':draft.mailStatus,followUp:draft.followUp,sent:draft.sent===true};
         if(action==='save-template'&&(state().mailTemplates||[]).some(t=>t.template===template)&&!window.confirm('แทนที่แม่แบบส่วนตัวของอีเมลประเภทนี้หรือไม่?'))break;
         target.disabled=true;
         void command(action==='save-template'?'mail-template':'email-draft',input).then(ok=>{
@@ -1733,7 +1738,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
               const latest=await api('fvsb.joining',{id:item.movementId,template:item.template});
               if(composer!==item||!latest.email||latest.email!==values.to)throw Error("ผู้รับใน Crew's details เปลี่ยนไป กรุณาเปิดร่างใหม่");
             }
-            const email=await exportRotationEmail(item.template,emailValues(values),values);
+            const email=await exportRotationEmail(item.template,{...emailValues(values),reply:item.draft.reply},values);
             const url=URL.createObjectURL(new Blob([email],{type:'message/rfc822'}));
             const link=document.createElement('a');
             link.href=url;link.download='FVSB-'+item.r.date+'-'+item.template+'.eml';link.click();
@@ -1880,7 +1885,43 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     }catch(error){say(error.message,true);}
     finally{zone.inert=false;}
   }
-  const uploadTarget='[data-ticket],.fv-file,[data-fv="planner-upload"]';
+  const replyKey=(rid,mid,template)=>[rid,mid,template].join('|');
+  function replyBox(r,mid,template){
+    const message=replies.get(replyKey(r.id,mid,template));
+    return '<div class="fr-line" data-reply-zone="'+template+'" data-mid="'+esc(mid)+'">'+
+      '<label><input type="file" data-reply-file accept=".msg,.eml" aria-label="อัปโหลดอีเมล '+esc(emailTemplates[template].label)+'">'+
+      (message?'<b>'+esc(message.subject)+'</b><small>'+esc(message.from)+' · เปลี่ยนไฟล์</small>':'<b>+ ลากเมลจาก Travel Cue มาวาง</b><small>หรือคลิกเลือก .msg / .eml · ไม่เกิน 2 MB</small>')+'</label>'+
+      (message?button('ลบ','remove-reply',template):'')+'<button type="button" class="secondary" data-fv="reply-all" data-id="'+template+'" '+(message?'':'disabled')+'>↩ Reply All</button></div>';
+  }
+  async function loadReply(zone,files){
+    if(!files.length||!editable()||!record.grant.personal||saving||zone.inert)return;
+    const {mid,replyZone:template}=zone.dataset;
+    const key=replyKey(rotationId,mid,template);
+    const file=files[0];
+    if(files.length!==1||!file.size||file.size>2097152||!/[.](msg|eml)$/i.test(file.name))return say('เลือกอีเมล .msg หรือ .eml ครั้งละ 1 ไฟล์ ไม่เกิน 2 MB',true);
+    zone.inert=true;
+    try{
+      say('กำลังอ่านอีเมล…');
+      const message=await api('fvsb.reply',{}, {action:'fvsb.reply',file:await fileBody(file)});
+      if(!zone.isConnected)return;
+      replies.set(key,message);
+      renderBody();say('อ่านอีเมลแล้ว · ตรวจสอบผู้ส่งและหัวเรื่องก่อนกด Reply All');
+    }catch(error){say(error.message,true);}
+    finally{zone.inert=false;}
+  }
+  function startReply(template){
+    const mid=timeline.person,r=rotation();
+    if(!r||!editable()||!record.grant.personal||!replySteps.includes(template))return;
+    const msg=replies.get(replyKey(r.id,mid,template));
+    if(!msg||!movement(mid)?.active||movement(mid).rotationId!==r.id)return;
+    const scope={rotationId:r.id,step:4,template,movementId:mid,bookingId:''};
+    const key=draftKey(scope);
+    if((emailEdits.has(key)||rotationDrafts(r).some(d=>draftKey(d)===key))&&!window.confirm('สร้างร่างตอบกลับใหม่แทนร่างเดิมของขั้นตอนนี้หรือไม่?'))return;
+    mailFiles.delete(key);
+    emailEdits.set(key,{...flightReply(template,msg),isReply:true,mailStatus:'Draft'});
+    openEmail(r,4,template,mid,'');
+  }
+  const uploadTarget='[data-reply-zone],[data-ticket],.fv-file,[data-fv="planner-upload"]';
   let readingWorkbook=false;
   async function previewWorkbook(files){
     if(!editable()||saving||readingWorkbook||dialog.open)return;
@@ -1916,7 +1957,8 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     if(zone&&event.dataTransfer.types.includes('Files')){
       event.preventDefault();
       zone.classList.remove('fv-dragging');
-      if(zone.hasAttribute('data-ticket'))await uploadTicket(zone,[...event.dataTransfer.files]);
+      if(zone.hasAttribute('data-reply-zone'))await loadReply(zone,[...event.dataTransfer.files]);
+      else if(zone.hasAttribute('data-ticket'))await uploadTicket(zone,[...event.dataTransfer.files]);
       else await previewWorkbook([...event.dataTransfer.files]);
       return;
     }
@@ -2011,6 +2053,10 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         element.disabled=false;
       }
       return;
+    }
+    if(element.hasAttribute('data-reply-file')){
+      const files=[...element.files];element.value='';
+      await loadReply(element.closest('[data-reply-zone]'),files);return;
     }
     if(element.hasAttribute('data-ticket-input')){
       const files=[...element.files];
