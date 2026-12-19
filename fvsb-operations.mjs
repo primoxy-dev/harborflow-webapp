@@ -7,7 +7,7 @@ import {rotationTimeline} from './lib/fvsb-timeline.mjs';
 import {readFvsbSchedule} from './fpso-schedule.mjs';
 import {actionsRequired,flightPlan,flightWarnings,hotelPolicy,defaultPolicy,readiness,statuses,movementTypes,personnelTypes,serviceTypes,phases,flowForRotation,customChecklist} from './lib/fvsb-model.mjs';
 import {workflowContacts} from './lib/fvsb-workflows.mjs';
-import {quoteRecipients,quoteChoices,quoteBody,withDefaultCc,isCrewManifest,manifestDirection,joiningDraft,composeRotationEmail,emailTemplates,emailTemplatesByStep,exportRotationEmail} from './lib/fvsb-mail.mjs';
+import {restoreQuoteTo,quoteRecipients,quoteChoices,quoteBody,withDefaultCc,isCrewManifest,manifestDirection,joiningDraft,composeRotationEmail,emailTemplates,emailTemplatesByStep,exportRotationEmail} from './lib/fvsb-mail.mjs';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const dayMs=86400000;
@@ -1098,10 +1098,11 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         const seq=plannerNumbers(state()).get(r.id);
         const on=shortDate.format(new Date(r.date))+"'"+r.date.slice(2,4);
         const selected=quoteChoices(state(),r.id,crew?.id).filter(x=>flight?x.bookingId===flight.id:x.movementId===crew?.id);
-        draft={...draft,...quoteRecipients(state(),draft.to),
+        draft={...draft,...quoteRecipients(state()),
           subject:'FSO Suksan Salamander / Flight reservation of '+(seq?ordinal(seq.number)+' ':'')+'crew change on '+on,
           body:quoteBody(selected),quoteRows:selected.map(({movementId,bookingId,option,version})=>({movementId,bookingId,option,version}))};
       }
+      draft=restoreQuoteTo(state(),draft);
     }else draft={...draft,cc:withDefaultCc(state().defaultCc,draft.cc)};
     if(fresh)emailEdits.set(draftKey(scope),{...draft});
     const previous=(state().mailHistory||[]).filter(d=>draftKey(d)===draftKey(scope));
@@ -1698,6 +1699,10 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         });break;
       }
       case 'review-letter':{
+        if(composer?.template==='flight-request'&&!composer.draft.to?.trim()){
+          find('#fv-letter-to')?.focus();
+          say('กรุณาระบุ To ของ Travel Cue ก่อนตรวจสอบอีเมล',true);break;
+        }
         if(composer?.template==='flight-request'&&composer.draft.body.includes('[Flight details]')){
           say('กรุณากรอกรายละเอียดเที่ยวบินให้ครบก่อนตรวจสอบอีเมล',true);break;
         }
@@ -1982,7 +1987,8 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
           if(isHotel(item.template)&&!window.confirm('แม่แบบส่วนตัวอาจมีชื่อผู้เข้าพัก วันที่ และผู้รับเดิม กรุณาตรวจสอบก่อนใช้ ต้องการแทนที่ร่างนี้หรือไม่?')){element.value=item.source||'';return;}
           if(isCrewManifest(item.template))Object.assign(item.draft,joiningDraft(item.r.date,person(movement(item.movementId)?.personId),saved,item.template),{to:item.draft.to});
           else Object.assign(item.draft,emailValues(saved));
-          if(item.template!=='flight-request')item.draft.cc=withDefaultCc(state().defaultCc,item.draft.cc);
+          if(item.template==='flight-request')item.draft=restoreQuoteTo(state(),item.draft);
+          else item.draft.cc=withDefaultCc(state().defaultCc,item.draft.cc);
           item.source=saved.id;emailEdits.set(draftKey(item),{...item.draft});renderBody();
         }else{
           emailEdits.delete(draftKey(item));

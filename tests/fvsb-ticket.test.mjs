@@ -29,3 +29,16 @@ test('request groups flight options by active passenger, retaining the primary p
  assert.deepEqual(rows.map(x=>x.movementId),['b','a']);
  assert.equal(quoteBody(rows),'Good day,\n\nKindly arrange the flights as per below.\n\n1. MS. B DEMO\n\nMON 21 DEC FD3251 KKC DMK 0850 0950 // TG45 KKC BKK 1540 1640\n\n2. MR. ALEX DEMO\n\nMON 21 DEC FD3523 BFV DMK 0830 0925');
 });
+
+import {restoreQuoteTo} from '../lib/fvsb-mail.mjs';
+test('restore blank flight quote To on existing drafts without replacing the edited message or Cc',()=>{
+ const draft={to:'',cc:'team@example.org',body:'Edited message'};
+ const state={contacts:[{organization:'Travel Cue',email:'supplier@example.org'}]};
+ assert.deepEqual(restoreQuoteTo(state,draft),{...draft,to:'supplier@example.org'});
+ state.quoteRecipients={to:'configured@example.org'};
+ assert.equal(restoreQuoteTo(state,draft).to,'configured@example.org');
+ state.mailTemplates=[{template:'flight-request',to:'custom@example.org'}];
+ assert.equal(restoreQuoteTo(state,draft).to,'custom@example.org');
+ assert.equal(restoreQuoteTo(state,{...draft,to:'manual@example.org'}).to,'manual@example.org');
+ assert.equal(restoreQuoteTo({contacts:[...state.contacts,{name:'Travel Cue',email:'other@example.org'}]},draft).to,'');
+});
