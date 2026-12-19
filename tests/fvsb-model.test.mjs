@@ -5,6 +5,27 @@ import assert from 'node:assert/strict';
 import {applyFvsb,customChecklist,defaultPolicy,documentAlert,emptyFvsb,flightPlan,flightWarnings,flowForRotation,hotelPolicy,mealPolicy,readiness} from '../lib/fvsb-model.mjs';
 
 const travel='2026-12-15';
+import {flightOptionsFromText} from '../lib/fvsb-service-flow.mjs';
+import {quoteBody} from '../lib/fvsb-mail.mjs';
+test('round flight alternatives retain their own days, routes and task states',()=>{
+  const w=workspace(),rotationId=w.round();
+  const movementId=w.save('movement',{rotationId,personId:w.person('Demo Crew'),direction:'Outbound',services:['Flight']});
+  const before=structuredClone(w.state.tasks);
+  const text='TUE 15 DEC FD3520 DMK BFV 1500 1600 // WED 16 DEC FD3522 DMK BFV 0655 0800';
+  const options=flightOptionsFromText(text,travel).map(o=>({...o,selected:true}));
+  const save=options=>w.save('flight-options',{rotationId,movementId,options});
+  save(options);
+  const body=()=>quoteBody(quoteChoices(w.state,rotationId,movementId));
+  assert.ok(body().includes(text));
+  assert.deepEqual(w.state.tasks,before);
+  assert.throws(()=>save([...options,...options]));
+  assert.throws(()=>save([{...options[0],line:'FD3520 DMK BFV 2500 1600'}]));
+  save([{...options[0],selected:false},options[1]]);
+  assert.ok(!body().includes('FD3520'));
+  assert.ok(body().includes('WED 16 DEC FD3522'));
+  assert.deepEqual(flightOptionsFromText('WED 16 DEC FD3522 DMK BFV 0655 0800 // invalid',travel),[]);
+  assert.equal(flightOptionsFromText('MON 04 JAN VZ207 UTH BKK 1200 1315',travel)[0].date,'2027-01-04');
+});
 test('agent flight details belong to one movement and can be edited or cleared',()=>{
   const w=workspace(),rotationId=w.round();
   const input={rotationId,personId:w.person('Sample Agent'),direction:'Inbound',services:['Flight']};
