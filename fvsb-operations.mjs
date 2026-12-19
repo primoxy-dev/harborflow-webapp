@@ -662,9 +662,14 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       }).join('');
       const setup=!r.detailedWorkflow&&issue&&canEdit&&phases.indexOf(r.phase)<4;
       const locked=!canEdit||selected.m.executed||['Executed','Reconciliation'].includes(r.phase);
-      const choices=selected.code==='HO'?'<div class="ft-route"><small>กรณีไม่ต้องจองผ่าน Travel Cue · เลือกได้ 1 ข้อ</small>'+
-        [['DMK','เดินทางเองมาพบคนรถที่ DMK (ดอนเมือง)'],['BKK','เดินทางเองมาพบคนรถที่ BKK (สุวรรณภูมิ)'],['agent','เอเจนต์ต่างประเทศจองตั๋วให้แล้ว']].map(([value,label])=>
-          '<label class="ft-check"><input type="checkbox" data-arrival="'+esc(mid)+'" value="'+value+'" '+(s.mode===value?'checked ':'')+(locked?'disabled':'')+'>'+label+'</label>').join('')+'</div>':'';
+      const agent=s.mode==='agent';
+      const control=' data-arrival="'+esc(mid)+'" '+(locked?'disabled':'');
+      const choices=selected.code==='HO'?'<div class="ft-route ft-arrival"><small>กรณีไม่ต้องจองผ่าน Travel Cue · เลือกได้ 1 ข้อ</small>'+
+        '<label>เดินทางเองมาพบคนรถ<select'+control+'><option value="">ไม่ได้เลือกสนามบิน</option>'+
+        ['DMK (ดอนเมือง)','BKK (สุวรรณภูมิ)'].map(label=>'<option value="'+label.slice(0,3)+'" '+(s.mode===label.slice(0,3)?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
+        '<label class="ft-check"><input type="checkbox" value="agent" '+control+(agent?' checked':'')+'>เอเจนต์ต่างประเทศจองตั๋วให้แล้ว</label>'+
+        (agent?'<label>รายละเอียดเที่ยวบิน<textarea data-agent-flight rows="2" maxlength="1000" placeholder="เช่น TG318 · 4 Jan 2027 · BOM → BKK · 23:20 – 05:05 (+1)" '+(locked?'readonly':'')+'>'+esc(selected.m.agentFlight||'')+'</textarea></label>'+
+          (locked?'':'<div class="fv-actions">'+button('บันทึกรายละเอียดเที่ยวบิน','save-agent-flight',mid)+'</div>'):'')+'</div>':'';
       if(s.mode)return '<div class="ft-panel">'+choices+(records.length?'<small>ยังมีรายการจองเดิม โปรดตรวจสอบแยกต่างหาก</small>'+cards:'')+'</div>';
       return '<div class="ft-panel">'+choices+(setup?'<small>สร้าง Checklist ทั้งรอบเพื่อเปิดรายการตรวจเส้นทางและรับ E-ticket</small>':'')+flightLine(request,'ขอราคา และ รายละเอียดเที่ยวบิน')+
         '<div class="ft-route ft-inset" data-fv-airport="'+esc(mid)+'">กำลังตรวจ Crew’s details…</div>'+
@@ -1622,6 +1627,11 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
           status:line?.status||'Pending',remarks:line?.remarks||''};
         renderBody();find('[data-fi="status"]')?.focus();break;
       }
+      case 'save-agent-flight':{
+        const field=find('[data-agent-flight]');
+        if(field&&movement(id)?.flightMode==='agent')void saveArrival(id,'agent',field.value);
+        break;
+      }
       case 'fs-back':composer=null;renderBody();break;
       case 'fs-person':case 'fs-service':{
         const active=rotationTimeline(state(),rotation()).rows;
@@ -1981,15 +1991,21 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const passengers=state().movements.filter(m=>m.flightId===flight&&m.active).map(m=>m.id);
     if(await command('heli',{...f,rotationId,passengers:[...passengers,mid]}))find('.fv-flights').open=true;
   });
+  async function saveArrival(mid,flightMode,agentFlight){
+    const m=movement(mid);
+    if(!m||saving||!editable()||m.rotationId!==rotation()?.id||m.id!==timeline.person)return;
+    const {id,rotationId,personId,direction,services,exceptions}=m;
+    await command('movement',{id,rotationId,personId,direction,services,exceptions,flightMode,agentFlight});
+  }
   root.addEventListener('change',async(event)=>{
     const element=event.target;
     if(element.dataset.arrival){
       const m=movement(element.dataset.arrival);
-      const flightMode=element.checked?element.value:'';
-      element.checked=!element.checked;
-      if(!m||saving||!editable()||m.rotationId!==rotation()?.id)return;
-      const {id,rotationId,personId,direction,services,exceptions}=m;
-      await command('movement',{id,rotationId,personId,direction,services,exceptions,flightMode});
+      const pickup=element.tagName==='SELECT';
+      const flightMode=pickup||element.checked?element.value:'';
+      if(pickup)element.value=m?.flightMode==='agent'?'':m?.flightMode||'';
+      else element.checked=!element.checked;
+      await saveArrival(element.dataset.arrival,flightMode);
       return;
     }
     if(element.name==='fi-type'){invoiceType=element.value;renderBody();return;}

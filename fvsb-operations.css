@@ -473,6 +473,9 @@
 .fvsb-app .ft-check .secondary:hover{text-decoration:underline}
 .fvsb-app .ft-inset{margin:6px 0 16px 31px}
 .fvsb-app .ft-route{color:#56718a;background:#f3f7fb;border-radius:10px;padding:13px 16px;font-size:13px;display:grid;gap:9px}
+.fvsb-app .ft-arrival label{color:#132f49;font-size:14px}
+.fvsb-app .ft-arrival select,.fvsb-app .ft-arrival textarea{display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:9px 11px;font:inherit;color:inherit;border:1px solid #cfdeeb;border-radius:8px;background:white;resize:vertical}
+.fvsb-app .ft-arrival .fv-actions{justify-content:flex-end}
 .fvsb-app .ft-path{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px;font-size:15px;color:#112d49}
 .fvsb-app .ft-path b{color:#007b74;font-size:17px}
 .fvsb-app .ft-path span{color:#547089;font-size:19px}
