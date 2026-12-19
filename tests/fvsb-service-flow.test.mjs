@@ -75,3 +75,22 @@ test('single flight line fills route and times without guessing from multiple op
  assert.equal(parseFlightLine('FD3523 BFV DMK 0830 0925 // FD3521 BFV DMK 1540 1630'),null);
  assert.equal(parseFlightLine('FD3523'),null);
 });
+
+import {airportMatch,crewRecipient} from '../lib/fvsb-mail.mjs';
+test('unique reversed short name suggests only airport data, not a manifest recipient',()=>{
+ const p={name:'Family Given Middle'},row=['','Given Family','','','','','','BOM-BKK & BKK-BOM','','','test@example.org'];
+ const roster={rows:[row]};
+ assert.deepEqual(airportMatch(roster,p,[p]),{airport:row[7],suggestedName:row[1]});
+ assert.throws(()=>crewRecipient(roster,p));
+ assert.throws(()=>airportMatch(roster,p,[p,{name:'Family Given Other'}]));
+ assert.throws(()=>airportMatch({rows:[row,row]},p));
+ assert.throws(()=>airportMatch(roster,{name:'Family Other Middle'}));
+ const exact=[...row];exact[1]=p.name;exact[7]='BFV';
+ assert.deepEqual(airportMatch({rows:[row,exact]},p),{airport:'BFV'});
+});
+test('round-trip airports show only the relevant leg and respect booked airports',()=>{
+ const route='BOM-BKK & BKK-BOM';
+ assert.equal(routeText('HI',route),'BKK (สุวรรณภูมิ) → BOM (มุมไบ)');
+ assert.equal(routeText('HO',route),'BOM (มุมไบ) → BKK (สุวรรณภูมิ)');
+ assert.equal(routeText('HI',route,{origin:'DMK'}),'DMK (ดอนเมือง) → BOM (มุมไบ)');
+});

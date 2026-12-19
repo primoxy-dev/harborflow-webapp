@@ -1,7 +1,7 @@
 import {plannerUploadDue,candidates,rosterDiff,plannerNumbers,ordinal} from './lib/fvsb-planning.mjs';
 import {hotelDraft,formattedBody,isHotel,hotelKey,hotelLabels} from './lib/fvsb-hotel.mjs';
 import {applyFvsb,mealPolicy} from './lib/fvsb-model.mjs';
-import {parseFlightLine,checkProgress,individualServices,routeText,passengerTicket} from './lib/fvsb-service-flow.mjs';
+import {parseFlightLine,checkProgress,individualServices,airportLeg,routeText,passengerTicket} from './lib/fvsb-service-flow.mjs';
 import {courses as certCourses,rotationTraining} from './lib/fv-certificates.mjs';
 import {rotationTimeline} from './lib/fvsb-timeline.mjs';
 import {readFvsbSchedule} from './fpso-schedule.mjs';
@@ -500,9 +500,9 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const m=movement(el.dataset.fvAirport);
     if(!m)return;
     const code=m.direction===state().policy.hoDirection?'HO':'HI';
-    let nearest='',notice='';
+    let nearest='',notice='',suggestedName='';
     if(record.grant.personal&&editable()){
-      try{nearest=(await api('fvsb.airport',{id:m.id})).airport;}
+      try{({airport:nearest,suggestedName=''}=await api('fvsb.airport',{id:m.id}));}
       catch(e){notice=e.message;}
     }
     if(!el.isConnected)return;
@@ -511,11 +511,12 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const format=label=>esc(label).replace(/^([A-Z]{3})(?= |$)/,'<b>$1</b>');
     el.innerHTML=(bookings.length?bookings:[{date:plan.travelDate}]).map(b=>{
       const route=routeText(code,nearest,b.details).split(' → ');
-      const side=code==='HO'?'ต้นทาง':'ปลายทาง';
+      const leg=airportLeg(code,nearest);
+      const side=leg.origin&&leg.destination?'เส้นทาง':code==='HO'?'ต้นทาง':'ปลายทาง';
       const source=nearest?'Crew’s details / Nearest Airport ('+side+')':'Nearest Airport · '+(notice||'ไม่พบข้อมูล');
-      const booked=code==='HO'?b.details?.origin:b.details?.destination;
-      const difference=nearest&&booked&&nearest.trim().toUpperCase()!==booked.trim().toUpperCase();
-      return '<div>'+esc(ticketDate(b.date)+' · '+source+(difference?' · '+nearest:''))+
+      const difference=Object.entries(leg).some(([key,value])=>value&&b.details?.[key]&&value.trim().toUpperCase()!==b.details[key].trim().toUpperCase());
+      const suggestion=suggestedName?' · ชื่อใกล้เคียง '+suggestedName+' (โปรดตรวจสอบ)':'';
+      return '<div>'+esc(ticketDate(b.date)+' · '+source+suggestion+(difference?' · '+nearest:''))+
         '<div class="ft-path">'+route.map(format).join('<span>→</span>')+'</div></div>';
     }).join('');
   }
@@ -1345,11 +1346,15 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         for(const key of ['origin','destination'])if(!c[key].dataset.edited)c[key].value='';
         bookingRoute(f);
         if(m&&record.grant.personal){
-          const input=m.direction===state().policy.hoDirection?c.origin:c.destination;
-          api('fvsb.airport',{id:mid}).then(({airport})=>{
-            if(!input.isConnected||c.movementId.value!==mid||input.dataset.edited||input.value)return;
-            const code=String(airport||'').trim().toUpperCase();
-            if(/^[A-Z]{3}$/.test(code)){input.value=code;bookingRoute(f);}
+          api('fvsb.airport',{id:mid}).then(({airport,suggestedName})=>{
+            if(!f.isConnected||c.movementId.value!==mid||c.type.value!=='Flight')return;
+            const leg=airportLeg(m.direction===state().policy.hoDirection?'HO':'HI',airport);
+            for(const [key,value] of Object.entries(leg)){
+              const input=c[key],code=String(value||'').trim().toUpperCase();
+              if(!input.dataset.edited&&!input.value&&/^[A-Z]{3}$/.test(code))input.value=code;
+            }
+            if(suggestedName)f.querySelector('[data-book-person]').textContent+=' · โปรดตรวจสอบสนามบินจาก '+suggestedName;
+            bookingRoute(f);
           }).catch(()=>{});
         }
       }
