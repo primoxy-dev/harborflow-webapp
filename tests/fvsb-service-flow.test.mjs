@@ -1,4 +1,17 @@
 import test from 'node:test';
+import {flightWindow} from '../lib/fvsb-service-flow.mjs';
+test('user-selected HO days and two days starting at HI include both Bangkok airports across year boundaries',()=>{
+ assert.deepEqual(flightWindow('2027-01-01','HO',{}).days,[]);
+ const ho=flightWindow('2027-01-01','HO',{origin:'UTH',destination:'DMK'},['2026-12-31','2026-12-29','2026-12-31']);
+ assert.deepEqual(ho.days,['2026-12-29','2026-12-31']);
+ assert.ok(!ho.matches({date:'2026-12-28',line:'FD123 UTH DMK 1200 1300'}));
+ for(const hub of ['BKK','DMK'])assert.ok(ho.matches({date:ho.days[0],line:'FD123 UTH '+hub+' 1200 1300'}));
+ assert.ok(!ho.matches({date:'2027-01-01',line:'FD123 UTH DMK 1200 1300'}));
+ const hi=flightWindow('2027-01-01','HI',{origin:'BKK',destination:'UTH'});
+ assert.deepEqual(hi.days,['2027-01-01','2027-01-02']);
+ assert.ok(hi.matches({date:hi.days[1],line:'FD123 DMK UTH 1200 1300'}));
+ assert.ok(!hi.matches({date:hi.days[1],line:'FD123 BKK KKC 1200 1300'}));
+});
 import assert from 'node:assert/strict';
 import {parseFlightLine,checkProgress,individualServices,routeText,passengerTicket} from '../lib/fvsb-service-flow.mjs';
 import {crewAirport,composeRotationEmail,emailTemplatesByStep} from '../lib/fvsb-mail.mjs';
