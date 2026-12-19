@@ -5,6 +5,19 @@ import assert from 'node:assert/strict';
 import {applyFvsb,customChecklist,defaultPolicy,documentAlert,emptyFvsb,flightPlan,flightWarnings,flowForRotation,hotelPolicy,mealPolicy,readiness} from '../lib/fvsb-model.mjs';
 
 const travel='2026-12-15';
+test('agent flight details belong to one movement and can be edited or cleared',()=>{
+  const w=workspace(),rotationId=w.round();
+  const input={rotationId,personId:w.person('Sample Agent'),direction:'Inbound',services:['Flight']};
+  const id=w.save('movement',{...input,flightMode:'agent'});
+  const read=()=>w.state.movements.find(m=>m.id===id).agentFlight;
+  for(const agentFlight of ['TG318 BOM BKK','TG320 BOM BKK','']){
+    w.save('movement',{...input,id,flightMode:'agent',agentFlight});
+    w.save('generate',{rotationId});
+    assert.equal(read(),agentFlight);
+  }
+  assert.throws(()=>w.save('movement',{...input,id,flightMode:'agent',agentFlight:'x'.repeat(1001)}));
+  assert.throws(()=>w.save('movement',{...input,id,flightMode:'DMK',agentFlight:'invalid'}));
+});
 test('independent arrival is scoped to one HO, reversible and retains transport',()=>{
   const w=workspace(), rotationId=w.round(), personId=w.person('Example Arrival');
   const input={rotationId,personId,direction:'Inbound',services:['Flight','Transportation']};
