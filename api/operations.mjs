@@ -30,7 +30,7 @@ const parse = async request => {
     return input;
   }
   if (input?.action === 'fvsb.command') return input;
-  const limit=['saveProvisionItem','previewProvisionEmailFile','uploadJobFile'].includes(input?.action)?4100000:['saveHotelEmailDraft','saveHotelEmailTemplate'].includes(input?.action)?60000:24000;
+  const limit=['saveProvisionItem','previewProvisionEmailFile','uploadJobFile','fvsb.ticketMail'].includes(input?.action)?4100000:['saveHotelEmailDraft','saveHotelEmailTemplate'].includes(input?.action)?60000:24000;
   if (raw.length > limit) throw Error('Request too large');
   return input;
 };
@@ -239,7 +239,7 @@ return async function route(request) {
   let input;
   try { input = await parse(request); } catch { return error('Invalid or oversized JSON'); }
   const action = input.action;
-  if (action === 'fvsb.command') return fvsbRoute({sql,login,grant,input});
+  if (action === 'fvsb.command'||action === 'fvsb.ticketMail') return fvsbRoute({sql,login,grant,input});
   if (['importHandover','checkHandoverStep'].includes(action)) return handoverRoute({ sql, login, input });
   if (action === 'saveFvTraining') return trainingRecords({sql,login,grant,input});
   if (action === 'saveCrewDetails') return crewDetailsRoute({ sql, login, grant, input });
