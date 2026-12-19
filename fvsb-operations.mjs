@@ -1,6 +1,7 @@
 import {plannerUploadDue,candidates,rosterDiff,plannerNumbers,ordinal} from './lib/fvsb-planning.mjs';
 import {hotelDraft,formattedBody,isHotel,hotelKey,hotelLabels} from './lib/fvsb-hotel.mjs';
 import {applyFvsb,mealPolicy} from './lib/fvsb-model.mjs';
+import {flightOptionsFromText,flightOptionText} from './lib/fvsb-service-flow.mjs';
 import {parseFlightLine,checkProgress,individualServices,airportLeg,routeDiffers,routeText,passengerTicket} from './lib/fvsb-service-flow.mjs';
 import {courses as certCourses,rotationTraining} from './lib/fv-certificates.mjs';
 import {rotationTimeline} from './lib/fvsb-timeline.mjs';
@@ -496,6 +497,88 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   const compactStep=n=>n===notifyCrew?notifyCrew:n===0?0:n===2||n===6?2:4;
   const mailStage=d=>isCrewManifest(d.template)?notifyCrew:compactStep(d.step);
   const ticketDate=date=>date?showDate(date)+' '+date.slice(0,4):'—';
+  const pickerOpen=new Set(),pickerDate=new Map(),pickerText=new Map();
+  function mountFlightPicker(el,m,leg,travelDate){
+    const panel=el.nextElementSibling;
+    if(!panel?.matches('[data-picker]'))return;
+    const locked=!editable()||m.executed||['Executed','Reconciliation','Closed'].includes(rotation().phase);
+    const options=(m.flightOptions||[]).map(o=>({...o}));
+    const add=(o,selected=false)=>{
+      const existing=options.find(v=>v.date===o.date&&v.line===o.line);
+      if(existing){if(selected)existing.selected=true;}
+      else options.push({...o,selected});
+    };
+    const fits=(field,actual)=>field==='BKK/DMK'?['BKK','DMK'].includes(actual):field===actual;
+    const match=o=>{
+      const [,from,to]=o.line.split(' ');
+      return leg.origin&&leg.destination&&fits(leg.origin,from)&&fits(leg.destination,to);
+    };
+    for(const row of quoteChoices(state(),m.rotationId,m.id,true)){
+      const booking=state().bookings.find(b=>b.id===row.bookingId);
+      if(!booking)continue;
+      for(const o of flightOptionsFromText(row.option,booking.date))if(row.movementId===m.id||match(o))add(o);
+    }
+    for(const peer of state().movements){
+      if(peer.id!==m.id&&peer.active&&peer.rotationId===m.rotationId&&!peer.flightMode)
+        for(const o of peer.flightOptions||[])if(match(o))add(o);
+    }
+    const renderOptions=()=>{
+      const date=pickerDate.get(m.id)||travelDate;
+      const chosen=options.filter(o=>o.selected);
+      const search=leg.origin&&leg.destination?[leg.origin,leg.destination].every(c=>/^[A-Z]{3}(\/[A-Z]{3})?$/.test(c)):false;
+      const links=search?leg.origin.split('/').flatMap(from=>leg.destination.split('/').map(to=>
+        '<a target="_blank" rel="noopener noreferrer" href="https://www.google.com/travel/flights?q='+encodeURIComponent('One way flights from '+from+' to '+to+' on '+date)+'">'+from+' → '+to+' ↗</a>')).join(' '):'';
+      panel.innerHTML='<summary>เลือกเที่ยวบิน'+(chosen.length?' · '+chosen.length+' เที่ยวบิน':'')+'</summary>'+
+        '<small>ตัวเลือกในรอบนี้ · เลือกข้ามวันได้</small>'+
+        options.map((o,i)=>{
+          const [no,from,to,start,end]=o.line.split(' ');
+          const time=v=>v.slice(0,2)+':'+v.slice(2);
+          return '<label class="fp-row"><input type="checkbox" data-choose="'+i+'" '+(o.selected?'checked ':'')+(locked?'disabled':'')+'><span>'+esc(ticketDate(o.date))+'</span><b>'+esc(no)+'</b><span>'+esc(from+' → '+to)+'</span><span>'+esc(time(start)+' – '+time(end))+'</span></label>';
+        }).join('')+
+        (!options.length?'<small>ยังไม่มีเที่ยวบินในรอบนี้สำหรับเส้นทางนี้</small>':'')+
+        (locked?'':'<div class="fp-search"><label>วันบิน <input type="date" value="'+esc(date)+'" data-fp-date></label>'+(links?'<span>Google Flights · '+links+'</span>':'')+'</div>'+
+          '<textarea aria-label="รายละเอียดเที่ยวบิน" rows="2" maxlength="2000" placeholder="วางเที่ยวบินจาก Travel Cue เช่น FD3520 DMK BFV 1500 1600 คั่นด้วย // หรือขึ้นบรรทัดใหม่"></textarea>'+
+          '<div class="fv-actions"><button type="button" class="secondary" data-fp-add>+ เพิ่มเที่ยวบิน</button>'+
+          (m.flightOptions?.some(x=>!x.selected)?'<button type="button" class="secondary" data-fp-clear>ล้างรายการที่ไม่ได้เลือกของคนนี้</button>':'')+
+          '<small role="alert"></small></div>');
+      if(!locked)panel.querySelector('textarea').value=pickerText.get(m.id)||'';
+    };
+    panel.open=pickerOpen.has(m.id);
+    panel.ontoggle=()=>{if(panel.isConnected)panel.open?pickerOpen.add(m.id):pickerOpen.delete(m.id);};
+    renderOptions();
+    if(locked)return;
+    const save=async(clear=false)=>{
+      const rows=options.filter(o=>o.selected||!clear&&m.flightOptions?.some(v=>v.date===o.date&&v.line===o.line));
+      if(rows.length>40){panel.querySelector('[role=alert]').textContent='เก็บได้ไม่เกิน 40 เที่ยวบินต่อคน';return false;}
+      pickerOpen.add(m.id);
+      panel.inert=true;
+      const ok=await command('flight-options',{rotationId:m.rotationId,movementId:m.id,options:rows});
+      panel.inert=false;
+      return ok;
+    };
+    panel.oninput=e=>{if(e.target.tagName==='TEXTAREA')pickerText.set(m.id,e.target.value);};
+    panel.onchange=async e=>{
+      const t=e.target;
+      if(t.hasAttribute('data-fp-date')){
+        pickerDate.set(m.id,t.value||travelDate);renderOptions();
+      }else if(t.hasAttribute('data-choose')){
+        const option=options[Number(t.dataset.choose)];
+        option.selected=t.checked;
+        if(!await save())option.selected=t.checked=!t.checked;
+      }
+    };
+    panel.onclick=async e=>{
+      if(e.target.closest('[data-fp-clear]'))return save(true);
+      if(!e.target.closest('[data-fp-add]'))return;
+      const input=panel.querySelector('textarea');
+      const values=flightOptionsFromText(input.value,panel.querySelector('[data-fp-date]').value);
+      if(!values.length){panel.querySelector('[role=alert]').textContent='ตรวจวันที่และรูปแบบ เช่น FD3520 DMK BFV 1500 1600';return;}
+      const before=options.map(v=>({...v}));
+      values.forEach(v=>add(v,true));
+      pickerText.delete(m.id);
+      if(!await save()){options.splice(0,options.length,...before);pickerText.set(m.id,input.value);}
+    };
+  }
   async function fillRoute(el){
     const m=movement(el.dataset.fvAirport);
     if(!m)return;
@@ -508,6 +591,12 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     if(!el.isConnected)return;
     const bookings=state().bookings.filter(b=>b.rotationId===m.rotationId&&b.type==='Flight'&&b.status!=='Cancelled'&&(b.movementId===m.id||b.members?.includes(m.id)));
     const plan=flightPlan({...defaultPolicy,...state().policy},rotation().date,m,person(m.personId));
+    const pickerLeg=airportLeg(code,nearest);
+    if(/^[A-Z]{3}$/.test(nearest)&&!['BKK','DMK'].includes(nearest)){
+      if(code==='HO')pickerLeg.destination='BKK/DMK';
+      else pickerLeg.origin='BKK/DMK';
+    }
+    mountFlightPicker(el,m,pickerLeg,plan.travelDate);
     const format=label=>'<div>'+esc(label).replace(/\b([A-Z]{3})(?= \(|$)/g,'<b>$1</b>')+'</div>';
     el.innerHTML=(bookings.length?bookings:[{date:plan.travelDate}]).map(b=>{
       const route=routeText(code,nearest,b.details).split(' → ');
@@ -673,6 +762,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       if(s.mode)return '<div class="ft-panel">'+choices+(records.length?'<small>ยังมีรายการจองเดิม โปรดตรวจสอบแยกต่างหาก</small>'+cards:'')+'</div>';
       return '<div class="ft-panel">'+choices+(setup?'<small>สร้าง Checklist ทั้งรอบเพื่อเปิดรายการตรวจเส้นทางและรับ E-ticket</small>':'')+flightLine(request,'ขอราคา และ รายละเอียดเที่ยวบิน')+
         '<div class="ft-route ft-inset" data-fv-airport="'+esc(mid)+'">กำลังตรวจ Crew’s details…</div>'+
+        '<details class="ft-inset fp-options" data-picker><summary>เลือกเที่ยวบิน</summary></details>'+
         flightLine(reconfirm,'ขอการยืนยันราคา และ เที่ยวบินล่าสุด')+
         flightLine(issue,'ยืนยันออกเอกสารเที่ยวบิน')+
         flightLine(ticket,'รับ E-ticket และ กรอก Ref. เอกสาร')+upload+links+cards+
@@ -1033,13 +1123,14 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const selected=item.draft.quoteRows||[];
     return quoteChoices(state(),item.rotationId,item.movementId).map(row=>{
       const old=selected.find(v=>v.movementId===row.movementId&&v.bookingId===row.bookingId);
-      return {...row,selected:!!old,option:old?.version===row.version?old.option:row.option};
+      return {...row,selected:!!old||!!row.picked&&!item.draft.pickerReviewed,option:old?.version===row.version?old.option:row.option};
     });
   }
   function quoteChanged(item){
     if(item.template!=='flight-request'||!item.draft.quoteRows?.length)return false;
     const rows=quoteRows(item);
-    return item.draft.quoteRows.some(old=>!rows.some(row=>row.movementId===old.movementId&&row.bookingId===old.bookingId&&row.version===old.version));
+    return !item.draft.pickerReviewed&&rows.some(row=>row.picked&&!item.draft.quoteRows.some(old=>old.movementId===row.movementId))||
+      item.draft.quoteRows.some(old=>!rows.some(row=>row.movementId===old.movementId&&row.bookingId===old.bookingId&&row.version===old.version));
   }
   function quotePicker(item){
     const rows=quoteRows(item);
@@ -1064,6 +1155,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     else if(window.confirm('ข้อความมีการแก้ไข ต้องการสร้างเนื้อหาอีเมลใหม่จากรายชื่อที่เลือกหรือไม่?'))draft.body=next;
     else return;
     draft.quoteRows=chosen.map(({movementId,bookingId,option,version})=>({movementId,bookingId,option,version}));
+    draft.pickerReviewed=true;
     emailEdits.set(draftKey(composer),{...draft});
     renderBody();
   }
@@ -1109,7 +1201,9 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       if(fresh||(!emailEdits.has(draftKey(scope))&&saved?.bookingId!==scope.bookingId)){
         const seq=plannerNumbers(state()).get(r.id);
         const on=shortDate.format(new Date(r.date))+"'"+r.date.slice(2,4);
-        const selected=quoteChoices(state(),r.id,crew?.id).filter(x=>flight?x.bookingId===flight.id:x.movementId===crew?.id);
+        const availableQuotes=quoteChoices(state(),r.id,crew?.id);
+        const picked=availableQuotes.filter(x=>x.picked);
+        const selected=picked.length?picked:availableQuotes.filter(x=>flight?x.bookingId===flight.id:x.movementId===crew?.id);
         draft={...draft,...quoteRecipients(state()),
           subject:'FSO Suksan Salamander / Flight reservation of '+(seq?ordinal(seq.number)+' ':'')+'crew change on '+on,
           body:quoteBody(selected),quoteRows:selected.map(({movementId,bookingId,option,version})=>({movementId,bookingId,option,version}))};
