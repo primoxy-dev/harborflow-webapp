@@ -1,7 +1,7 @@
 import {plannerUploadDue,candidates,rosterDiff,plannerNumbers,ordinal} from './lib/fvsb-planning.mjs';
 import {hotelDraft,formattedBody,isHotel,hotelKey,hotelLabels} from './lib/fvsb-hotel.mjs';
 import {applyFvsb,mealPolicy} from './lib/fvsb-model.mjs';
-import {flightOptionsFromText,flightOptionText} from './lib/fvsb-service-flow.mjs';
+import {flightOptionsFromText,flightOptionText,flightWindow} from './lib/fvsb-service-flow.mjs';
 import {parseFlightLine,checkProgress,individualServices,airportLeg,routeDiffers,routeText,passengerTicket} from './lib/fvsb-service-flow.mjs';
 import {courses as certCourses,rotationTraining} from './lib/fv-certificates.mjs';
 import {rotationTimeline} from './lib/fvsb-timeline.mjs';
@@ -497,9 +497,9 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   const compactStep=n=>n===notifyCrew?notifyCrew:n===0?0:n===2||n===6?2:4;
   const mailStage=d=>isCrewManifest(d.template)?notifyCrew:compactStep(d.step);
   const ticketDate=date=>date?showDate(date)+' '+date.slice(0,4):'—';
-  const pickerOpen=new Set(),pickerDate=new Map(),pickerText=new Map();
-  const liveResults=new Map();
-  let searchAccount=null;
+  const pickerOpen=new Set(),pickerText=new Map(),hoSearchDays=new Map();
+  const flightCache=new Map(),checkedRoutes=new Set(),flightNotes=new Map(),manualOptions=new Set();
+  let flightQuota;
   function mountFlightPicker(el,m,leg,travelDate){
     const panel=el.nextElementSibling;
     if(!panel?.matches('[data-picker]'))return;
@@ -510,61 +510,114 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       if(existing){if(selected)existing.selected=true;}
       else options.push({...o,selected});
     };
-    const fits=(field,actual)=>field==='BKK/DMK'?['BKK','DMK'].includes(actual):field===actual;
-    const match=o=>{
-      const [,from,to]=o.line.split(' ');
-      return leg.origin&&leg.destination&&fits(leg.origin,from)&&fits(leg.destination,to);
+    const code=m.direction===state().policy.hoDirection?'HO':'HI';
+    const from=leg.origin?.replace('/',','),to=leg.destination?.replace('/',',');
+    const route=from+':'+to+':';
+    const canSearch=!locked&&from&&to&&record.grant.personal;
+    const cached=d=>{
+      const result=flightCache.get(route+d);
+      return result?.at>Date.now()-21600000?result:null;
     };
-    for(const row of quoteChoices(state(),m.rotationId,m.id,true)){
-      const booking=state().bookings.find(b=>b.id===row.bookingId);
-      if(!booking)continue;
-      for(const o of flightOptionsFromText(row.option,booking.date))if(row.movementId===m.id||match(o))add(o);
+    const optionKey=o=>m.id+o.date+o.line;
+    const quotaLabel=()=>flightQuota?'โควตาคงเหลือประมาณ '+flightQuota.left+' / '+flightQuota.limit+' ครั้ง':'โควตาฟรี';
+    const lookup=async(date)=>{
+      const priorQuota=flightQuota;
+      const op=date?'search':'status';
+      const result=await api('fvsb.flights',{},{action:'fvsb.flights',op,from,to,date,id:m.id});
+      if(date||priorQuota===flightQuota)flightQuota=result.quota;
+      if(!result.connected)throw Error('ยังไม่ได้เชื่อมต่อระบบค้นหา');
+      if(result.limited)throw Error('โควตาฟรีเต็มแล้ว · เพิ่มเที่ยวบินเองได้');
+      if(date)flightCache.set(route+date,result);
+      else for(const [key,value] of Object.entries(result.results||{}))flightCache.set(key,value);
+      return result;
+    };
+    const suggested=[-3,-2,-1].map(n=>plus(rotation().date,n));
+    const {days,matches}=flightWindow(rotation().date,code,leg,hoSearchDays.get(m.id)||[]);
+    const defaultDay=code==='HO'?(days.at(-1)||m.exceptions?.travelDate||suggested.at(-1)):travelDate;
+    const dates=[...new Set([...suggested,...days,...(m.exceptions?.travelDate?[m.exceptions.travelDate]:[])])].sort();
+    const visible=o=>days.includes(o.date)||o.selected;
+    const bookings=new Map(state().bookings.filter(b=>b.type==='Flight'&&b.status!=='Cancelled'&&
+      (b.rotationId===m.rotationId||days.includes(b.date))).map(b=>[b.id,b]));
+    for(const rid of new Set([...bookings.values()].map(b=>b.rotationId))){
+      for(const row of quoteChoices(state(),rid,m.id,true)){
+        const booking=bookings.get(row.bookingId);
+        if(!booking)continue;
+        for(const o of flightOptionsFromText(row.option,booking.date))if(matches(o))add(o);
+      }
     }
     for(const peer of state().movements){
-      if(peer.id!==m.id&&peer.active&&peer.rotationId===m.rotationId&&!peer.flightMode)
-        for(const o of peer.flightOptions||[])if(match(o))add(o);
+      if(peer.id!==m.id&&peer.active&&!peer.flightMode)
+        for(const o of peer.flightOptions||[])if(matches(o))add(o);
     }
-    const baseCount=options.length;
+    for(const d of days)for(const f of cached(d)?.flights||[]){
+      add({date:d,line:f.line});
+    }
+    const note=o=>{
+      if(!o.selected)return '';
+      const result=cached(o.date),key=optionKey(o);
+      const verified=result?.flights.some(f=>f.line===o.line);
+      const changed=verified&&flightNotes.get(key);
+      const label=manualOptions.has(key)?'เพิ่มเอง · ไม่ใช้โควตา':verified?
+        '✓ ตรวจสอบแล้ว · ใช้ข้อมูลซ้ำได้ถึง '+new Date(result.at+21600000).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):
+        'ข้อมูลที่บันทึกไว้ · ยังไม่ได้ยืนยันเวลาล่าสุด';
+      return '<div class="fp-note">'+esc(label)+(changed?'<strong>'+esc(changed)+'</strong>':'')+'</div>';
+    };
+    options.sort((a,b)=>a.date.localeCompare(b.date)||a.line.split(' ')[3].localeCompare(b.line.split(' ')[3]));
     const renderOptions=()=>{
       const toolsOpen=panel.querySelector('.fp-more')?.open||pickerText.has(m.id);
-      const datesOpen=panel.querySelector('.fp-dates')?.open;
-      options.length=baseCount;
-      const date=pickerDate.get(m.id)||travelDate;
-      const recent=liveResults.get(m.id);
-      const live=recent?.date===date&&recent.at>Date.now()-1800000?recent:null;
-      if(live)for(const o of live.flights)add({date:o.date,line:o.line});
       const chosen=options.filter(o=>o.selected);
-      const search=leg.origin&&leg.destination?[leg.origin,leg.destination].every(c=>/^[A-Z]{3}(\/[A-Z]{3})?$/.test(c)):false;
-      const links=search?leg.origin.split('/').flatMap(from=>leg.destination.split('/').map(to=>
-        '<a target="_blank" rel="noopener noreferrer" href="https://www.google.com/travel/flights?q='+encodeURIComponent('One way flights from '+from+' to '+to+' on '+date)+'">'+from+' → '+to+' ↗</a>')).join(' '):'';
       panel.innerHTML='<summary>เลือกเที่ยวบิน'+(chosen.length?' · '+chosen.length+' เที่ยวบิน':'')+'</summary>'+
-        (options.length?'<small>เลือกได้หลายวันและหลายเที่ยวบิน'+(live?.flights.length?' · <button type="button" class="fp-fares" aria-pressed="false">ดูราคา</button>':'')+'</small>':'')+
-        options.map((o,i)=>{
-          const fare=live?.flights.find(f=>f.date===o.date&&f.line===o.line);
-          const fareLabel=fare?'<small>'+esc([fare.airline,fare.arrivalDate!==fare.date?'ถึง '+fare.arrivalDate:'',fare.price?'ประมาณ ฿'+fare.price.toLocaleString('en-US'):'รอยืนยันราคา'].filter(Boolean).join(' · '))+'</small>':'';
+        (code==='HO'?'<div class="fp-days" role="group" aria-label="เลือกวันเดินทาง"><small>เลือกได้หลายวัน · BKK / DMK</small>'+
+          dates.map(d=>'<button type="button" data-day-pick="'+esc(d)+'" aria-pressed="'+days.includes(d)+'" aria-label="'+esc(ticketDate(d))+'">'+(days.includes(d)?'✓ ':'')+esc(showDate(d))+'</button>').join('')+
+          '<label>+ วันอื่น<input type="date" min="2000-01-01" max="2099-12-31" aria-label="เพิ่มวันเดินทาง" data-day-extra></label></div>':
+          '<small>ข้อมูลใน HarborFlow · BKK / DMK · เลือกได้หลายเที่ยวบิน</small>')+
+        (canSearch?'<div class="fp-quota" role="status"><b>'+esc(quotaLabel())+'</b><div>ติ๊กครั้งแรกสูงสุด 1 ครั้งต่อเส้นทางและวัน · ใช้ผลเดิมได้ 6 ชม.</div></div>':'')+
+        [...new Set([...days,...options.filter(visible).map(o=>o.date)])].sort().map(date=>{
+          const rows=options.map((o,i)=>{
+          if(o.date!==date||!visible(o))return '';
           const [no,from,to,start,end]=o.line.split(' ');
           const time=v=>v.slice(0,2)+':'+v.slice(2);
           const day=flightOptionText(o).slice(0,10)+(o.date.slice(0,4)!==rotation().date.slice(0,4)?' '+o.date.slice(0,4):'');
-          return '<label class="fp-row"><input type="checkbox" data-choose="'+i+'" '+(o.selected?'checked ':'')+(locked?'disabled':'')+'><span>'+esc(day)+'</span><b>'+esc(no)+'</b><span>'+esc(from+' → '+to)+'</span><span>'+esc(time(start)+' – '+time(end))+'</span>'+fareLabel+'</label>';
+          return '<label class="fp-row"><input type="checkbox" data-choose="'+i+'" '+(o.selected?'checked ':'')+(locked?'disabled':'')+'><span>'+esc(day)+'</span><b>'+esc(no)+'</b><span>'+esc(from+' → '+to)+'</span><span>'+esc(time(start)+' – '+time(end))+'</span></label>'+note(o);
+          }).join('');
+          return (code==='HO'&&!days.includes(date)?'<small>เที่ยวบินที่ติ๊กไว้ · นอกวันที่ค้นหา</small>':'')+(rows||'<small>'+esc(ticketDate(date))+(cached(date)?' · ไม่พบเที่ยวบินตรง':canSearch?'<button type="button" class="secondary" data-first="'+esc(date)+'">ค้นหาครั้งแรก · 1 โควตา</button>':' · ยังไม่มีข้อมูลเที่ยวบิน')+'</small>');
         }).join('')+
-        (locked?'':'<details class="fp-dates" '+(!options.length||datesOpen&&!live?'open':'')+'><summary>ค้นหาเที่ยวบิน'+(options.length?'เพิ่มเติม':'')+'</summary><div class="fp-search"><label>วันบิน <input type="date" value="'+esc(date)+'" data-fp-date></label>'+
-          (search&&record.grant.personal?'<button class="primary" type="button" data-live="search">ค้นหาเที่ยวบินตรง</button>':'')+
-          (links?'<span>Google Flights · '+links+'</span>':'')+'</div></details>'+
-          '<details class="fp-more" '+(toolsOpen?'open':'')+'><summary>เพิ่มเอง / ตั้งค่า</summary>'+
-          (record.grant.personal?'<div class="fp-live">'+
-            (searchAccount?.quota?'<small>SerpApi Free · คงเหลือประมาณ '+esc(searchAccount.quota.left)+' / '+esc(searchAccount.quota.limit)+' ครั้งในรอบเดือน · '+esc(searchAccount.quota.hourly)+' ครั้งในชั่วโมงนี้</small>':'')+
-            '<button type="button" class="secondary" data-live="status">ตรวจโควตา</button>'+
-            (record.grant.role==='owner'&&!searchAccount?.managed?'<details><summary>ตั้งค่า SerpApi Free</summary><a href="https://serpapi.com/manage-api-key" target="_blank" rel="noopener noreferrer">รับคีย์จาก SerpApi ↗</a><input type="password" data-token autocomplete="off" aria-label="SerpApi API Key" placeholder="SerpApi API Key"><button type="button" class="secondary" data-live="connect">เชื่อมต่อ</button> <button type="button" class="secondary" data-live="disconnect">ยกเลิกการเชื่อมต่อ</button></details>':'')+'</div>':'')+
+        (locked?'':'<details class="fp-more" '+(toolsOpen?'open':'')+'><summary>เพิ่มเที่ยวบินเอง</summary>'+
+          '<small>ถ้าไม่ระบุวันที่ จะใช้ '+esc(ticketDate(defaultDay))+' · ตัวอย่าง '+esc(flightOptionText({date:defaultDay,line:code==='HO'?'FD3521 BFV DMK 1540 1630':'FD3520 DMK BFV 1500 1600'}))+'</small>'+
           '<textarea aria-label="รายละเอียดเที่ยวบิน" rows="2" maxlength="2000" placeholder="วางเที่ยวบินจาก Travel Cue เช่น FD3520 DMK BFV 1500 1600 คั่นด้วย // หรือขึ้นบรรทัดใหม่"></textarea>'+
           '<div class="fv-actions"><button type="button" class="secondary" data-fp-add>+ เพิ่มเที่ยวบิน</button>'+
           (m.flightOptions?.some(x=>!x.selected)?'<button type="button" class="secondary" data-fp-clear>ล้างรายการที่ไม่ได้เลือกของคนนี้</button>':'')+
-          '</div></details><small role="alert"></small><small role="status">'+
-          (live&&!live.flights.length?'ไม่พบเที่ยวบินตรง':'')+'</small>');
+          '</div></details><small role="alert"></small>');
       if(!locked)panel.querySelector('textarea').value=pickerText.get(m.id)||'';
     };
-    panel.open=pickerOpen.has(m.id);
-    panel.ontoggle=()=>{if(panel.isConnected)panel.open?pickerOpen.add(m.id):pickerOpen.delete(m.id);};
+    panel.open=panel.open||pickerOpen.has(m.id);
+    const loadStatus=async()=>{
+      if(!panel.open||!canSearch||checkedRoutes.has(route))return;
+      checkedRoutes.add(route);
+      try{
+        await lookup();
+        if(panel.isConnected&&!panel.inert&&panel.ontoggle===togglePicker&&!panel.querySelector('.fp-more[open]'))mountFlightPicker(el,m,leg,travelDate);
+      }catch{checkedRoutes.delete(route);}
+    };
+    const togglePicker=()=>{
+      if(!panel.isConnected)return;
+      panel.open?pickerOpen.add(m.id):pickerOpen.delete(m.id);
+      loadStatus();
+    };
+    panel.ontoggle=togglePicker;
+    loadStatus();
     renderOptions();
+    const toggleDay=d=>{
+      if(!d||code!=='HO'||panel.inert)return;
+      hoSearchDays.set(m.id,days.includes(d)?days.filter(v=>v!==d):[...days,d]);
+      pickerOpen.add(m.id);
+      mountFlightPicker(el,m,leg,travelDate);
+    };
+    const dayControls=panel.querySelector('.fp-days');
+    if(dayControls){
+      dayControls.onclick=e=>{if(e.target.dataset.dayPick)toggleDay(e.target.dataset.dayPick);};
+      dayControls.onchange=e=>{if(e.target.validity.valid&&!days.includes(e.target.value))toggleDay(e.target.value);};
+    }
     if(locked)return;
     const save=async(clear=false)=>{
       const rows=options.filter(o=>o.selected||!clear&&m.flightOptions?.some(v=>v.date===o.date&&v.line===o.line));
@@ -576,58 +629,54 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       return ok;
     };
     panel.oninput=e=>{if(e.target.tagName==='TEXTAREA')pickerText.set(m.id,e.target.value);};
+    const verifyDate=async d=>{
+      if(cached(d))return cached(d);
+      panel.inert=true;
+      const status=panel.querySelector('[role=status]');
+      status.textContent='กำลังตรวจสอบเที่ยวบิน…';
+      try{return await lookup(d);}
+      catch(error){panel.querySelector('[role=alert]').textContent=error.message+' · เพิ่มเที่ยวบินเองได้';}
+      finally{panel.inert=false;status.textContent=quotaLabel();}
+    };
     panel.onchange=async e=>{
       const t=e.target;
-      if(t.hasAttribute('data-fp-date')){
-        pickerDate.set(m.id,t.value||travelDate);renderOptions();
-      }else if(t.hasAttribute('data-choose')){
+      if(t.hasAttribute('data-choose')){
         const option=options[Number(t.dataset.choose)];
+        if(t.checked&&canSearch&&matches(option)&&!manualOptions.has(optionKey(option))){
+          const result=await verifyDate(option.date);
+          if(!panel.isConnected||!result){t.checked=false;return;}
+          const same=result.flights.filter(f=>f.line.split(' ',3).join(' ')===option.line.split(' ',3).join(' '));
+          if(!same.some(f=>f.line===option.line)){
+            if(same.length!==1){
+              t.checked=false;
+              mountFlightPicker(el,m,leg,travelDate);
+              panel.querySelector('[role=alert]').textContent='ยืนยันเที่ยวบินนี้ไม่ได้ · ตรวจสอบกับ Travel Cue หรือเพิ่มเที่ยวบินเอง';
+              return;
+            }
+            const times=line=>line.split(' ').slice(3).map(v=>v.slice(0,2)+':'+v.slice(2)).join(' – ');
+            const old=option.line;
+            option.line=same[0].line;
+            flightNotes.set(optionKey(option),'เวลาเปลี่ยนจาก '+times(old)+' เป็น '+times(option.line)+' · จะใช้เวลาใหม่ในอีเมล');
+            const duplicate=options.findIndex(v=>v!==option&&v.date===option.date&&v.line===option.line);
+            if(duplicate>=0)options.splice(duplicate,1);
+          }
+        }
         option.selected=t.checked;
-        if(!await save())option.selected=t.checked=!t.checked;
+        if(!await save()&&panel.isConnected)mountFlightPicker(el,m,leg,travelDate);
       }
     };
     panel.onclick=async e=>{
-      const fares=e.target.closest('.fp-fares');
-      if(fares){
-        const show=fares.getAttribute('aria-pressed')!=='true';
-        fares.setAttribute('aria-pressed',String(show));
-        fares.textContent=show?'ซ่อนราคา':'ดูราคา';
-        return;
-      }
-      const op=e.target.closest('[data-live]')?.dataset.live;
-      if(op){
-        const date=panel.querySelector('[data-fp-date]').value;
-        const status=panel.querySelector('[role=status]');
-        const payload={action:'fvsb.flights',op};
-        if(op==='disconnect'&&!window.confirm('ยกเลิกการเชื่อมต่อ SerpApi สำหรับทั้งทีม?'))return;
-        if(op==='connect'){
-          const field=panel.querySelector('[data-token]');
-          payload.token=field.value.trim();field.value='';
-        }
-        if(op==='search')Object.assign(payload,{date,id:m.id,from:leg.origin.replace('/',','),to:leg.destination.replace('/',',')});
-        panel.inert=true;status.textContent='กำลังตรวจสอบ SerpApi…';
-        try{
-          const result=await api('fvsb.flights',{},payload);
-          searchAccount={quota:result.quota,managed:result.managed};
-          if(!result.connected)liveResults.clear();
-          if(result.flights)liveResults.set(m.id,{...result,date});
-          if(!panel.isConnected)return;
-          renderOptions();
-          const message=panel.querySelector('[role=status]');
-          if(!result.connected)message.textContent=op==='disconnect'?'ยกเลิกการเชื่อมต่อแล้ว':'ยังไม่ได้เชื่อมต่อ · ให้ Owner เปิดตั้งค่า SerpApi Free';
-          else if(result.limited)message.textContent='โควตาฟรีหมดแล้ว หยุดค้นหาจนกว่าจะเริ่มรอบใหม่';
-          else if(op==='connect')message.textContent='เชื่อมต่อ SerpApi Free แล้ว';
-        }catch(error){status.textContent=error.message;}
-        finally{panel.inert=false;}
+      if(e.target.dataset.first){
+        if(await verifyDate(e.target.dataset.first)&&panel.isConnected)mountFlightPicker(el,m,leg,travelDate);
         return;
       }
       if(e.target.closest('[data-fp-clear]'))return save(true);
       if(!e.target.closest('[data-fp-add]'))return;
       const input=panel.querySelector('textarea');
-      const values=flightOptionsFromText(input.value,panel.querySelector('[data-fp-date]').value);
+      const values=flightOptionsFromText(input.value,defaultDay);
       if(!values.length){panel.querySelector('[role=alert]').textContent='ตรวจวันที่และรูปแบบ เช่น FD3520 DMK BFV 1500 1600';return;}
       const before=options.map(v=>({...v}));
-      values.forEach(v=>add(v,true));
+      values.forEach(v=>{manualOptions.add(optionKey(v));add(v,true);});
       pickerText.delete(m.id);
       if(!await save()){options.splice(0,options.length,...before);pickerText.set(m.id,input.value);}
     };
@@ -645,14 +694,12 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const bookings=state().bookings.filter(b=>b.rotationId===m.rotationId&&b.type==='Flight'&&b.status!=='Cancelled'&&(b.movementId===m.id||b.members?.includes(m.id)));
     const plan=flightPlan({...defaultPolicy,...state().policy},rotation().date,m,person(m.personId));
     const pickerLeg=airportLeg(code,nearest);
-    if(/^[A-Z]{3}$/.test(nearest)&&!['BKK','DMK'].includes(nearest)){
-      if(code==='HO')pickerLeg.destination='BKK/DMK';
-      else pickerLeg.origin='BKK/DMK';
-    }
+    if(code==='HO'&&pickerLeg.origin)pickerLeg.destination='BKK/DMK';
+    if(code==='HI'&&pickerLeg.destination)pickerLeg.origin='BKK/DMK';
     mountFlightPicker(el,m,pickerLeg,plan.travelDate);
     const format=label=>'<div>'+esc(label).replace(/\b([A-Z]{3})(?= \(|$)/g,'<b>$1</b>')+'</div>';
     el.innerHTML=(bookings.length?bookings:[{date:plan.travelDate}]).map(b=>{
-      const route=routeText(code,nearest,b.details).split(' → ');
+      const route=routeText(code,nearest,b.details||pickerLeg).split(' → ');
       const leg=airportLeg(code,nearest);
       const side=leg.origin&&leg.destination?'เส้นทาง':code==='HO'?'ต้นทาง':'ปลายทาง';
       const source=nearest?'Crew’s details / Nearest Airport ('+side+')':'Nearest Airport · '+(notice||'ไม่พบข้อมูล');

@@ -478,26 +478,24 @@
 .fvsb-app .ft-arrival .fv-actions{justify-content:flex-end}
 .fvsb-app .fp-options{border:1px solid #d9e5ef;border-radius:9px;padding:10px 13px;margin-block:9px;min-width:0}
 .fvsb-app .fp-options summary{color:#00786f;cursor:pointer;font-weight:600}
+.fvsb-app .fp-days{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.fvsb-app .fp-days small{width:100%}
+.fvsb-app .fp-days :is(button,label){background:white;color:#22506a;border:1px solid #d9e5ef;border-radius:8px;font:inherit;font-size:13px;padding:6px 10px;cursor:pointer;position:relative}
+.fvsb-app .fp-days button[aria-pressed=true]{background:#e5f6f2;color:#00665e;border-color:#00897b}
+.fvsb-app .fp-days input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.fvsb-app .fp-days input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.fvsb-app .fp-days label:focus-within{outline:2px solid #00897b}
 .fvsb-app .fp-options .fp-row{display:grid;grid-template-columns:18px 1fr .8fr 1.2fr 1.2fr;align-items:center;gap:9px;padding:10px 0;border-top:1px solid #e1ebf3;color:#142e4a;font-size:13px;cursor:pointer}
 .fvsb-app .fp-row:has(:checked){color:#007970;background:#edf9f6}
 .fvsb-app .fp-options input[type=checkbox]{width:17px;height:17px;margin:0;accent-color:#007970}
 .fvsb-app .fp-options small{display:block;padding:7px 0;color:#56718a}
-.fvsb-app .fp-search{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:10px 0;font-size:13px}
-.fvsb-app .fp-search a{color:#00786f;display:inline-block;margin-right:6px}
-.fvsb-app .fp-options textarea,.fvsb-app .fp-options input[type=date]{border:1px solid #d9e5ef;border-radius:7px;padding:7px;font:inherit}
+.fvsb-app .fp-options textarea{border:1px solid #d9e5ef;border-radius:7px;padding:7px;font:inherit}
 .fvsb-app .fp-options textarea{width:100%;box-sizing:border-box;font-size:13px}
 .fvsb-app .fp-options [role=alert]{color:#ae3329}
-.fvsb-app .fp-row small{grid-column:2/-1;padding:0}
-.fvsb-app .fp-live{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:8px 0}
 .fvsb-app .fp-options small:empty{display:none}
-.fvsb-app .fp-options :is(.fp-dates,.fp-more){margin:6px 14px 0 0;display:inline-block;vertical-align:top}
-.fvsb-app .fp-options :is(.fp-dates,.fp-more)[open]{display:block;margin-right:0}
-.fvsb-app .fp-options :is(.fp-dates,.fp-more)>summary{font-size:12px;font-weight:400;color:#476881}
-.fvsb-app .fp-options .fp-row small{grid-column:2/-1;padding:0;font-size:12px}
-.fvsb-app .fp-options:has(.fp-fares[aria-pressed=false]) .fp-row small{display:none}
-.fvsb-app .fp-options .fp-fares{color:#00786f;background:none;border:0;padding:0;min-height:0;font:inherit;cursor:pointer}
-.fvsb-app .fp-live details[open]{width:100%}
-.fvsb-app .fp-live input{display:block;max-width:100%;width:320px;padding:8px;border:1px solid #d9e5ef;border-radius:7px;margin:7px 0}
+.fvsb-app .fp-options .fp-more{margin:6px 14px 0 0;display:inline-block;vertical-align:top}
+.fvsb-app .fp-options .fp-more[open]{display:block;margin-right:0}
+.fvsb-app .fp-options .fp-more>summary{font-size:12px;font-weight:400;color:#476881}
 @media(max-width:740px){.fvsb-app .fp-options .fp-row{grid-template-columns:18px 1fr 1fr}.fvsb-app .fp-row span:nth-last-child(2){grid-column:2}}
 .fvsb-app .ft-path{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px;font-size:15px;color:#112d49}
 .fvsb-app .ft-path b{color:#007b74;font-size:17px}
@@ -608,3 +606,8 @@
 .fvsb-app .ft-mail-select label:has(:checked){background:#edf9f6;border-color:teal}
 .fvsb-app .ft-mail-select small{display:block;color:#466582}
 .fvsb-app .ft-mail-select select{min-width:0;flex:1}
+
+.fvsb-app .fp-quota{background:#f0f6fb;color:#475f79;padding:10px 12px;font-size:12px;border-radius:9px;line-height:1.65;margin:8px auto}
+.fvsb-app .fp-quota b,.fvsb-app .fp-note{color:#00796f}
+.fvsb-app .fp-note{font-size:12px;padding:4px 8px 8px 27px;background:#edf9f6}
+.fvsb-app .fp-note strong{display:block;color:#924707;background:#fff2d6;padding:6px;border-radius:5px}

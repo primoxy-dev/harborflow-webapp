@@ -26,6 +26,7 @@ test('encrypted configuration, lease, zero credits, provider failure and shared 
   const token='test'.repeat(16),key=Buffer.alloc(32,7);
   let secret=null,cache={},busy=false,requests=0,credits=10;
   const sql={async query(q,args){
+    if(q.startsWith('SELECT'))return [{secret,cache}];
     if(q.startsWith('INSERT'))return busy?[]:[{secret,cache}];
     if(q.includes('SET secret'))secret=args[0];
     if(q.includes('SET cache'))cache=JSON.parse(args[0]);
@@ -48,9 +49,15 @@ test('encrypted configuration, lease, zero credits, provider failure and shared 
   assert.equal((await run('search',payload)).status,429);
   busy=false;
   assert.equal((await (await run('search',payload)).json()).quota.left,9);
+  const id='BKK,DMK:BFV:'+date;
+  cache[id].at-=5*3600000;
+  assert.ok((await (await run('status',payload)).json()).results[id]);
+  assert.deepEqual((await (await run('status',{...payload,to:'UTH'})).json()).results,{});
   credits=0;
   assert.equal((await (await run('search',payload)).json()).cached,true);
   assert.equal((await (await run('search',{...payload,to:'UTH'})).json()).limited,true);
+  cache[id].at-=3600000;
+  assert.equal((await (await run('search',payload)).json()).limited,true);
   assert.equal(requests,1);
   globalThis.fetch.mock.mockImplementation(async()=>{throw Error(token)});
   const failure=await run('status');
