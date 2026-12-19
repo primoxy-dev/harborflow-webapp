@@ -1,8 +1,35 @@
 import test from 'node:test';
+import {quoteChoices} from '../lib/fvsb-mail.mjs';
+import {individualServices} from '../lib/fvsb-service-flow.mjs';
 import assert from 'node:assert/strict';
 import {applyFvsb,customChecklist,defaultPolicy,documentAlert,emptyFvsb,flightPlan,flightWarnings,flowForRotation,hotelPolicy,mealPolicy,readiness} from '../lib/fvsb-model.mjs';
 
 const travel='2026-12-15';
+test('independent arrival is scoped to one HO, reversible and retains transport',()=>{
+  const w=workspace(), rotationId=w.round(), personId=w.person('Example Arrival');
+  const input={rotationId,personId,direction:'Inbound',services:['Flight','Transportation']};
+  const id=w.save('movement',input);
+  const other=w.save('movement',{...input,direction:'Outbound',personId:w.person('Other Crew')});
+  w.save('generate',{rotationId});
+  const tasks=()=>w.state.tasks.filter(t=>t.movementId===id&&!t.withdrawn);
+  const ticket=tasks().find(t=>t.key.endsWith('Flight-ticket')).id;
+  const send=()=>tasks().find(t=>t.key.endsWith('Final Check-send'));
+  assert.throws(()=>w.save('movement',{...input,id,flightMode:'unknown'}));
+  assert.throws(()=>w.save('movement',{...w.state.movements.find(m=>m.id===other),flightMode:'DMK'}));
+  for(const flightMode of ['DMK','BKK','agent']){
+    w.save('movement',{...input,id,flightMode});
+    const m=w.state.movements.find(m=>m.id===id);
+    assert.equal(individualServices(w.state,{m},()=>false)[0].mode,flightMode);
+    assert.ok(tasks().some(t=>t.service==='Transportation'));
+    assert.ok(!tasks().some(t=>t.workflow==='Flight'||t.service==='Flight'));
+    assert.ok(!send().dependencies.includes(ticket));
+    assert.deepEqual(quoteChoices(w.state,rotationId,id).map(q=>q.movementId),[other]);
+  }
+  w.save('movement',{...input,id,flightMode:''});
+  assert.ok(tasks().some(t=>t.id===ticket));
+  assert.ok(send().dependencies.includes(ticket));
+  assert.equal(quoteChoices(w.state,rotationId,id).length,2);
+});
 const alternate='2026-12-18';
 const crewRow=(name,entries)=>({name,company:'FVSB',position:'Deck',slot:1,entries});
 const schedule=(revision,people)=>({revision,source:'Development fixture.xlsx',months:['2026-12'],people});

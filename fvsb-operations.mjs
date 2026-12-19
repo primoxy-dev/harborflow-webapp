@@ -661,7 +661,12 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         '<div class="ft-refs"><span>PNR <b>'+esc(pnr)+'</b></span><span>Travel Cue Ref <b>'+esc(ref)+'</b></span></div></div></div>';
       }).join('');
       const setup=!r.detailedWorkflow&&issue&&canEdit&&phases.indexOf(r.phase)<4;
-      return '<div class="ft-panel">'+(setup?'<small>สร้าง Checklist ทั้งรอบเพื่อเปิดรายการตรวจเส้นทางและรับ E-ticket</small>':'')+flightLine(request,'ขอราคา และ รายละเอียดเที่ยวบิน')+
+      const locked=!canEdit||selected.m.executed||['Executed','Reconciliation'].includes(r.phase);
+      const choices=selected.code==='HO'?'<div class="ft-route"><small>กรณีไม่ต้องจองผ่าน Travel Cue · เลือกได้ 1 ข้อ</small>'+
+        [['DMK','เดินทางเองมาพบคนรถที่ DMK (ดอนเมือง)'],['BKK','เดินทางเองมาพบคนรถที่ BKK (สุวรรณภูมิ)'],['agent','เอเจนต์ต่างประเทศจองตั๋วให้แล้ว']].map(([value,label])=>
+          '<label class="ft-check"><input type="checkbox" data-arrival="'+esc(mid)+'" value="'+value+'" '+(s.mode===value?'checked ':'')+(locked?'disabled':'')+'>'+label+'</label>').join('')+'</div>':'';
+      if(s.mode)return '<div class="ft-panel">'+choices+(records.length?'<small>ยังมีรายการจองเดิม โปรดตรวจสอบแยกต่างหาก</small>'+cards:'')+'</div>';
+      return '<div class="ft-panel">'+choices+(setup?'<small>สร้าง Checklist ทั้งรอบเพื่อเปิดรายการตรวจเส้นทางและรับ E-ticket</small>':'')+flightLine(request,'ขอราคา และ รายละเอียดเที่ยวบิน')+
         '<div class="ft-route ft-inset" data-fv-airport="'+esc(mid)+'">กำลังตรวจ Crew’s details…</div>'+
         flightLine(reconfirm,'ขอการยืนยันราคา และ เที่ยวบินล่าสุด')+
         flightLine(issue,'ยืนยันออกเอกสารเที่ยวบิน')+
@@ -673,7 +678,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     }
     function panel(s,i){
       const opened=index===i;
-      const summary=s.restricted?'จำกัดสิทธิ์':!s.applicable?(i===2?'ไม่มีงานจอง':'ไม่เกี่ยวข้อง'):s.finished?'✓ ครบแล้ว':s.total?s.complete+'/'+s.total+' · ค้าง':'ไม่มีรายการ';
+      const summary=s.mode?(s.mode==='agent'?'✓ เอเจนต์จองแล้ว':'✓ พบรถที่ '+s.mode):s.restricted?'จำกัดสิทธิ์':!s.applicable?(i===2?'ไม่มีงานจอง':'ไม่เกี่ยวข้อง'):s.finished?'✓ ครบแล้ว':s.total?s.complete+'/'+s.total+' · ค้าง':'ไม่มีรายการ';
       const header=`<button type="button" class="fs-head" data-fv="fs-service" data-id="${s.types[0]}" aria-expanded="${opened}"><span class="fs-icon">${flowIcon(i)}</span><strong>${s.title}${i===2?'<small class="fs-cert-alert" data-training-summary="'+esc(mid)+'" aria-live="polite">กำลังตรวจใบรับรอง…</small>':''}</strong>${chip(summary,s.finished?'ready':s.total?'wait':'')}<span class="fs-chevron"></span></button>`;
       if(!opened)return header;
       if(i===3&&!record.grant.medical)return header+'<p class="fs-box">ต้องมีสิทธิ์ Medical เพื่อดูรายละเอียด</p>';
@@ -1978,6 +1983,15 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   });
   root.addEventListener('change',async(event)=>{
     const element=event.target;
+    if(element.dataset.arrival){
+      const m=movement(element.dataset.arrival);
+      const flightMode=element.checked?element.value:'';
+      element.checked=!element.checked;
+      if(!m||saving||!editable()||m.rotationId!==rotation()?.id)return;
+      const {id,rotationId,personId,direction,services,exceptions}=m;
+      await command('movement',{id,rotationId,personId,direction,services,exceptions,flightMode});
+      return;
+    }
     if(element.name==='fi-type'){invoiceType=element.value;renderBody();return;}
     if(element.name==='fi-month'){invoiceMonth=element.value;renderBody();return;}
     if(element.name==='fsHotel'){
