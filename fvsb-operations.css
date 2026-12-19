@@ -489,7 +489,13 @@
 .fvsb-app .fp-options [role=alert]{color:#ae3329}
 .fvsb-app .fp-row small{grid-column:2/-1;padding:0}
 .fvsb-app .fp-live{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:8px 0}
-.fvsb-app .fp-live [role=status]:empty{display:none}
+.fvsb-app .fp-options small:empty{display:none}
+.fvsb-app .fp-options :is(.fp-dates,.fp-more){margin:6px 14px 0 0;display:inline-block;vertical-align:top}
+.fvsb-app .fp-options :is(.fp-dates,.fp-more)[open]{display:block;margin-right:0}
+.fvsb-app .fp-options :is(.fp-dates,.fp-more)>summary{font-size:12px;font-weight:400;color:#476881}
+.fvsb-app .fp-options .fp-row small{grid-column:2/-1;padding:0;font-size:12px}
+.fvsb-app .fp-options:has(.fp-fares[aria-pressed=false]) .fp-row small{display:none}
+.fvsb-app .fp-options .fp-fares{color:#00786f;background:none;border:0;padding:0;min-height:0;font:inherit;cursor:pointer}
 .fvsb-app .fp-live details[open]{width:100%}
 .fvsb-app .fp-live input{display:block;max-width:100%;width:320px;padding:8px;border:1px solid #d9e5ef;border-radius:7px;margin:7px 0}
 @media(max-width:740px){.fvsb-app .fp-options .fp-row{grid-template-columns:18px 1fr 1fr}.fvsb-app .fp-row span:nth-last-child(2){grid-column:2}}

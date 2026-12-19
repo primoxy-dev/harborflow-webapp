@@ -526,6 +526,8 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     }
     const baseCount=options.length;
     const renderOptions=()=>{
+      const toolsOpen=panel.querySelector('.fp-more')?.open||pickerText.has(m.id);
+      const datesOpen=panel.querySelector('.fp-dates')?.open;
       options.length=baseCount;
       const date=pickerDate.get(m.id)||travelDate;
       const recent=liveResults.get(m.id);
@@ -536,27 +538,28 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       const links=search?leg.origin.split('/').flatMap(from=>leg.destination.split('/').map(to=>
         '<a target="_blank" rel="noopener noreferrer" href="https://www.google.com/travel/flights?q='+encodeURIComponent('One way flights from '+from+' to '+to+' on '+date)+'">'+from+' → '+to+' ↗</a>')).join(' '):'';
       panel.innerHTML='<summary>เลือกเที่ยวบิน'+(chosen.length?' · '+chosen.length+' เที่ยวบิน':'')+'</summary>'+
-        '<small>ตัวเลือกในรอบนี้ · เลือกข้ามวันได้</small>'+
+        (options.length?'<small>เลือกได้หลายวันและหลายเที่ยวบิน'+(live?.flights.length?' · <button type="button" class="fp-fares" aria-pressed="false">ดูราคา</button>':'')+'</small>':'')+
         options.map((o,i)=>{
           const fare=live?.flights.find(f=>f.date===o.date&&f.line===o.line);
           const fareLabel=fare?'<small>'+esc([fare.airline,fare.arrivalDate!==fare.date?'ถึง '+fare.arrivalDate:'',fare.price?'ประมาณ ฿'+fare.price.toLocaleString('en-US'):'รอยืนยันราคา'].filter(Boolean).join(' · '))+'</small>':'';
           const [no,from,to,start,end]=o.line.split(' ');
           const time=v=>v.slice(0,2)+':'+v.slice(2);
-          return '<label class="fp-row"><input type="checkbox" data-choose="'+i+'" '+(o.selected?'checked ':'')+(locked?'disabled':'')+'><span>'+esc(ticketDate(o.date))+'</span><b>'+esc(no)+'</b><span>'+esc(from+' → '+to)+'</span><span>'+esc(time(start)+' – '+time(end))+'</span>'+fareLabel+'</label>';
+          const day=flightOptionText(o).slice(0,10)+(o.date.slice(0,4)!==rotation().date.slice(0,4)?' '+o.date.slice(0,4):'');
+          return '<label class="fp-row"><input type="checkbox" data-choose="'+i+'" '+(o.selected?'checked ':'')+(locked?'disabled':'')+'><span>'+esc(day)+'</span><b>'+esc(no)+'</b><span>'+esc(from+' → '+to)+'</span><span>'+esc(time(start)+' – '+time(end))+'</span>'+fareLabel+'</label>';
         }).join('')+
-        (!options.length?'<small>ยังไม่มีเที่ยวบินในรอบนี้สำหรับเส้นทางนี้</small>':'')+
-        (locked?'':'<div class="fp-search"><label>วันบิน <input type="date" value="'+esc(date)+'" data-fp-date></label>'+
+        (locked?'':'<details class="fp-dates" '+(!options.length||datesOpen&&!live?'open':'')+'><summary>ค้นหาเที่ยวบิน'+(options.length?'เพิ่มเติม':'')+'</summary><div class="fp-search"><label>วันบิน <input type="date" value="'+esc(date)+'" data-fp-date></label>'+
           (search&&record.grant.personal?'<button class="primary" type="button" data-live="search">ค้นหาเที่ยวบินตรง</button>':'')+
-          (links?'<span>Google Flights · '+links+'</span>':'')+'</div>'+
-          (record.grant.personal?'<div class="fp-live"><small role="status">'+
-            (live?esc(live.flights.length+' เที่ยวบิน · '+(live.cached?'แคช · ':'')+new Date(live.at).toLocaleTimeString('th-TH')+' · ยืนยันราคากับ Travel Cue'):'')+'</small>'+
+          (links?'<span>Google Flights · '+links+'</span>':'')+'</div></details>'+
+          '<details class="fp-more" '+(toolsOpen?'open':'')+'><summary>เพิ่มเอง / ตั้งค่า</summary>'+
+          (record.grant.personal?'<div class="fp-live">'+
             (searchAccount?.quota?'<small>SerpApi Free · คงเหลือประมาณ '+esc(searchAccount.quota.left)+' / '+esc(searchAccount.quota.limit)+' ครั้งในรอบเดือน · '+esc(searchAccount.quota.hourly)+' ครั้งในชั่วโมงนี้</small>':'')+
             '<button type="button" class="secondary" data-live="status">ตรวจโควตา</button>'+
             (record.grant.role==='owner'&&!searchAccount?.managed?'<details><summary>ตั้งค่า SerpApi Free</summary><a href="https://serpapi.com/manage-api-key" target="_blank" rel="noopener noreferrer">รับคีย์จาก SerpApi ↗</a><input type="password" data-token autocomplete="off" aria-label="SerpApi API Key" placeholder="SerpApi API Key"><button type="button" class="secondary" data-live="connect">เชื่อมต่อ</button> <button type="button" class="secondary" data-live="disconnect">ยกเลิกการเชื่อมต่อ</button></details>':'')+'</div>':'')+
           '<textarea aria-label="รายละเอียดเที่ยวบิน" rows="2" maxlength="2000" placeholder="วางเที่ยวบินจาก Travel Cue เช่น FD3520 DMK BFV 1500 1600 คั่นด้วย // หรือขึ้นบรรทัดใหม่"></textarea>'+
           '<div class="fv-actions"><button type="button" class="secondary" data-fp-add>+ เพิ่มเที่ยวบิน</button>'+
           (m.flightOptions?.some(x=>!x.selected)?'<button type="button" class="secondary" data-fp-clear>ล้างรายการที่ไม่ได้เลือกของคนนี้</button>':'')+
-          '<small role="alert"></small></div>');
+          '</div></details><small role="alert"></small><small role="status">'+
+          (live&&!live.flights.length?'ไม่พบเที่ยวบินตรง':'')+'</small>');
       if(!locked)panel.querySelector('textarea').value=pickerText.get(m.id)||'';
     };
     panel.open=pickerOpen.has(m.id);
@@ -584,10 +587,17 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       }
     };
     panel.onclick=async e=>{
+      const fares=e.target.closest('.fp-fares');
+      if(fares){
+        const show=fares.getAttribute('aria-pressed')!=='true';
+        fares.setAttribute('aria-pressed',String(show));
+        fares.textContent=show?'ซ่อนราคา':'ดูราคา';
+        return;
+      }
       const op=e.target.closest('[data-live]')?.dataset.live;
       if(op){
         const date=panel.querySelector('[data-fp-date]').value;
-        const status=panel.querySelector('.fp-live [role=status]');
+        const status=panel.querySelector('[role=status]');
         const payload={action:'fvsb.flights',op};
         if(op==='disconnect'&&!window.confirm('ยกเลิกการเชื่อมต่อ SerpApi สำหรับทั้งทีม?'))return;
         if(op==='connect'){
@@ -603,7 +613,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
           if(result.flights)liveResults.set(m.id,{...result,date});
           if(!panel.isConnected)return;
           renderOptions();
-          const message=panel.querySelector('.fp-live [role=status]');
+          const message=panel.querySelector('[role=status]');
           if(!result.connected)message.textContent=op==='disconnect'?'ยกเลิกการเชื่อมต่อแล้ว':'ยังไม่ได้เชื่อมต่อ · ให้ Owner เปิดตั้งค่า SerpApi Free';
           else if(result.limited)message.textContent='โควตาฟรีหมดแล้ว หยุดค้นหาจนกว่าจะเริ่มรอบใหม่';
           else if(op==='connect')message.textContent='เชื่อมต่อ SerpApi Free แล้ว';
