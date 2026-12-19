@@ -94,3 +94,17 @@ test('round-trip airports show only the relevant leg and respect booked airports
  assert.equal(routeText('HO',route),'BOM (มุมไบ) → BKK (สุวรรณภูมิ)');
  assert.equal(routeText('HI',route,{origin:'DMK'}),'DMK (ดอนเมือง) → BOM (มุมไบ)');
 });
+
+import {airportLeg,routeDiffers} from '../lib/fvsb-service-flow.mjs';
+test('Bangkok alternatives follow movement direction without choosing an airport',()=>{
+ const route='UTH-BKK/DMK & BKK/DMK-UTH';
+ assert.equal(routeText('HO',route),'UTH (อุดรธานี) → BKK (สุวรรณภูมิ) หรือ DMK (ดอนเมือง)');
+ assert.equal(routeText('HI',route),'BKK (สุวรรณภูมิ) หรือ DMK (ดอนเมือง) → UTH (อุดรธานี)');
+ assert.deepEqual(airportLeg('HO','DMK / BKK – KKC & KKC - BKK/DMK'),{origin:'KKC',destination:'BKK/DMK'});
+ for(const code of ['BKK','DMK']){
+   assert.equal(routeDiffers(airportLeg('HO',route),{destination:code}),false);
+   assert.equal(routeDiffers(airportLeg('HI',route),{origin:code}),false);
+ }
+ assert.equal(routeText('HI',route,{origin:'DMK'}),'DMK (ดอนเมือง) → UTH (อุดรธานี)');
+ assert.equal(routeDiffers(airportLeg('HI',route),{origin:'UTP'}),true);
+});
