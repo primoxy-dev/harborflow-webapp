@@ -487,6 +487,11 @@
 .fvsb-app .fp-options textarea,.fvsb-app .fp-options input[type=date]{border:1px solid #d9e5ef;border-radius:7px;padding:7px;font:inherit}
 .fvsb-app .fp-options textarea{width:100%;box-sizing:border-box;font-size:13px}
 .fvsb-app .fp-options [role=alert]{color:#ae3329}
+.fvsb-app .fp-row small{grid-column:2/-1;padding:0}
+.fvsb-app .fp-live{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:8px 0}
+.fvsb-app .fp-live [role=status]:empty{display:none}
+.fvsb-app .fp-live details[open]{width:100%}
+.fvsb-app .fp-live input{display:block;max-width:100%;width:320px;padding:8px;border:1px solid #d9e5ef;border-radius:7px;margin:7px 0}
 @media(max-width:740px){.fvsb-app .fp-options .fp-row{grid-template-columns:18px 1fr 1fr}.fvsb-app .fp-row span:nth-last-child(2){grid-column:2}}
 .fvsb-app .ft-path{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px;font-size:15px;color:#112d49}
 .fvsb-app .ft-path b{color:#007b74;font-size:17px}

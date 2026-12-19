@@ -239,7 +239,7 @@ return async function route(request) {
   let input;
   try { input = await parse(request); } catch { return error('Invalid or oversized JSON'); }
   const action = input.action;
-  if (action === 'fvsb.command'||action === 'fvsb.ticketMail') return fvsbRoute({sql,login,grant,input});
+  if (['fvsb.command','fvsb.ticketMail','fvsb.flights'].includes(action)) return fvsbRoute({sql,login,grant,input});
   if (['importHandover','checkHandoverStep'].includes(action)) return handoverRoute({ sql, login, input });
   if (action === 'saveFvTraining') return trainingRecords({sql,login,grant,input});
   if (action === 'saveCrewDetails') return crewDetailsRoute({ sql, login, grant, input });
