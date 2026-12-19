@@ -566,3 +566,11 @@
 .fvsb-app .fc-invoice input[readonly]{color:teal;background:#ebf8f6;font-weight:700}
 .fvsb-app .fc-invoice [data-net]{color:#007972}
 .fvsb-app .fc-invoice .fv-bar:last-child{border-top:1px solid #dce6ef;padding-top:15px}
+.fvsb-app .fv-quote {padding:12px 19px;border-bottom:1px solid var(--line);background:#f1faf8;color:#006f67}
+.fvsb-app .fv-quote summary {cursor:pointer;font-weight:600}
+.fvsb-app .fv-quote-list {display:grid;gap:8px;max-height:265px;overflow:auto;margin:12px 0}
+.fvsb-app .fv-quote-list>div {display:grid;grid-template-columns:minmax(160px,30%) 1fr;gap:10px;align-items:center}
+.fvsb-app .fv-quote-list label {display:flex;gap:8px;align-items:center;color:#16334d;cursor:pointer}
+.fvsb-app .fv-quote-list input[type=checkbox] {accent-color:teal;width:16px;height:16px;flex:none}
+.fvsb-app .fv-quote-list input[type=text] {background:white;color:#16334d;border:1px solid #c9dce2;border-radius:6px;padding:8px;min-width:0;width:100%;font-size:12px}
+@media(max-width:760px){.fvsb-app .fv-quote-list>div{grid-template-columns:1fr;gap:4px}}

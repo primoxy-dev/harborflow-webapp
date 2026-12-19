@@ -9,7 +9,7 @@ const schedule=(revision,people)=>({revision,source:'Development fixture.xlsx',m
 
 function workspace() {
   let state=emptyFvsb(), sequence=0;
-  const context={now:'2026-12-10T03:00:00.000Z',id:()=>String(++sequence)};
+  const context={actor:'fixture-owner',now:'2026-12-10T03:00:00.000Z',id:()=>String(++sequence)};
   const save=(action,input)=>{
     const change=applyFvsb(state,{action,input},context);
     state=change.state;
@@ -260,4 +260,20 @@ test('Travel Cue invoice received before ticket creates one planned flight, vali
   w.save('financial',{...input,id,bookingId,cue:{...cue,bookingType:'Crew change'}});
   assert.equal(w.state.financial[0].status,'Pending');
   assert.equal(w.state.financial.length,1);
+});
+
+test('flight quote drafts reject selections in another rotation and stale booking versions',()=>{
+ const w=workspace(),rotationId=w.round(),personId=w.person('Demo Crew');
+ const movementId=w.save('movement',{rotationId,personId,direction:'Inbound',services:['Flight']});
+ const other=w.save('rotation',{date:alternate});
+ const foreign=w.save('movement',{rotationId:other,personId,direction:'Outbound'});
+ const input={rotationId,movementId,step:4,template:'flight-request',subject:'Test',body:'Test'};
+ const save=quote=>w.save('email-draft',{...input,quoteRows:[quote]});
+ const row={movementId,bookingId:'',version:0,option:'FD3523'};
+ assert.throws(()=>save({...row,movementId:foreign}));
+ save(row);
+ assert.deepEqual(w.state.emailDrafts[0].quoteRows,[row]);
+ const bookingId=w.save('booking',{rotationId,movementId,type:'Flight',date:travel,status:'Planned'});
+ assert.throws(()=>save({...row,bookingId}));
+ save({...row,bookingId,version:1});
 });

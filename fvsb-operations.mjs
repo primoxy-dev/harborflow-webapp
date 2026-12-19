@@ -7,7 +7,7 @@ import {rotationTimeline} from './lib/fvsb-timeline.mjs';
 import {readFvsbSchedule} from './fpso-schedule.mjs';
 import {actionsRequired,flightPlan,flightWarnings,hotelPolicy,defaultPolicy,readiness,statuses,movementTypes,personnelTypes,serviceTypes,phases,flowForRotation,customChecklist} from './lib/fvsb-model.mjs';
 import {workflowContacts} from './lib/fvsb-workflows.mjs';
-import {withDefaultCc,isCrewManifest,manifestDirection,joiningDraft,composeRotationEmail,emailTemplates,emailTemplatesByStep,exportRotationEmail} from './lib/fvsb-mail.mjs';
+import {quoteRecipients,quoteChoices,quoteBody,withDefaultCc,isCrewManifest,manifestDirection,joiningDraft,composeRotationEmail,emailTemplates,emailTemplatesByStep,exportRotationEmail} from './lib/fvsb-mail.mjs';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const dayMs=86400000;
@@ -1017,6 +1017,44 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     if(direction===state().policy.hiDirection)return 'hi-leaving';
     if(direction===state().policy.hoDirection)return 'ho-joining';
   }
+  function quoteRows(item){
+    const selected=item.draft.quoteRows||[];
+    return quoteChoices(state(),item.rotationId,item.movementId).map(row=>{
+      const old=selected.find(v=>v.movementId===row.movementId&&v.bookingId===row.bookingId);
+      return {...row,selected:!!old,option:old?.version===row.version?old.option:row.option};
+    });
+  }
+  function quoteChanged(item){
+    if(item.template!=='flight-request'||!item.draft.quoteRows?.length)return false;
+    const rows=quoteRows(item);
+    return item.draft.quoteRows.some(old=>!rows.some(row=>row.movementId===old.movementId&&row.bookingId===old.bookingId&&row.version===old.version));
+  }
+  function quotePicker(item){
+    const rows=quoteRows(item);
+    const count=new Set(rows.filter(x=>x.selected).map(x=>x.movementId)).size;
+    return '<details class="fv-quote"><summary>เลือกผู้โดยสารและเที่ยวบินในรอบนี้ · '+count+' คน</summary>'+
+      '<div class="fv-quote-list">'+rows.map((x,i)=>{
+        const name=x.name+' · '+(x.direction===state().policy.hoDirection?'HO':'HI');
+        return '<div><label><input type="checkbox" data-quote="'+i+'" '+(x.selected?'checked':'')+'>'+esc(name)+'</label>'+
+          '<input type="text" data-option="'+i+'" aria-label="'+esc('เที่ยวบิน '+name)+'" value="'+esc(x.option)+'" maxlength="2000" placeholder="MON 21 DEC FD3523 BFV DMK 0830 0925 // …"></div>';
+      }).join('')+'</div><div class="fv-bar"><small>คั่นเที่ยวบินสำรองด้วย // · ตรวจคำนำหน้าชื่อในอีเมล</small>'+button('อัปเดตรายชื่อในอีเมล','quote-apply','',true)+'</div></details>';
+  }
+  function applyQuote(){
+    if(composer?.template!=='flight-request')return;
+    const rows=quoteRows(composer);
+    const chosen=rows.flatMap((r,i)=>find('[data-quote="'+i+'"]').checked?
+      [{...r,option:find('[data-option="'+i+'"]').value.trim().toUpperCase()}]:[]);
+    if(!chosen.length)return say('เลือกผู้โดยสารอย่างน้อย 1 คน',true);
+    const draft=composer.draft;
+    const old=quoteBody(rows.filter(r=>r.selected));
+    const next=quoteBody(chosen);
+    if(draft.body.includes(old))draft.body=draft.body.replace(old,()=>next);
+    else if(window.confirm('ข้อความมีการแก้ไข ต้องการสร้างเนื้อหาอีเมลใหม่จากรายชื่อที่เลือกหรือไม่?'))draft.body=next;
+    else return;
+    draft.quoteRows=chosen.map(({movementId,bookingId,option,version})=>({movementId,bookingId,option,version}));
+    emailEdits.set(draftKey(composer),{...draft});
+    renderBody();
+  }
   function openEmail(r,step,template,movementId='',selectFlight,fresh=false) {
     if (!editable() || !emailTemplatesByStep[step]) return;
     const flightMail=id=>emailTemplates[id]?.role==='flight';
@@ -1055,16 +1093,16 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         contact:hotelContact,policy:crew?mealPolicy(state().policy,crew,guest):null,profiles:state().hotelProfiles?.[0]?.profiles,key,
         flight:link('Flight',flight?.details?.checkOut),transfer:link('Transportation',flight?.details?.checkOut)}));
     }
-    if(template==='flight-request'&&flight&&!saved&&!emailEdits.has(draftKey(scope))){
-      const seq=plannerNumbers(state()).get(r.id);
-      const on=shortDate.format(new Date(r.date))+"'"+r.date.slice(2,4);
-      draft.subject='FSO Suksan Salamander / Flight reservation of '+(seq?ordinal(seq.number)+' ':'')+'crew change on '+on;
-      const options=flight.details?.options?.split('\n')||[];
-      draft.body='Good day,\n\nKindly arrange the flights as per below.\n\n'+
-        (flight.members?.length?flight.members:[crew?.id]).map((mid,i)=>(i+1)+'. '+(person(movement(mid)?.personId)?.name||'').toUpperCase()+'\n\n'+
-          (flight.travellers?.find(t=>t.movementId===mid)?.option||options[i]||[flight.date,flight.details?.flightNo,flight.details?.origin,flight.details?.destination,flight.time,flight.details?.arrivalTime].filter(Boolean).join(' '))).join('\n\n')+'\n\nThank you.';
-    }
-    draft={...draft,cc:withDefaultCc(state().defaultCc,draft.cc)};
+    if(template==='flight-request'){
+      if(fresh||(!emailEdits.has(draftKey(scope))&&saved?.bookingId!==scope.bookingId)){
+        const seq=plannerNumbers(state()).get(r.id);
+        const on=shortDate.format(new Date(r.date))+"'"+r.date.slice(2,4);
+        const selected=quoteChoices(state(),r.id,crew?.id).filter(x=>flight?x.bookingId===flight.id:x.movementId===crew?.id);
+        draft={...draft,...quoteRecipients(state(),draft.to),
+          subject:'FSO Suksan Salamander / Flight reservation of '+(seq?ordinal(seq.number)+' ':'')+'crew change on '+on,
+          body:quoteBody(selected),quoteRows:selected.map(({movementId,bookingId,option,version})=>({movementId,bookingId,option,version}))};
+      }
+    }else draft={...draft,cc:withDefaultCc(state().defaultCc,draft.cc)};
     if(fresh)emailEdits.set(draftKey(scope),{...draft});
     const previous=(state().mailHistory||[]).filter(d=>draftKey(d)===draftKey(scope));
     lastSelection.set(r.id+'|'+step,scope);
@@ -1114,13 +1152,14 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       ${select('emailMovement','ลูกเรือ / Crew',{'':joining?'เลือกลูกเรือตามประเภทที่เลือก':hotelId==='kantary'?'HO ทั้งเดือน':hotelId?'เลือกลูกเรือ HI':'ทั้งรอบ',...Object.fromEntries(crew.map(m=>[m.id,person(m.personId)?.name+' · '+(m.direction===state().policy.hoDirection?'HO':'HI')]))},item.movementId)}
       ${select('source','ใช้ข้อความจาก',{'':'HarborFlow',...Object.fromEntries(templates.map(t=>[t.id,t.subject]))},item.source)}
       ${item.flights.length?select('emailBooking',hotel?'โรงแรม':'เที่ยวบิน',emptyOption(Object.fromEntries(item.flights.map(b=>[b.id,[b.date,b.vendor,b.details?.flightNo,b.time,b.status].filter(Boolean).join(' · ')])),'ไม่เลือกการจอง'),item.bookingId):''}</div>
+      ${item.template==='flight-request'?quotePicker(item)+(!d.to||!d.cc?'<div class="fv-hotel-bar">กรอก To และ Cc ให้ครบ แล้วกดบันทึกแม่แบบเพื่อใช้ผู้รับเดิมครั้งถัดไป</div>':''):''}
       ${joining?`<div class="fv-hotel-bar"><span role="status" data-joining-status>${esc(item.lookup||"To จาก Crew's details")}</span>
         <label ${state().defaultCc?"hidden":""}>นำเข้า Cc ส่วนตัว<input type="file" name="joiningCc" accept=".json"></label>
         ${button(item.editText?'ดูตัวอย่าง':'แก้ไขข้อความ','hotel-text')}</div>`:''}
       ${hotel?`<div class="fv-hotel-bar"><span>${hotelLabels[hotelId]||'ใช้โรงแรมจากรายการจอง'}</span>
         <label>${state().hotelProfiles?.length?'แก้ไขข้อมูลโรงแรม':'นำเข้าผู้รับและข้อมูลออกบิล'}<input type="file" name="hotelProfiles" accept=".json"></label>
         ${button(item.editText?'ดูตัวอย่าง':'แก้ไขข้อความ','hotel-text')}</div>`:''}
-      ${item.changed?chip('การจองเปลี่ยนแล้ว กรุณาทบทวนร่างเดิม','wait'):''}
+      ${item.changed||quoteChanged(item)?chip('การจองเปลี่ยนแล้ว กรุณาทบทวนร่างเดิม','wait'):''}
       ${input('to','To',button('Contacts','contacts-picker')+button('Bcc','bcc'))}${input('cc','Cc')}${input('bcc','Bcc')}${input('subject','Subject')}
       <div class="fv-mail-tools">${tools.map(([label,id,title])=>`<button type="button" title="${title}" aria-label="${title}" data-fv="format" data-id="${id}">${label}</button>`).join('')}
       ${record.grant.personal?(required.length?required:['attachment']).map(key=>`<label>＋ ${key==='manifest'?'Manifest':key==='ticket'?'E-ticket':'Attach file'}<input name="${key}" type="file" accept="${key==='manifest'?'.pdf,.xlsx':'.pdf'}"></label>`).join(''):required.length?'<small>ต้องมีสิทธิ์ Personal documents เพื่อแนบไฟล์</small>':''}
@@ -1141,6 +1180,12 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   }
   body.addEventListener('input',event=>{
     const el=event.target;
+    if(el.closest('.fv-quote')){
+      if(el.dataset.option!=null)find('[data-quote="'+el.dataset.option+'"]').checked=true;
+      el.closest('.fv-quote').dataset.dirty='true';
+      find('[data-mail-state]').textContent='กดอัปเดตรายชื่อในอีเมล';
+      return;
+    }
     if(!composer||!el.closest('.fv-letter')||!['to','cc','bcc','subject','body','mailStatus','followUp','sent'].includes(el.name))return;
     composer.draft[el.name]=el.type==='checkbox'?el.checked:el.value;
     emailEdits.set(draftKey(composer),{...composer.draft});
@@ -1535,6 +1580,12 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const target=event.target.closest('button[data-fv]');
     if (!target) return;
     const {fv:action,id}=target.dataset;
+    if(['review-letter','save-letter','save-template'].includes(action)&&composer?.template==='flight-request'&&
+      (find('.fv-quote[data-dirty]')||quoteChanged(composer))){
+      find('.fv-quote').open=true;
+      say('กรุณาตรวจสอบเที่ยวบินแล้วกดอัปเดตรายชื่อในอีเมล',true);
+      return;
+    }
     if(action==='reload')composer=null;
     if (action==='reload') {void load();return;}
     if (!record||saving) return;
@@ -1633,11 +1684,12 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
           if(!selected&&['**','__','~~'].includes(id))el.setSelectionRange(start+2,start+2);}
         el.dispatchEvent(new Event('input',{bubbles:true}));break;
       }
+      case 'quote-apply':applyQuote();break;
       case 'save-letter':case 'save-template':{
         if(!composer||!editable())break;
         const {rotationId,step,template,movementId,bookingId,draft}=composer;
         if(isCrewManifest(template)&&!draft.to){say(composer.lookup||'ตรวจสอบผู้รับ',true);break;}
-        const input={rotationId,step,template,movementId,bookingId,...emailValues(draft),mailStatus:draft.mailStatus==='Sent'?'Draft':draft.mailStatus,followUp:draft.followUp,sent:draft.sent===true};
+        const input={rotationId,step,template,movementId,bookingId,...emailValues(draft),quoteRows:draft.quoteRows,mailStatus:draft.mailStatus==='Sent'?'Draft':draft.mailStatus,followUp:draft.followUp,sent:draft.sent===true};
         if(action==='save-template'&&(state().mailTemplates||[]).some(t=>t.template===template)&&!window.confirm('แทนที่แม่แบบส่วนตัวของอีเมลประเภทนี้หรือไม่?'))break;
         target.disabled=true;
         void command(action==='save-template'?'mail-template':'email-draft',input).then(ok=>{
@@ -1646,6 +1698,9 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         });break;
       }
       case 'review-letter':{
+        if(composer?.template==='flight-request'&&composer.draft.body.includes('[Flight details]')){
+          say('กรุณากรอกรายละเอียดเที่ยวบินให้ครบก่อนตรวจสอบอีเมล',true);break;
+        }
         const d=composer.draft;
         if(isCrewManifest(composer.template)&&!d.to){say(composer.lookup||'ตรวจสอบผู้รับ',true);break;}
         mailDialog('ตรวจสอบอีเมล','<p>To　'+esc(d.to)+'</p><p>Cc　'+esc(d.cc)+'</p>'+(d.bcc?'<p>Bcc　'+esc(d.bcc)+'</p>':'')+'<strong>'+esc(d.subject)+'</strong><div class="fv-review">'+mailMarkup(d.body)+'</div><small>เปิดไฟล์ใน Outlook เพื่อตรวจทานและส่ง</small>'+button('ดาวน์โหลดร่าง .eml','download-draft','',true));break;
@@ -1927,7 +1982,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
           if(isHotel(item.template)&&!window.confirm('แม่แบบส่วนตัวอาจมีชื่อผู้เข้าพัก วันที่ และผู้รับเดิม กรุณาตรวจสอบก่อนใช้ ต้องการแทนที่ร่างนี้หรือไม่?')){element.value=item.source||'';return;}
           if(isCrewManifest(item.template))Object.assign(item.draft,joiningDraft(item.r.date,person(movement(item.movementId)?.personId),saved,item.template),{to:item.draft.to});
           else Object.assign(item.draft,emailValues(saved));
-          item.draft.cc=withDefaultCc(state().defaultCc,item.draft.cc);
+          if(item.template!=='flight-request')item.draft.cc=withDefaultCc(state().defaultCc,item.draft.cc);
           item.source=saved.id;emailEdits.set(draftKey(item),{...item.draft});renderBody();
         }else{
           emailEdits.delete(draftKey(item));
