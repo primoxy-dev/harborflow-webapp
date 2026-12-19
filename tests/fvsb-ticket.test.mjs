@@ -15,3 +15,17 @@ test('flight supplier drafts include a separate reconfirmation request',()=>{
  assert.match(draft.body,/reconfirm the latest fare/);
  assert.match(draft.to,/demo@example.org/);
 });
+
+import {quoteChoices,quoteBody} from '../lib/fvsb-mail.mjs';
+test('request groups flight options by active passenger, retaining the primary passenger first',()=>{
+ const b={rotationId:'r',movementId:'a',members:['a','b'],type:'Flight',date:'2026-12-21',time:'08:30',id:'f',
+  details:{origin:'BFV',destination:'DMK',flightNo:'FD3523',arrivalTime:'09:25'},
+  travellers:[{movementId:'b',option:'FD3251 KKC DMK 0850 0950 // TG45 KKC BKK 1540 1640'}]};
+ const s={people:[{id:'x',name:'Alex Demo'},{id:'y',name:'Ms. B Demo'}],
+ movements:[{id:'a',rotationId:'r',active:true,personId:'x'},{id:'b',rotationId:'r',active:true,personId:'y'},
+ {id:'c',rotationId:'r',active:false},{id:'d',rotationId:'other',active:true}],
+ bookings:[b,{...b,id:'other',rotationId:'other'},{...b,id:'cancel',status:'Cancelled'}]};
+ const rows=quoteChoices(s,'r','b');
+ assert.deepEqual(rows.map(x=>x.movementId),['b','a']);
+ assert.equal(quoteBody(rows),'Good day,\n\nKindly arrange the flights as per below.\n\n1. MS. B DEMO\n\nMON 21 DEC FD3251 KKC DMK 0850 0950 // TG45 KKC BKK 1540 1640\n\n2. MR. ALEX DEMO\n\nMON 21 DEC FD3523 BFV DMK 0830 0925');
+});
