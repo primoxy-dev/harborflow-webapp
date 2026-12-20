@@ -844,7 +844,6 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       };
       const main=s.checks;
       const policy=hotelPolicy({...defaultPolicy,...state().policy},selected.m,p);
-      const fields=items=>'<div class="ft-fields">'+items.map(([label,value])=>'<div><small>'+esc(label)+'</small><b>'+esc(value||'—')+'</b></div>').join('')+'</div>';
       const dateTime=b=>[ticketDate(b.date),b.time].filter(Boolean).join(' · ');
       function booking(b){
         const d=b.details||{};
@@ -855,20 +854,27 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
           const cert=state().documents.find(doc=>doc.id===d.certificateId&&doc.personId===p.id);
           items=[['หลักสูตร',d.course],['รวมค่าใช้จ่าย',b.consolidated?'ครบแล้ว':'รอตรวจสอบ'],['Certificate',cert?.label],['วันหมดอายุ',ticketDate(cert?.expiry)]];
         }else items=[['ผู้รับผิดชอบ',b.pic],['ผู้ติดต่อ',state().contacts.find(c=>c.id===b.contactId)?.name]];
-        return '<div class="ft-inset"><div class="ft-source"><strong>'+flowIcon(i)+esc(b.type)+'</strong>'+'<div class="fv-actions">'+button(canEdit?'แก้ไขข้อมูล':'ดูข้อมูล','edit-booking',b.id)+(records.length>1?cueButton(b.id):'')+'</div>'+'</div>'+
-          '<div class="ft-card"><div class="ft-banner"><strong>'+esc(b.vendor||b.type)+'</strong>'+esc(dateTime(b))+'</div>'+fields(items)+
-          '<div class="ft-refs"><span>'+esc(b.type==='Training'?state().policy.trainingReferenceContact+' Ref':'Reference')+' <b>'+esc(b.reference||'—')+'</b></span>'+chip(b.status,['Completed','Confirmed'].includes(b.status)?'ready':'wait')+'</div></div></div>';
+        const hotel=b.type==='Hotel';
+        const label=b.type;
+        if(!hotel||b.date!==d.checkIn||(b.time&&b.time!==d.inTime))items.unshift([hotel?'วันบริการ':b.type==='Transportation'?'วันรับ':'วันที่',dateTime(b)]);
+        return '<section class="ft-card ht-book"><div class="ft-banner"><strong>'+esc(label)+'</strong>'+chip(b.status,['Completed','Confirmed'].includes(b.status)?'ready':'wait')+'</div>'+
+          '<div class="ht-vendor"><strong>'+esc(b.vendor||label)+'</strong>'+button(canEdit?'แก้ไข':'ดูข้อมูล','edit-booking',b.id)+'</div>'+
+          '<div class="ht-values">'+items.map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v||'—')+'</b></div>').join('')+'</div>'+
+          '<div class="ft-refs">'+(b.type==='Training'?esc(state().policy.trainingReferenceContact)+' Ref':'Ref.')+' <b>'+esc(b.reference||'—')+'</b></div></section>';
       }
       const docs=i===4?['Visa','Work Permit','Urgent Work Permit']:i===3?['Medical']:i===2?['Training']:[];
       const records=docs.map(kind=>state().documents.filter(doc=>doc.kind===kind&&doc.personId===p.id).sort((a,b)=>(b.expiry||'').localeCompare(a.expiry||''))[0]).filter(Boolean);
-      const validity=records.map(doc=>'<div class="ft-card ft-inset"><div class="ft-banner"><strong>'+esc(doc.kind)+'</strong>'+esc(doc.expiry&&doc.expiry<r.date?'หมดอายุก่อนวันเดินทาง':'เอกสาร')+'</div>'+fields([['ชื่อเอกสาร',doc.label],['วันหมดอายุ',ticketDate(doc.expiry)]])+'</div>').join('');
+      const validity=records.map(doc=>{
+        const early=doc.expiry&&doc.expiry<r.date;
+        return '<div class="ft-document'+(early?' early':'')+'"><strong>'+esc(doc.kind)+'</strong><span>'+esc(doc.label)+'</span><span>'+esc(early?'หมดก่อนวันเดินทาง · ':doc.expiry?'หมดอายุ · ':'ยังไม่ระบุวันหมดอายุ')+esc(doc.expiry?ticketDate(doc.expiry):'')+'</span></div>';
+      }).join('');
       const detail=i===1?[policy.hotel,policy.roomPayer].filter(Boolean).join(' · '):i===2?'Training · '+state().policy.trainingReferenceContact:i===3?'Medical · นัดตรวจสุขภาพ':'Visa & Work Permit · ตรวจอายุเอกสาร ณ วันเดินทาง';
-      return '<div class="ft-panel fs-content">'+
+      return '<div class="ft-panel fs-content ft-compact ht-short'+(i>1?' ft-extra':'')+'">'+
         (i===2?'<div class="fs-certs" data-training-items>กำลังตรวจ Training Record…</div>':'')+
         (s.applicable?'<div class="ft-route">'+esc(ticketDate(r.date)+' · '+detail)+'</div>':'<small>ยังไม่ได้ระบุบริการนี้สำหรับรอบงาน</small>')+
-        main.map(t=>line(t,title(t))).join('')+s.records.map(booking).join('')+validity+
-        '<div class="fv-actions">'+s.types.filter(t=>t!=='Meals').map(editBooking).join('')+(canEdit&&i>1?button('แนบเอกสาร','fs-doc',s.types[0]):'')+'</div>'+
-        '<div class="ft-compose">'+actions+'</div></div>';
+        main.map(t=>line(t,title(t))).join('')+'<div class="ht-grid">'+s.records.map(booking).join('')+'</div>'+validity+
+        '<div class="fv-actions">'+s.types.filter(t=>t!=='Meals').map(editBooking).join('')+(canEdit&&i>1?button('แนบเอกสาร','fs-doc',s.types[0]):'')+(i===1?'':actions)+'</div>'+
+        (i===1?'<div class="ft-compose">'+actions+'</div>':'')+'</div>';
     }
     function flights(s,actions){
       const {records,checks}=s;
