@@ -1617,7 +1617,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       (selectFlight===undefined && !saved && flights.length===1?flights[0]:null);
     const kantary=monthlyTemplate||template==='hotel'&&hotelKey(flight?.vendor)==='kantary';
     const hotelKeyId=hotelId||hotelKey(flight?.vendor);
-    const outboundHotel=hotel&&!kantary&&['sindhorn','park'].includes(hotelKeyId)?hotelKeyId:'';
+    const outboundHotel=hotel&&!kantary&&['sindhorn','park','western'].includes(hotelKeyId)?hotelKeyId:'';
     const scope={rotationId:r.id,step,template,movementId:crew?.id || '',bookingId:flight?.id || '',...(kantary?{hotelMonth}:{})};
     let draft=(!fresh&&emailEdits.get(draftKey(scope))) || (saved?.bookingId===scope.bookingId?saved:null) ||
       composeRotationEmail({mailSettings:state(),rotationId:r.id,template,rotationDate:r.date,movement:crew,person:person(crew?.personId),flight,contacts:state().contacts,
