@@ -742,7 +742,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       const source=nearest?'Crew’s details / Nearest Airport ('+side+')':'Nearest Airport · '+(notice||'ไม่พบข้อมูล');
       const difference=routeDiffers(leg,b.details);
       const suggestion=suggestedName?' · ชื่อใกล้เคียง '+suggestedName+' (โปรดตรวจสอบ)':'';
-      return '<div>'+esc(ticketDate(b.date)+' · '+source+suggestion+(difference?' · '+nearest:''))+
+      return '<div><span title="'+esc(source)+'">'+esc(ticketDate(b.date)+(!nearest||suggestion||difference?' · '+source+suggestion+(difference?' · '+nearest:''):''))+'</span>'+
         '<div class="ft-path">'+route.map(format).join('<span>→</span>')+'</div></div>';
     }).join('');
   }
@@ -874,7 +874,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       const {records,checks}=s;
       const [request,reconfirm,issue,ticket]=checks;
       const files=ticket&&record.grant.personal?state().documents.filter(d=>d.taskId===ticket.id&&d.file):[];
-      const upload=ticket&&canEdit&&record.grant.personal?'<label class="ft-upload" data-ticket="'+esc(ticket.id)+'"><b>+ Flight ticket</b> ลากเมล Travel Cue หรือไฟล์ตั๋วมาวาง · คลิกเพื่อเลือกไฟล์<small>MSG, EML ≤ 3 MB · PDF, PNG, JPG ≤ 2 MB</small><input type="file" accept=".msg,.eml,.pdf,.jpg,.jpeg,.png" data-ticket-input></label>':'';
+      const upload=ticket&&canEdit&&record.grant.personal?'<label class="ft-upload" data-ticket="'+esc(ticket.id)+'"><b>+ Flight ticket</b> ลากไฟล์หรือคลิกเลือก<small>MSG, EML ≤ 3 MB · PDF, PNG, JPG ≤ 2 MB</small><input type="file" accept=".msg,.eml,.pdf,.jpg,.jpeg,.png" data-ticket-input></label>':'';
       const links=files.map(d=>'<div class="ft-inset">'+attachment(d.id,d.label||'Flight ticket')+'</div>').join('');
       const flightLine=(t,label)=>checks.length?line(t,label):'';
       const cards=records.map(b=>{
@@ -892,14 +892,14 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       const locked=!canEdit||selected.m.executed||['Executed','Reconciliation'].includes(r.phase);
       const agent=s.mode==='agent';
       const control=' data-arrival="'+esc(mid)+'" '+(locked?'disabled':'');
-      const choices=selected.code==='HO'?'<div class="ft-route ft-arrival"><small>กรณีไม่ต้องจองผ่าน Travel Cue · เลือกได้ 1 ข้อ</small>'+
-        '<label>เดินทางเองมาพบคนรถ<select'+control+'><option value="">ไม่ได้เลือกสนามบิน</option>'+
+      const choices=selected.code==='HO'?'<div class="ft-route ft-arrival">'+
+        '<label class="ft-meet">พบคนรถที่<select'+control+'><option value="">ไม่ระบุ</option>'+
         ['DMK (ดอนเมือง)','BKK (สุวรรณภูมิ)'].map(label=>'<option value="'+label.slice(0,3)+'" '+(s.mode===label.slice(0,3)?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
-        '<label class="ft-check"><input type="checkbox" value="agent" '+control+(agent?' checked':'')+'>เอเจนต์ต่างประเทศจองตั๋วให้แล้ว</label>'+
+        '<label class="ft-check"><input type="checkbox" value="agent" '+control+(agent?' checked':'')+'>เอเจนต์ต่างประเทศจองแล้ว</label>'+
         (agent?'<label>รายละเอียดเที่ยวบิน<textarea data-agent-flight rows="2" maxlength="1000" placeholder="เช่น TG318 · 4 Jan 2027 · BOM → BKK · 23:20 – 05:05 (+1)" '+(locked?'readonly':'')+'>'+esc(selected.m.agentFlight||'')+'</textarea></label>'+
           (locked?'':'<div class="fv-actions">'+button('บันทึกรายละเอียดเที่ยวบิน','save-agent-flight',mid)+'</div>'):'')+'</div>':'';
-      if(s.mode)return '<div class="ft-panel">'+choices+(records.length?'<small>ยังมีรายการจองเดิม โปรดตรวจสอบแยกต่างหาก</small>'+cards:'')+'</div>';
-      return '<div class="ft-panel">'+choices+(setup?'<small>สร้าง Checklist ทั้งรอบเพื่อเปิดรายการตรวจเส้นทางและรับ E-ticket</small>':'')+flightLine(request,'ขอราคา และ รายละเอียดเที่ยวบิน')+
+      if(s.mode)return '<div class="ft-panel ft-compact">'+choices+(records.length?'<small>ยังมีรายการจองเดิม โปรดตรวจสอบแยกต่างหาก</small>'+cards:'')+'</div>';
+      return '<div class="ft-panel ft-compact">'+choices+(setup?'<small>สร้าง Checklist ทั้งรอบเพื่อเปิดรายการตรวจเส้นทางและรับ E-ticket</small>':'')+flightLine(request,'ขอราคา และ รายละเอียดเที่ยวบิน')+
         '<div class="ft-route ft-inset" data-fv-airport="'+esc(mid)+'">กำลังตรวจ Crew’s details…</div>'+
         '<details class="ft-inset fp-options" data-picker><summary>เลือกเที่ยวบิน</summary></details>'+
         flightLine(reconfirm,'ขอการยืนยันราคา และ เที่ยวบินล่าสุด')+
