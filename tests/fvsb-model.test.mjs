@@ -397,3 +397,20 @@ test('service invoice tax is included in the ledger total and cannot exceed it',
  for(const serviceTaxes of [-1,40001,1.2])assert.throws(()=>w.save('financial',{...row,id,serviceTaxes}));
  assert.throws(()=>w.save('financial',{...row,id,serviceInvoice:false,amount:30000}));
 });
+test('transport invoice creates the first planned ride atomically and reuses no other crew booking',()=>{
+ const w=workspace(),rotationId=w.round();
+ const movementId=w.save('movement',{rotationId,personId:w.person('Demo Rider'),direction:'Inbound',services:['Transportation']});
+ const newRide={date:travel,time:'21:30',pickup:'DMK',destination:'Hotel',provider:'Sub'};
+ const input={rotationId,movementId,newRide,vendor:'Demo',serviceInvoice:true,documentDate:travel,reference:'TR-001',status:'Pending',amount:10700,serviceTaxes:700};
+ assert.throws(()=>w.save('financial',{...input,reference:''}));
+ assert.throws(()=>w.save('financial',{...input,newRide:{...newRide,pickup:''}}));
+ assert.equal(w.state.bookings.length,0);
+ w.save('financial',input);
+ const b=w.state.bookings[0];
+ assert.equal(b.time,'21:30');
+ assert.equal(b.details.provider,'Sub');
+ assert.equal(b.status,'Planned');
+ assert.equal(w.state.financial[0].bookingId,b.id);
+ assert.throws(()=>w.save('financial',input));
+ assert.equal(w.state.bookings.length,1);
+});
