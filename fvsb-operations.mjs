@@ -83,7 +83,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   let today=thaiDay.format(new Date());
   let trainingRequest=null;
   let record=null, loading=false, saving=false, requestId=0;
-  let fullMonth=false,widePlanner=false;
+  let fullMonth=true,widePlanner=false;
   let view='planner', month=today.slice(0,7), chosenDay=today, week=plus(today,-((new Date(today).getUTCDay()+6)%7));
   let rotationId='', query='', statusFilter='', events=[], grants=[], historyFor='', form=null;
   const emailEdits=new Map(),lastSelection=new Map();
@@ -182,7 +182,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     composer=null;
     if(next!=='planner')widePlanner=false;
     if (view!==next) {query='';statusFilter='';}
-    if(next==='planner'&&view!=='planner'){month=today.slice(0,7);fullMonth=false;}
+    if(next==='planner'&&view!=='planner'){month=today.slice(0,7);fullMonth=true;}
     view=next;
     requestId++;
     render();
@@ -351,7 +351,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   function refreshPlannerDay(){
     const on=thaiDay.format(new Date());
     if(on!==today){
-      if(!fullMonth&&month===today.slice(0,7))month=on.slice(0,7);
+      if(month===today.slice(0,7))month=on.slice(0,7);
       today=on;
       if(record&&['planner','alerts'].includes(view)){renderBody();return;}
     }
@@ -416,10 +416,20 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     mailDialog('Invoice · '+person(m.personId).name,'<b>'+esc(r.date)+' · '+(m.direction===state().policy.hoDirection?'HO':'HI')+'</b>'+content);
   }
   function resizePlanner(){
-    const grid=find('.fv-planner-compact .fv-month-scroll');
+    const grid=find('.fv-planner .fv-month-scroll');
     if(!grid||!grid.clientWidth)return;
     const table=grid.querySelector('table');
     const width=grid.clientWidth;
+    if(grid.closest('.fv-planner-month')){
+      const dates=table.querySelectorAll('thead [data-planner-day]').length;
+      const travel=table.querySelectorAll('thead .fv-travel').length;
+      const minWidth=418+dates*27+travel*25;
+      table.style.minWidth=minWidth+'px';
+      const scale=Math.max(.80,Math.min(1,width/minWidth));
+      table.style.zoom=scale;
+      grid.style.maxHeight=Math.ceil((table.tHead.offsetHeight+Array.from(table.rows).slice(1,21).reduce((sum,row)=>sum+row.offsetHeight,0))*scale+4)+'px';
+      return;
+    }
     const zoom=Math.min(1,Math.max(.70,width/(showPlannerInvoices&&canFinance()?1840:1300)));
     table.style.zoom=zoom;
     const rows=table.querySelectorAll('tbody tr').length;
@@ -496,7 +506,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
           }).join('')}</tr>`).join('')}</tbody>`;
     }).join('');
     const period=showDate(range[0])+(range[0].slice(0,4)!==range.at(-1).slice(0,4)?' '+range[0].slice(0,4):'')+' – '+showDate(range.at(-1))+' '+range.at(-1).slice(0,4);
-    return `<section class="panel fv-planner ${rolling?'fv-planner-compact':''} ${widePlanner?'fv-planner-wide':''} ${bills?'fv-with-bills':''}">
+    return `<section class="panel fv-planner ${rolling?'fv-planner-compact':'fv-planner-month'} ${widePlanner?'fv-planner-wide':''} ${bills?'fv-with-bills':''}">
       <div class="fv-bar"><div><h2>Monthly crew planner</h2><small>${period} · ${range.length} วัน · ${slots.reduce((n,slot)=>n+slot.people.length,0)} คน</small></div>
       <div class="fv-actions">${filter('Find name or position')}${chooseMonth()}${button(rolling?'ดูเต็มเดือน':'วันนี้ · 20 วัน','planner-range')}${button(widePlanner?'ย่อหน้าจอ':'เต็มจอ','planner-wide')}</div></div>${uploadReminder()}
       ${canFinance()?`<div class="fv-invoice-key"><label><input type="checkbox" name="plannerInvoices" ${bills?'checked':''}> Invoice</label>
@@ -2713,7 +2723,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       element.value='';
       if(files.length)await previewWorkbook(files);
     } else if (element.name==='fv-month' && /^20\d{2}-(0[1-9]|1[0-2])$/.test(element.value)) {
-      month=element.value;fullMonth=false;renderBody();
+      month=element.value;fullMonth=true;renderBody();
     } else if (element.name==='fv-rotation') {
       composer=null;rotationId=element.value;chosenDay=rotation()?.date||chosenDay;month=chosenDay.slice(0,7);render();
     } else if (element.name==='fv-filter') {
