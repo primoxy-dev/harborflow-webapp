@@ -845,3 +845,9 @@
  .fvsb-app .fv-planner-month .fv-planner-key {margin:3px 0;gap:2px}
  .fvsb-app .fv-planner-month .fv-month-scroll {clear:both}
 }
+
+/* Full-screen month: keep both crew in each of the twenty slots visible. */
+.fvsb-app .fv-planner-month.fv-planner-wide .fv-month-scroll table {--name:220px}
+.fvsb-app .fv-planner-wide .fv-inline-month .fv-code[data-gate],
+.fvsb-app .fv-planner-wide .fv-inline-month .fv-bills {height:14px}
+.fvsb-app .fv-planner-wide .fv-inline-month .fv-name {font-weight:500}
