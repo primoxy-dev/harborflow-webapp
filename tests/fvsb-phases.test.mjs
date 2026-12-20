@@ -220,3 +220,16 @@ test('Kantary table uses only current HO crew, retains matched notes and skips o
  s.schedule.people[0].entries[date]='HI';
  assert.equal(kantaryRows(s,'2026-12').length,1);
 });
+
+import {plannerWindow} from '../lib/fvsb-planning.mjs';
+test('rolling planner joins archives, changes and new members across New Year',()=>{
+ const workbook={months:['2027-01'],archivedMonths:{'2026-12':{people:[{personId:'a',entries:{'2026-12-31':'HO','2027-01-01':'HO'}}],changes:{'2026-12':{a:{'2026-12-31':2}}}}},
+ people:[{personId:'a',entries:{'2027-01-01':'HI'}},{personId:'b',entries:{'2027-01-01':'HO'}}],changes:{'2027-01':{a:{'2027-01-01':null}}}};
+ const v=plannerWindow(workbook,'2026-12','2026-12-31');
+ assert.equal(v.range.length,31);
+ assert.equal(v.range.at(-1),'2027-01-30');
+ assert.deepEqual(v.people.map(p=>p.entries),[{'2026-12-31':'HO','2027-01-01':'HI'},{'2027-01-01':'HO'}]);
+ assert.deepEqual(v.changes.a,{'2026-12-31':2,'2027-01-01':null});
+ assert.equal(plannerWindow(workbook,'2026-12','2026-12-31',true).range[0],'2026-12-01');
+ assert.equal(plannerWindow(workbook,'2028-02','2026-12-31').range.length,29);
+});
