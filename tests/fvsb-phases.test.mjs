@@ -201,3 +201,22 @@ test('outbound hotel recipients and room instructions use the selected movement'
   assert.match(formattedBody(d.body),/color:#ff0000;background-color:#ffff00/);
   assert.match(await exportRotationEmail('hotel-western',d,{}),/multipart\/alternative/);
 });
+
+import {kantaryRows} from '../lib/fvsb-hotel.mjs';
+test('Kantary table uses only current HO crew, retains matched notes and skips other hotels',()=>{
+ const date='2026-12-01';
+ const people=['Join','Leave','Other','Visitor','Withdrawn','Manual'].map((name,id)=>({id,name,classification:id===3?'Visitor':'Crew'}));
+ const s={policy:{hoDirection:'Inbound'},people,rotations:[{id:'r',date}],
+   schedule:{people:people.slice(0,5).map(p=>({personId:p.id,company:'FVSB',entries:{[date]:p.id===1?'HI':'HO'}}))},
+   movements:people.map(p=>({id:p.id,rotationId:'r',personId:p.id,active:p.id!==4,direction:'Inbound'})),
+   bookings:[{type:'Hotel',rotationId:'r',movementId:2,vendor:'Other hotel'}]};
+ const rows=kantaryRows(s,'2026-12',{0:'000-000'},'1\tJoin\t\tFVSB\t30-Nov-26\t01-Dec-26\t1\t01-Dec-26\tearly check in');
+ assert.equal(rows.length,2);
+ assert.deepEqual(rows[1],[1,'Join','000-000','FVSB','2026-11-30',date,1,date,'early check in']);
+ const d=hotelDraft({key:'kantary',month:'2026-12',monthly:rows});
+ assert.match(d.body,/Dear Khun Natthanee,/);
+ assert.match(d.body,/THB 1,000\.- will be required for each => charge to FPSO VENTURES SDN BHD\./);
+ assert.match(formattedBody(d.body),/<b>=&gt; charge to FPSO VENTURES SDN BHD<\/b>/);
+ s.schedule.people[0].entries[date]='HI';
+ assert.equal(kantaryRows(s,'2026-12').length,1);
+});
