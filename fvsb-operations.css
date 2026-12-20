@@ -821,3 +821,27 @@
 @container fvsb (max-width:600px){
  .fvsb-app .fv-planner-month .fv-month-scroll table {--name:140px;--number:24px;--company:0px;--position:0px}
 }
+
+/* Fit the first twenty crew in the available calendar height. */
+.fvsb-app .fv-planner-month .fv-month-scroll tbody :is(td,th) {height:var(--month-row,43px);line-height:1.08}
+.fvsb-app .fv-planner-month .fv-inline-month thead .fv-travel {width:49px}
+.fvsb-app .fv-planner-month.fv-with-bills .fv-inline-month thead .fv-travel {width:70px}
+.fvsb-app .fv-inline-month td[data-planner-day] {white-space:nowrap}
+.fvsb-app .fv-planner-month .fv-inline-month .fv-bills {display:inline-flex;vertical-align:middle;width:auto;margin:0 0 0 1px;height:16px}
+.fvsb-app .fv-planner-month .fv-inline-month .fv-code[data-gate] {height:16px;font-size:10px;gap:1px;padding:0 2px;vertical-align:middle}
+.fvsb-app .fv-inline-month .fv-code svg {width:11px;height:11px;padding:0}
+.fvsb-app .fv-planner-month .fv-inline-month .fv-bill-icon {width:11px;height:14px}
+.fvsb-app .fv-inline-month thead button small:last-child {display:none}
+.fvsb-app .fv-inline-month .fv-name {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:1000px){
+ .fvsb-app .fv-planner-month {padding:6px 10px}
+ .fvsb-app .fv-planner-month .fv-bar {margin-bottom:3px}
+ .fvsb-app .fv-planner-month .fv-actions label {display:flex;align-items:center;gap:5px}
+ .fvsb-app .fv-planner-month .fv-actions :is(input,button) {height:30px}
+ .fvsb-app .fv-planner-month .fv-upload-due {margin:3px 0;padding:2px 8px}
+ .fvsb-app .fv-planner-month .fv-upload-due small {display:inline;margin-left:8px}
+ .fvsb-app .fv-planner-month .fv-upload-due button {padding:2px 6px;font-size:12px}
+ .fvsb-app .fv-planner-month .fv-invoice-key {float:right;margin:2px 0}
+ .fvsb-app .fv-planner-month .fv-planner-key {margin:3px 0;gap:2px}
+ .fvsb-app .fv-planner-month .fv-month-scroll {clear:both}
+}

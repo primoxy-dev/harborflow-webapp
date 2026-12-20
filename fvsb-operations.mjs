@@ -423,11 +423,18 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     if(grid.closest('.fv-planner-month')){
       const dates=table.querySelectorAll('thead [data-planner-day]').length;
       const travel=table.querySelectorAll('thead .fv-travel').length;
-      const minWidth=418+dates*27+travel*25;
+
+      const space=window.innerHeight-grid.getBoundingClientRect().top-12;
+      const rows=Math.min(20,table.rows.length-1);
+      const inline=space<rows*39+54;
+      grid.classList.toggle('fv-inline-month',inline);
+      const minWidth=418+dates*(inline?24:27)+travel*(inline&&showPlannerInvoices&&canFinance()?46:25);
       table.style.minWidth=minWidth+'px';
-      const scale=Math.max(.80,Math.min(1,width/minWidth));
+      const scale=Math.max(.75,Math.min(1,width/minWidth,space/(40+rows*(inline?20:39))));
       table.style.zoom=scale;
-      grid.style.maxHeight=Math.ceil((table.tHead.offsetHeight+Array.from(table.rows).slice(1,21).reduce((sum,row)=>sum+row.offsetHeight,0))*scale+4)+'px';
+      const height=Math.floor((space/scale-46)/Math.max(rows,1));
+      table.style.setProperty('--month-row',Math.max(inline?18:37,Math.min(inline?36:43,height))+'px');
+      grid.style.maxHeight=table.rows.length-1<=20?'none':Math.ceil(table.rows[20].getBoundingClientRect().bottom-table.getBoundingClientRect().top+3)+'px';
       return;
     }
     const zoom=Math.min(1,Math.max(.70,width/(showPlannerInvoices&&canFinance()?1840:1300)));
