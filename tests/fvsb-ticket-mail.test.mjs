@@ -64,3 +64,7 @@ test('invoice form extracts labelled billing fields in minor units and keeps doc
  assert.deepEqual(invoiceFields('PNR DEM001 Travel Cue Ref: TC-01 Flight Date 14 Dec 2026'),{});
  assert.deepEqual(invoiceFields('Document No. INV-1 Document No. INV-2 Document Date: 31 FEB 2026'),{});
 });
+
+test('recognize Service Eng. and VISA on supplier invoices',()=>{
+ for(const type of ['Service Eng.','VISA'])assert.equal(invoiceFields('Booking type: '+type).bookingType,type);
+});

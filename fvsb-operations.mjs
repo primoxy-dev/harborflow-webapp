@@ -1,6 +1,6 @@
 import {plannerUploadDue,candidates,rosterDiff,plannerNumbers,ordinal} from './lib/fvsb-planning.mjs';
 import {hotelDraft,formattedBody,isHotel,hotelKey,hotelLabels} from './lib/fvsb-hotel.mjs';
-import {applyFvsb,mealPolicy} from './lib/fvsb-model.mjs';
+import {applyFvsb,mealPolicy,invoiceBookingTypes} from './lib/fvsb-model.mjs';
 import {flightOptionsFromText,flightOptionText,flightWindow} from './lib/fvsb-service-flow.mjs';
 import {parseFlightLine,checkProgress,individualServices,airportLeg,routeDiffers,routeText,passengerTicket} from './lib/fvsb-service-flow.mjs';
 import {courses as certCourses,rotationTraining} from './lib/fv-certificates.mjs';
@@ -8,7 +8,7 @@ import {rotationTimeline} from './lib/fvsb-timeline.mjs';
 import {readFvsbSchedule} from './fpso-schedule.mjs';
 import {actionsRequired,flightPlan,flightWarnings,hotelPolicy,defaultPolicy,readiness,statuses,movementTypes,personnelTypes,serviceTypes,phases,flowForRotation,customChecklist} from './lib/fvsb-model.mjs';
 import {workflowContacts} from './lib/fvsb-workflows.mjs';
-import {restoreQuoteTo,quoteRecipients,quoteChoices,quoteBody,withDefaultCc,isCrewManifest,manifestDirection,joiningDraft,composeRotationEmail,emailTemplates,emailTemplatesByStep,exportRotationEmail} from './lib/fvsb-mail.mjs';
+import {flightHeaders,quoteChoices,quoteBody,withDefaultCc,isCrewManifest,manifestDirection,joiningDraft,composeRotationEmail,emailTemplates,emailTemplatesByStep,exportRotationEmail} from './lib/fvsb-mail.mjs';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const dayMs=86400000;
@@ -1217,7 +1217,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const moneyField=(key,label,n,attrs='')=>field(key,label,n==null?'':currencyInput(n/100),'number','min="0" step="0.01" '+attrs);
     form={kind:'cue',ticket:imported.ticket,item:{id:line?.id,rotationId:b.rotationId||m.rotationId,bookingId,movementId:mid,remarks:line?.remarks}};
     dialog.innerHTML='<form class="fc-invoice"><div class="fv-bar"><h2 id="fv-dialog-title">Travel Cue · Invoice</h2>'+button('ปิด','close-dialog')+'</div>'+
-      '<fieldset class="fv-form">'+select('bookingType','Booking type',['Crew change','Training'],c?.bookingType||imported.bookingType||'Crew change')+
+      '<fieldset class="fv-form">'+select('bookingType','Booking type',invoiceBookingTypes,c?.bookingType||imported.bookingType||'Crew change')+
       field('passenger','Passenger name',c?.passenger||names,'text','required maxlength="500"')+
       field('reference','Document No.',line?.reference||imported.reference||'','text','required maxlength="180"')+
       field('documentDate','Document Date',c?.documentDate||imported.documentDate||'','date','required')+
@@ -1250,7 +1250,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   function serviceLedger(type){
     if(!canFinance())return '<section class="panel">'+heading(type+' Invoice')+'<p role="alert">ต้องมีสิทธิ์ Finance เพื่อดูตารางนี้</p></section>';
     const hotel=type==='Hotel';
-    const headers=['ลำดับ','Document No.','Document date',...(hotel?['Hotel name','Crew name','Check In','Check out']:['Crew name','From','To']),'Currency','Amount','Taxes','Total','Status'];
+    const headers=['No.','Booking type','Document No.','Document date',...(hotel?['Hotel name','Crew name','Check In','Check out']:['Crew name','From','To']),'Currency','Amount','Taxes','Total','Status'];
     const lines=new Map(state().financial.map(f=>[f.bookingId,f]));
     const rows=[];
     for(const b of state().bookings){
@@ -1260,11 +1260,11 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       const round=state().rotations.find(r=>r.id===b.rotationId);
       const status=b.status==='Cancelled'?'Cancelled':f?.status||'รอ Invoice';
       const details=hotel?[b.vendor||f?.vendor,names,stayDate(d.checkIn,d.inTime),stayDate(d.checkOut,d.outTime)]:[names,d.pickup,d.destination];
-      if(!applies([round?.date,b.date,...details,b.vendor,f?.vendor,f?.reference,f?.documentDate,status].join(' ')))continue;
+      if(!applies([round?.date,b.date,...details,b.vendor,f?.vendor,f?.reference,f?.documentDate,f?.bookingType,status].join(' ')))continue;
       const writable=(editable()||financeEditor())&&round?.phase!=='Closed'&&status!=='Cancelled';
       const ref=writable?button(f?.reference||(f?'แก้ไข':'+ Invoice'),'stay-bill',b.id):esc(f?.reference||'—');
       const taxes=f?.serviceTaxes??0;
-      const values=[ref,esc(ticketDate(f?.documentDate)),...details.map(v=>esc(v||'—')),esc(f?.currency||b.currency),
+      const values=[esc(f?.bookingType||'—'),ref,esc(ticketDate(f?.documentDate)),...details.map(v=>esc(v||'—')),esc(f?.currency||b.currency),
         invoiceNumber(f?f.amount-taxes:null),invoiceNumber(f?taxes:null),'<strong>'+invoiceNumber(f?.amount)+'</strong>',chip(status,status==='Reconciled'?'ready':'wait')];
       rows.push('<tr><th scope="row">'+(rows.length+1)+'</th>'+values.map(v=>'<td>'+v+'</td>').join('')+'</tr>');
     }
@@ -1282,7 +1282,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       field('destination','To',ride.details.destination,'text','required'):'';
     form={kind:'financial',item:{id:f?.id,rotationId:b.rotationId,bookingId:id,serviceInvoice:true,rideMid:ride?.movementId}};
     dialog.innerHTML='<form class="fc-invoice"><div class="fv-bar"><h2 id="fv-dialog-title">'+b.type+' Invoice</h2>'+button('ปิด','close-dialog')+'</div><p>'+esc(ride?person(movement(ride.movementId).personId)?.name+' · บันทึกแล้วจะเพิ่มเที่ยวรถพร้อม Invoice':serviceInfo(b))+'</p>'+
-      '<fieldset class="fv-form">'+route+field('reference','Document No.',f?.reference||'','text','required')+field('documentDate','Document date',f?.documentDate||'','date','required')+
+      '<fieldset class="fv-form">'+select('bookingType','Booking type',invoiceBookingTypes,f?.bookingType||'Crew change')+route+field('reference','Document No.',f?.reference||'','text','required')+field('documentDate','Document date',f?.documentDate||'','date','required')+
       field('vendor','Vendor',f?.vendor||b.vendor||b.details?.provider||'','text','required')+
       select('currency','Currency',['THB','USD','SGD','EUR','GBP'],f?.currency||b.currency)+
       field('amount','Amount',f||b.cost?currencyInput(((f?.amount??b.cost)-(f?.serviceTaxes??0))/100):'','number','required min="0" step="0.01"')+
@@ -1345,11 +1345,11 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       (!statusFilter||r.status===statusFilter)&&r.search.includes(query.trim().toLowerCase()));
     const totals=invoiceTotals(rows).map(t=>`<div class="fi-total"><b>${esc(t.code)}</b> ยอดจอง <strong>${invoiceNumber(t.booked)}</strong>
       ยอดสุทธิ <strong>${invoiceNumber(t.invoiced)}</strong> ผลต่าง (${t.compared} รายการ) <strong>${invoiceNumber(t.compared?t.delta:null)}</strong></div>`).join('');
-    const columns=['Booking type','Document No.','Document Date','Passenger name','Flight details','Currency','Amount','Taxes','Total','Credit Note'];
+    const columns=['No.','Booking type','Document No.','Document Date','Passenger name','Flight details','Currency','Amount','Taxes','Total','Credit Note'];
     return `<section class="panel fi-sheet">
       <div class="fv-bar"><h2>Travel Cue · Invoice</h2>${chip(rows.length+' การจอง')}</div>
       <div class="fv-filter">${field('fv-search','ค้นหา Ref, PNR, Invoice, ลูกเรือ หรือผู้ให้บริการ',query,'search')}
-      ${select('fi-type','Booking type',{'':'ทั้งหมด','Crew change':'Crew change',Training:'Training'},invoiceType)}
+      ${select('fi-type','Booking type',{'':'ทั้งหมด',...Object.fromEntries(invoiceBookingTypes.map(t=>[t,t]))},invoiceType)}
       ${field('fi-month','เดือนเดินทาง',invoiceMonth,'month')}
       ${select('fv-filter','สถานะ',{'':'ทั้งหมด',...invoiceLabels},statusFilter)}
       ${button('ล้างตัวกรอง','fi-clear')}</div>
@@ -1361,7 +1361,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       <small>คลิก Document No. เพื่อแก้ไข · Total = Amount + Taxes · ยอดสุทธิ = Total − Credit Note · ผลต่างเทียบยอดสุทธิกับยอดจองสกุลเดียวกัน · ไม่รวมรายการยกเลิก</small>
     </section>`;
   }
-  function invoiceRow(row){
+  function invoiceRow(row,index){
     const {b,line,passengers,delta,status,refs,pnrs}=row,c=line?.cue;
     const edit=invoiceEdit?.id===b.id&&writableInvoice(row)?invoiceEdit:null;
     const writable=writableInvoice(row);
@@ -1370,7 +1370,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const passenger=c?.passenger||passengers.map(p=>p.name).join(', ')||'—';
     const flight=c?.flightDetails||invoiceFlight(b)||'—';
     const statusLabel=chip(invoiceLabels[status],status==='matched'?'ready':status==='variance'?'wait':'');
-    const detail=edit?`<tr class="fi-review"><td colspan="10"><div>
+    const detail=edit?`<tr class="fi-review"><td colspan="11"><div>
         <span>ยอดจอง <b>${esc(b.currency)} ${invoiceNumber(b.cost)}</b></span>
         <span>ยอดสุทธิ <b>${esc(line.currency)} ${invoiceNumber(line.amount)}</b></span>
         <span>ผลต่าง <b>${variance}</b></span>
@@ -1379,7 +1379,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         ${button('บันทึก','fi-save',b.id,true)+button('ยกเลิก','fi-cancel')}
       </div></td></tr>`:'';
     return `<tr class="${edit?'editing':''}">
-      <th scope="row">${esc(c?.bookingType||'—')}<small>${statusLabel}</small></th>
+      <th scope="row">${index+1}</th><td>${esc(c?.bookingType||'—')}<small>${statusLabel}</small></td>
       <td>${writable?button(reference,'cue',b.id):esc(line?.reference||'—')}
       ${writable&&line&&!edit?'<small>'+button('กระทบยอด','fi-edit',b.id)+'</small>':''}</td>
       <td>${esc(c?.documentDate||'—')}</td>
@@ -1520,7 +1520,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       (selectFlight===undefined && !saved && flights.length===1?flights[0]:null);
     const scope={rotationId:r.id,step,template,movementId:crew?.id || '',bookingId:flight?.id || ''};
     let draft=(!fresh&&emailEdits.get(draftKey(scope))) || (saved?.bookingId===scope.bookingId?saved:null) ||
-      composeRotationEmail({template,rotationDate:r.date,movement:crew,person:person(crew?.personId),flight,contacts:state().contacts,
+      composeRotationEmail({mailSettings:state(),template,rotationDate:r.date,movement:crew,person:person(crew?.personId),flight,contacts:state().contacts,
         roster:template==='vessel-brief'||template==='rotation-plan'?available.map(m=>({name:person(m.personId)?.name,position:person(m.personId)?.position,direction:m.direction,
           flights:state().bookings.filter(b=>(b.movementId===m.id||b.members?.includes(m.id)) && b.type==='Flight' && ['Confirmed','Completed'].includes(b.status))})):[]});
     const personal=joining&&!fresh&&(state().mailTemplates||[]).find(t=>t.template===template);
@@ -1538,16 +1538,15 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     }
     if(template==='flight-request'){
       if(fresh||(!emailEdits.has(draftKey(scope))&&saved?.bookingId!==scope.bookingId)){
-        const seq=plannerNumbers(state()).get(r.id);
-        const on=shortDate.format(new Date(r.date))+"'"+r.date.slice(2,4);
         const availableQuotes=quoteChoices(state(),r.id,crew?.id);
         const picked=availableQuotes.filter(x=>x.picked);
         const selected=picked.length?picked:availableQuotes.filter(x=>flight?x.bookingId===flight.id:x.movementId===crew?.id);
-        draft={...draft,...quoteRecipients(state()),
-          subject:'FSO Suksan Salamander / Flight reservation of '+(seq?ordinal(seq.number)+' ':'')+'crew change on '+on,
+        draft={...draft,
           body:quoteBody(selected),quoteRows:selected.map(({movementId,bookingId,option,version})=>({movementId,bookingId,option,version}))};
       }
-      draft=restoreQuoteTo(state(),draft);
+    }
+    if(emailTemplates[template]?.role==='flight'){
+      if(!draft.isReply&&(fresh||!emailEdits.has(draftKey(scope))))draft={...draft,...flightHeaders(state())};
     }else if(!draft.isReply)draft={...draft,cc:withDefaultCc(state().defaultCc,draft.cc)};
     if(fresh)emailEdits.set(draftKey(scope),{...draft});
     const previous=(state().mailHistory||[]).filter(d=>draftKey(d)===draftKey(scope));
@@ -2500,7 +2499,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
           if(isHotel(item.template)&&!window.confirm('แม่แบบส่วนตัวอาจมีชื่อผู้เข้าพัก วันที่ และผู้รับเดิม กรุณาตรวจสอบก่อนใช้ ต้องการแทนที่ร่างนี้หรือไม่?')){element.value=item.source||'';return;}
           if(isCrewManifest(item.template))Object.assign(item.draft,joiningDraft(item.r.date,person(movement(item.movementId)?.personId),saved,item.template),{to:item.draft.to});
           else Object.assign(item.draft,emailValues(saved));
-          if(item.template==='flight-request')item.draft=restoreQuoteTo(state(),item.draft);
+          if(emailTemplates[item.template]?.role==='flight')Object.assign(item.draft,flightHeaders(state()));
           else item.draft.cc=withDefaultCc(state().defaultCc,item.draft.cc);
           item.source=saved.id;emailEdits.set(draftKey(item),{...item.draft});renderBody();
         }else{
