@@ -33,3 +33,21 @@ test('a changed Travel Cue reference reopens review without changing invoice num
  assert.equal(s.financial[0].status,'Pending');
  assert.equal(s.financial[0].reference,'INV-001');
 });
+
+import {plannerInvoices} from '../lib/fvsb-invoices.mjs';
+test('planner groups active invoice records by rotation, service and passenger',()=>{
+ const m={id:'b',rotationId:'r'};
+ const s={bookings:[{...flight,rotationId:'r'},{id:'h',type:'Hotel',movementId:'b',rotationId:'r'},
+  {id:'h2',type:'Hotel',members:['b'],rotationId:'r'},
+  {id:'c',type:'Transportation',movementId:'b',rotationId:'r',status:'Cancelled'},
+  {id:'d',type:'Transportation',movementId:'b',rotationId:'other'}],
+ financial:[...state.financial,{bookingId:'h',reference:'H',status:'Reconciled'}]};
+ const list=()=>plannerInvoices(s)(m);
+ assert.deepEqual(list().map(x=>x.status),['pending','missing','none']);
+ assert.equal(list()[0].items.length,1);
+ s.financial.push({bookingId:'h2',reference:'H2',status:'Pending'});
+ assert.equal(list()[1].status,'pending');
+ s.financial.at(-1).status='Reconciled';
+ assert.equal(list()[1].status,'matched');
+ assert.equal(plannerInvoices(s)({...m,id:'a'})[1].status,'none');
+});
