@@ -676,3 +676,57 @@
  .fvsb-app .ft-document span:last-child{flex-basis:100%}
  .fvsb-app .ft-extra .fv-actions button.primary{margin-left:0}
 }
+.fvsb-app .stay-panel .stay-list{margin:3px 0 9px 26px;border:1px solid #dbe7ef;border-radius:9px;overflow:hidden}
+.fvsb-app .stay-row{display:grid;grid-template-columns:1.6fr 1fr 1fr 66px;gap:6px;align-items:center;padding:5px 10px;border-bottom:1px solid #e5edf4}
+.fvsb-app .stay-car .stay-row{grid-template-columns:1fr 1.25fr 1.25fr 1fr 66px}
+.fvsb-app .stay-head{background:#e4f6f2;color:#006e67;font-weight:600;font-size:12px;padding-block:8px}
+.fvsb-app .stay-row span{min-width:0}
+.fvsb-app .stay-list summary{font-weight:600;color:#00776d;padding:8px 11px;cursor:pointer;list-style:none}
+.fvsb-app .stay-list summary:hover{background:#f1faf9}
+.fvsb-app .stay-row button.secondary{padding:4px 7px;min-height:30px;color:#00776d;font-size:12px}
+.fvsb-app form.stay-row{align-items:end;padding-block:10px;background:#f5f8fb}
+.fvsb-app .stay-row label{min-width:0;font-size:12px;color:#42607a}
+.fvsb-app .stay-row :is(input,select){display:block;width:100%;min-width:0;box-sizing:border-box;border:1px solid #ccdeeb;padding:5px;border-radius:6px;background:white;color:#123456;font:inherit;height:32px;margin-top:4px}
+.fvsb-app .stay-choices{display:grid;gap:9px;margin-top:10px}
+.fvsb-app .stay-panel .fv-actions{border-top:1px solid #dfebf4;padding-top:10px}
+.fvsb-app .stay-panel .fv-actions button.primary{margin-right:auto}
+@container (max-width:680px){
+ .fvsb-app .stay-panel .stay-list{margin-left:0}
+ .fvsb-app .stay-list form.stay-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .fvsb-app .stay-hotel form label:first-child{grid-column:1/-1}
+ .fvsb-app .stay-list .stay-row{font-size:12px;padding-inline:7px;grid-template-columns:1.35fr 1fr 1fr 52px}
+ .fvsb-app .stay-car .stay-row:not(form){grid-template-columns:1fr 1fr 1fr .7fr 52px}
+}
+@container (max-width:440px){
+ .fvsb-app .stay-list .stay-head{display:none}
+ .fvsb-app .stay-list .stay-row:not(form):not(.stay-head){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .fvsb-app .stay-hotel .stay-row span:first-child{grid-column:1/-1;font-weight:600}
+ .fvsb-app .stay-row span:before{display:block;font-size:11px;color:#54718b;content:attr(data-title)}
+}
+.fvsb-app .stay-ledger :is(td,th){text-align:left;width:auto}
+.fvsb-app .stay-ledger :is(td,th):nth-last-child(n+2):nth-last-child(-n+4){text-align:right;white-space:nowrap}
+.fvsb-app .stay-ledger td:nth-last-child(2){color:#00786e}
+.fvsb-app .stay-ledger td:nth-child(2) button{font:inherit;padding:0;color:#00786e;text-decoration:underline;text-underline-offset:3px;background:none;border:0}
+.fvsb-app .stay-ledger td:last-child{text-align:center}
+.fvsb-app .stay-date{min-width:0;display:grid;gap:4px;color:#42607a;font-size:12px}
+.fvsb-app .stay-date button{display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:32px;background:white;border:1px solid #ccdeeb;border-radius:7px;color:#133354;padding:6px 8px;text-align:left;font:inherit;line-height:1.35;font-variant-numeric:tabular-nums}
+.fvsb-app .stay-date button:after{content:"";width:14px;height:13px;flex:none;border:1.5px solid #08786f;border-radius:3px;background:linear-gradient(#08786f,#08786f) 0 3px/100% 1.5px no-repeat,radial-gradient(circle,#08786f 1px,transparent 1.5px) 0 5px/5px 5px repeat-x}
+.fvsb-app .stay-row label[hidden]{display:none}
+.fvsb-app dialog.stay-calendar{width:min(332px,calc(100vw - 24px));box-sizing:border-box;border:1px solid #dbe7ef;border-radius:16px;padding:15px;background:white;color:#102c4d;box-shadow:0 18px 60px #0c284633;font-size:14px}
+.fvsb-app .stay-calendar::backdrop{background:#102c4d44}
+.fvsb-app .stay-calendar :is(.fv-bar,.cal-month,.cal-clock,.cal-foot){display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0}
+.fvsb-app .stay-calendar button:not(.primary){background:none;border:none;padding:0;min-height:34px;min-width:30px;color:inherit;font:inherit;border-radius:8px}
+.fvsb-app .stay-calendar :is(.cal-month,.fv-bar) button:not(.primary){font-size:21px;color:#077c74}
+.fvsb-app .stay-calendar button:not(.primary):hover{background:#e4f6f2}
+.fvsb-app .stay-calendar .cal-days{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;gap:3px;font-variant-numeric:tabular-nums}
+.fvsb-app .cal-days span{padding:6px 0;font-size:12px;color:#57728c}
+.fvsb-app .cal-days button[aria-pressed=true]:not(.primary){background:#00796f;color:white;font-weight:bold}
+.fvsb-app .stay-calendar .cal-clock{border-block:1px solid #dfebf4;padding:12px 0;margin:10px 0}
+.fvsb-app .cal-clock b{margin-right:auto;font-size:13px}
+.fvsb-app .cal-clock select{width:64px;min-width:0;padding:6px;background:#f4f8fb;border:1px solid #d4e2ed;border-radius:7px;color:inherit;font:inherit}
+.fvsb-app .cal-foot span{font-size:13px;color:#00796f}
+.fvsb-app .cal-foot .primary:disabled{opacity:.45}
+@container (min-width:681px){
+ .fvsb-app .stay-hotel form.stay-row{grid-template-columns:1fr 1.1fr 1.1fr 66px}
+ .fvsb-app .stay-car form.stay-row{grid-template-columns:1.6fr 1fr 1fr .85fr 66px}
+}

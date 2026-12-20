@@ -64,13 +64,13 @@ test('progress counts the same checkboxes as the panel, independent of bookings 
    {...t,workflow:'Flight',key:'r:a:thai-inbound-Flight-request'}];
  const bookings=[{...t,type:'Hotel'},{...t,type:'Hotel',status:'Planned'},{...t,type:'Flight'}];
  const read=()=>individualServices({tasks,bookings},row,task=>task.status==='Completed');
- assert.deepEqual(checkProgress(read()),{n:5,total:6,complete:false});
+ assert.deepEqual(checkProgress(read()),{n:6,total:7,complete:false});
  assert.equal(read()[0].finished,true);
- assert.equal(read()[1].checks.length,2);
+ assert.equal(read()[1].checks.length,3);
  tasks[1].status='Completed';
- assert.deepEqual(checkProgress(read()),{n:6,total:6,complete:true});
+ assert.deepEqual(checkProgress(read()),{n:7,total:7,complete:true});
  tasks[0].status='Not Started';
- assert.deepEqual(checkProgress(read()),{n:5,total:6,complete:false});
+ assert.deepEqual(checkProgress(read()),{n:6,total:7,complete:false});
 });
 test('restricted and withdrawn tasks do not add invisible checks',()=>{
  const row={m:{id:'a',rotationId:'r',services:[]}};

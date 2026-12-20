@@ -16,8 +16,8 @@
     if(event.target.id==='fvsboperations'&&event.target.classList.contains('active'))
     {
       remember('fvsboperations',event.detail);
-      const invoice=event.detail.view==='invoices';
-      sidebar.querySelector('[data-fv-invoice]')?.classList.toggle('active',invoice);
+      const invoice=['invoices','hotelInvoices','transportInvoices'].includes(event.detail.view);
+      sidebar.querySelectorAll('[data-fv-invoice]').forEach(el=>el.classList.toggle('active',el.dataset.fvInvoice===event.detail.view));
       sidebar.querySelector('[data-view="fvsboperations"]')?.classList.toggle('active',!invoice);
     }
   });
@@ -130,11 +130,11 @@
         if(window.matchMedia('(max-width: 900px)').matches) document.getElementById('closeNav').click();
       });
       parent.append(button);
-      if(id==='fvsboperations'){
+      if(id==='fvsboperations')for(const [view,label] of [['invoices','Travel Cue · Invoice'],['hotelInvoices','Hotel Invoice'],['transportInvoices','Transportation Invoice']]){
         const invoice=document.createElement('button');
-        invoice.type='button';invoice.className='nav';invoice.dataset.fvInvoice='';
-        invoice.innerHTML='<i aria-hidden="true">▤</i><span class="nav-label">Travel Cue · Invoice</span>';
-        invoice.addEventListener('click',()=>{pendingPosition={view:'invoices'};button.click();});
+        invoice.type='button';invoice.className='nav';invoice.dataset.fvInvoice=view;
+        invoice.innerHTML='<i aria-hidden="true">▤</i><span class="nav-label">'+label+'</span>';
+        invoice.addEventListener('click',()=>{pendingPosition={view};button.click();});
         parent.append(invoice);
       }
     }
