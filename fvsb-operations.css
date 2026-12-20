@@ -639,3 +639,40 @@
  .fvsb-app .ft-compact :is(.ft-upload,.ft-inset,.ft-upload small){margin-left:0}
  .fvsb-app .ft-compact .ft-times b{display:block;margin:0}
 }
+
+/* Hotel and transport */
+.fvsb-app .ht-short .ft-route{margin:0 0 4px}
+.fvsb-app .ht-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:7px}
+.fvsb-app .ht-grid:empty{display:none}
+.fvsb-app .ht-book{display:flex;flex-direction:column;min-width:0;background:white}
+.fvsb-app .ht-book .ft-banner{padding:7px 11px}
+.fvsb-app .ht-vendor,.fvsb-app .ht-values>div{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.fvsb-app .ht-vendor{padding:8px 11px 5px;font-size:14px}
+.fvsb-app .ht-vendor button.secondary{font-size:12px;color:#00766c;background:none;border:0;min-height:26px;padding:2px 0;flex:none;text-decoration:underline;text-underline-offset:3px}
+.fvsb-app .ht-values{padding:0 11px 8px;font-size:13px}
+.fvsb-app .ht-values>div{padding:2px 0;line-height:1.45}
+.fvsb-app .ht-values span{color:#56718a;flex:none}
+.fvsb-app .ht-values b{text-align:right;font-weight:500;font-variant-numeric:tabular-nums}
+.fvsb-app .ht-book .ft-refs{margin-top:auto;font-size:12px;color:#476581}
+.fvsb-app .ht-short .fv-actions{margin:8px 0 0;gap:7px}
+.fvsb-app .ht-short .ft-compose{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin-top:9px;padding-top:8px}
+.fvsb-app .ht-short .ft-compose label{flex:1 1 190px;min-width:0;font-size:12px}
+.fvsb-app .ht-short .ft-compose select{font-size:13px;padding:6px 8px;min-height:35px;margin-top:4px}
+.fvsb-app .ht-short .ft-compose .fv-actions,.fvsb-app .ht-short .ft-compose small{margin:0}
+.fvsb-app .ht-short .ft-compose small{align-self:end;padding-bottom:7px}
+@container (max-width:560px){.fvsb-app .ht-grid{grid-template-columns:minmax(0,1fr)}}
+.fvsb-app .ft-extra .fs-certs{padding:7px 10px;margin:0 0 7px}
+.fvsb-app .ft-extra .fs-certs .fv-bar{margin-bottom:4px}
+.fvsb-app .ft-extra .fs-cert-row{padding:5px 0}
+.fvsb-app .ft-extra .ht-book:only-child{grid-column:1/-1}
+.fvsb-app .ft-extra .ht-book:only-child .ht-values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px 28px}
+.fvsb-app .ft-document{display:flex;align-items:center;flex-wrap:wrap;gap:3px 12px;border:1px solid #dbe6ef;background:#f5f8fb;border-radius:7px;padding:7px 10px;margin-top:6px}
+.fvsb-app .ft-document span:last-child{margin-left:auto;color:#486480}
+.fvsb-app .ft-document.early{background:#fff5df;border-color:#f6dfac}
+.fvsb-app .ft-document.early span:last-child{color:#914200;font-weight:600}
+.fvsb-app .ft-extra .fv-actions button.primary{margin-left:auto}
+@container (max-width:560px){
+ .fvsb-app .ft-extra .ht-book:only-child .ht-values{grid-template-columns:1fr}
+ .fvsb-app .ft-document span:last-child{flex-basis:100%}
+ .fvsb-app .ft-extra .fv-actions button.primary{margin-left:0}
+}
