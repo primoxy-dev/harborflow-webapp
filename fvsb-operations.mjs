@@ -1435,31 +1435,16 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   const contactChoices=()=>emptyOption(Object.fromEntries(state().contacts.map(c=>[c.id,c.name])),'No contact');
   const movementChoices=id=>emptyOption(Object.fromEntries(state().movements.filter(m=>m.rotationId===id&&m.active).map(m=>[m.id,(person(m.personId)?.name||'')+' · '+m.direction])),'Rotation level');
   const bookChoices=()=>emptyOption(Object.fromEntries(state().bookings.map(b=>[b.id,b.type+' '+(b.number||b.reference||b.date)])),'No linked booking');
-  function members(rid,item){
-    return Object.entries(movementChoices(rid)).filter(([id])=>id).map(([id,name])=>
-      '<label class="fv-check"><input type="checkbox" name="members" value="'+esc(id)+'" '+(item.members?.includes(id)&&item.movementId!==id?'checked':'')+'>'+esc(name)+'</label>').join('');
-  }
-  function passengerDetails(rid,item){
-    return Object.entries(movementChoices(rid)).filter(([id])=>id).map(([id,name])=>{
-      const data=item.travellers?.find(t=>t.movementId===id)||{};
-      return '<details data-pax="'+esc(id)+'" '+(!item.members?.includes(id)&&item.movementId!==id?'hidden':'')+'><summary>'+esc(name)+'</summary>'+
-        field('option-'+id,'Flight options',data.option)+field('fare-'+id,'Fare',data.fare==null?'':currencyInput(data.fare/100),'number','min=0 step=0.01')+
-        field('cue-'+id,'Travel Cue Ref',data.travelCue)+field('pnr-'+id,'PNR',data.pnr)+'</details>';
-    }).join('');
-  }
-  function bookingDetailsFields(type,item,move) {
-    const info=item.details || {};
-    if (type==='Flight') return '<div data-passenger-details>'+passengerDetails(item.rotationId,item)+'</div>'+field('travelCue','Travel Cue Ref',info.travelCue)+field('pnr','PNR',info.pnr)+note('options','Options · one line per passenger',info.options)+field('airline','Airline',info.airline)+field('flightNo','Flight number',info.flightNo)+
+  function bookingDetailsFields(type,item) {
+    const info=item.details||{};
+    if(type==='Flight')return field('travelCue','Travel Cue Ref',info.travelCue)+field('pnr','PNR',info.pnr)+
+      field('airline','Airline',info.airline)+field('flightNo','Flight number',info.flightNo)+
       field('origin','From airport',info.origin)+field('destination','To airport',info.destination)+field('arrivalTime','Arrival time',info.arrivalTime,'time');
-    if (type==='Hotel') return field('checkIn','Check-in',info.checkIn,'date')+field('checkOut','Check-out',info.checkOut,'date')+
-      field('purpose','Purpose เช่น visa & work permit',info.purpose)+field('departureFlight','Departure flight',info.departureFlight)+field('departureTime','Flight time',info.departureTime,'time')+field('shuttleTime','Hotel shuttle',info.shuttleTime,'time')+
-      check('dayUse','Day Use',info.dayUse)+field('inTime','Arrival',info.inTime,'time')+field('outTime','Departure',info.outTime,'time')+field('room','Room type',info.room)+field('meal','Meals',info.meal)+field('payer','Room charge payer',info.payer)+check('transfer','Airport transfer confirmed',info.transfer);
-    if (type==='Training') return field('transportCost','Transfer cost',currencyInput((info.transportCost||0)/100),'number','min="0" step="0.01"')+field('course','Course name',info.course)+
-      field('hotelCost','Training hotel cost',currencyInput((info.hotelCost || 0)/100),'number','min="0" step="0.01"')+
-      field('flightCost','Training flight cost',currencyInput((info.flightCost || 0)/100),'number','min="0" step="0.01"')+
-      select('certificateId','Certificate',emptyOption(Object.fromEntries(state().documents.filter(d=>d.kind==='Training'&&move?.personId===d.personId)
-        .map(d=>[d.id,d.label+(d.expiry?' · expires '+d.expiry:'')])),'No certificate'),info.certificateId);
-    if (type==='Transportation') return select('provider','Provided by',['','GAC','Sub'],info.provider||'')+field('driver','Driver and phone',info.driver)+field('vehicle','Vehicle',info.vehicle)+field('seats','Capacity',info.seats||1,'number','min=1 max=150')+field('pickup','Pickup point',info.pickup)+field('destination','Destination',info.destination);
+    if(type==='Hotel')return field('checkIn','Check-in',info.checkIn,'date')+field('checkOut','Check-out',info.checkOut,'date')+
+      field('inTime','Arrival',info.inTime,'time')+field('outTime','Departure',info.outTime,'time');
+    if(type==='Training')return field('course','Course name',info.course);
+    if(type==='Transportation')return select('provider','Provided by',['','GAC','Sub'],info.provider||'')+
+      field('driver','Driver and phone',info.driver)+field('pickup','Pickup point',info.pickup)+field('destination','Destination',info.destination);
     return '';
   }
   const checklistEntry=(task={})=>`<div class="fv-check-entry">
@@ -1700,21 +1685,16 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         note('reason','Exception reason',item.exceptions?.reason)+check('active','Active in the round',item.active!==false);
       case 'booking':return '<div class="fq-wrap"><div data-book-person></div><div class="fq-grid" data-quick></div>'+
         '<details class="fq-route" hidden><summary>เส้นทางและเวลา <span data-route-text></span></summary><div class="fq-grid" data-route-fields></div></details>'+
-        '<details class="fq-more"><summary>รายละเอียดการจองและค่าใช้จ่าย</summary><div class="fq-grid" data-advanced>'+
+        '<div hidden data-booking-fields>'+
         select('rotationId','Rotation',roundChoices(),item.rotationId)+
         select('movementId','Movement',movementChoices(item.rotationId),item.movementId)+select('type','Service',serviceTypes,item.type)+
         field('date','Service date',item.date||state().rotations.find(r=>r.id===item.rotationId)?.date||today,'date','required')+field('time','Time',item.time,'time')+
         field('vendor','Vendor',item.vendor,'text','list="fv-hotel-options"')+
         `<datalist id="fv-hotel-options">${(state().policy.outboundHotels || defaultPolicy.outboundHotels).map(hotel=>`<option value="${esc(hotel)}"></option>`).join('')}</datalist>`+
-        field('reference','Reference',item.reference)+select('contactId','External contact',contactChoices(),item.contactId)+
+        field('reference','Reference',item.reference)+
         select('status','Status',['Planned','Requested','Confirmed','Completed','Cancelled'],item.status)+
-        field('cost','Cost',currencyInput((item.cost??0)/100),'number','min="0" step="0.01"')+select('currency','Currency',['THB','USD','SGD','EUR','GBP'],item.currency||'THB')+
-        field('pic','Booking PIC',item.pic||record.login)+field('estimate','Estimated cost',item.estimate==null?'':currencyInput(item.estimate/100),'number','min=0 step=0.01')+
-        field('approvalEvidence','Approval reference',item.approvalEvidence)+
-        '<details><summary>Group booking · Allocation</summary><div data-fv-members>'+members(item.rotationId,item)+'</div>'+
-        select('split','Allocation',['Equal','Custom','Shared'],item.split)+field('shares','Custom amounts · primary first, comma separated',item.shares?.map(x=>currencyInput(x.amount/100)).join(', '))+'</details>'+
-        check('consolidated','Training costs consolidated',item.consolidated)+note('remarks','Remarks',item.remarks)+
-        `<fieldset class="fv-book-details" data-booking-details>${bookingDetailsFields(item.type || 'Flight',item,movement(item.movementId))}</fieldset></div></details></div>`;
+        check('consolidated','Training costs consolidated',item.consolidated)+
+        '<div data-booking-details>'+bookingDetailsFields(item.type||'Flight',item)+'</div></div></div>';
       case 'contact':return field('name','Name',item.name,'text','required')+field('organization','Organization',item.organization)+field('role','Role',item.role)+
         select('workflowRole','Workflow contact',emptyOption(workflowContacts,'No default workflow'),item.workflowRole)+
         field('email','Email',item.email,'email')+field('phone','Phone',item.phone,'tel')+note('remarks','Remarks',item.remarks);
@@ -1830,7 +1810,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   function restoreBookingFields(f){
     f.querySelectorAll('.stay-date').forEach(slot=>slot.remove());
     for(const name of ['date','time','checkIn','checkOut','inTime','outTime'])f.elements.namedItem(name)?.closest('label')?.removeAttribute('hidden');
-    const more=f.querySelector('[data-advanced]'),specific=f.querySelector('[data-booking-details]');
+    const more=f.querySelector('[data-booking-fields]'),specific=f.querySelector('[data-booking-details]');
     for(const label of f.querySelectorAll('[data-quick]>label,[data-route-fields]>label')){
       const key=label.querySelector('input,select').name;
       const shared=['rotationId','movementId','type','date','status','time','vendor','reference','consolidated'].includes(key);
@@ -1849,9 +1829,9 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const accommodation=m && controls.type.value==='Hotel' ? hotelPolicy(p,m,person(m.personId)) : null;
     const roles={Flight:'flight',Training:'training',Transportation:'transfer',Hotel:m?.direction==='Inbound'&&person(m.personId)?.classification==='Crew'?'hotel':''};
     const contact=state().contacts.find(c=>c.workflowRole && c.workflowRole===roles[controls.type.value]);
-    if (!controls.contactId.dataset.edited) controls.contactId.value=contact?.id || '';
+    form.defaultContact=contact?.id||'';
     if (!controls.vendor.dataset.edited) controls.vendor.value=accommodation?.hotel || (controls.type.value==='Meals'?p.mealsCompany:contact?.organization || '');
-    if (controls.payer && !controls.payer.dataset.edited) controls.payer.value=accommodation?.roomPayer || p.outboundCompany;
+    form.defaultPayer=accommodation?.roomPayer||p.outboundCompany;
     controls.vendor.setAttribute('list',controls.type.value==='Hotel'?'fv-hotel-options':'');
   }
   function taskEditor(item,locked) {
@@ -2042,17 +2022,21 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       }
       if (kind==='person') input.offsignDelay=input.offsignDelay===''?null:Number(input.offsignDelay);
       if (kind==='booking') {
-        input.cost=minorUnits(input.cost);
-        input.estimate=input.estimate?minorUnits(input.estimate):undefined;
-        input.members=data.getAll('members');
-        if(input.type==='Flight')input.travellers=[input.movementId,...input.members].filter(Boolean).map(movementId=>({movementId,
-          option:input['option-'+movementId],pnr:input['pnr-'+movementId],travelCue:input['cue-'+movementId],fare:minorUnits(input['fare-'+movementId])}));
-        if(input.split==='Custom')input.custom=input.shares.split(',').map(x=>minorUnits(x.trim()));
-        input.consolidated=data.has('consolidated');
-        input.details={purpose:input.purpose,departureFlight:input.departureFlight,departureTime:input.departureTime,shuttleTime:input.shuttleTime,dayUse:input.checkIn&&input.checkOut?input.checkIn===input.checkOut:data.has('dayUse'),inTime:input.inTime,outTime:input.outTime,room:input.room,meal:input.meal,travelCue:input.travelCue,pnr:input.pnr,options:input.options,driver:input.driver,vehicle:input.vehicle,seats:Number(input.seats||1),transportCost:minorUnits(input.transportCost),checkIn:input.checkIn,checkOut:input.checkOut,payer:input.payer,transfer:data.has('transfer'),
-          airline:input.airline,flightNo:input.flightNo,origin:input.origin,arrivalTime:input.arrivalTime,
-          course:input.course,hotelCost:minorUnits(input.hotelCost),flightCost:minorUnits(input.flightCost),certificateId:input.certificateId,
-          provider:input.provider,pickup:input.pickup,destination:input.destination};
+        // Only update fields exposed by the compact form. Keep money in minor units.
+        const details={...item.details};
+        for(const key of ['inTime','outTime','travelCue','pnr','driver','checkIn','checkOut','airline','flightNo',
+          'origin','arrivalTime','course','provider','pickup','destination']){
+          if(data.has(key))details[key]=input[key];
+        }
+        if(input.type==='Hotel'){
+          if(!item.id)details.payer=form.defaultPayer;
+          if(input.checkIn&&input.checkOut)details.dayUse=input.checkIn===input.checkOut;
+        }
+        Object.assign(input,{details,consolidated:input.type==='Training'?data.has('consolidated'):item.consolidated,
+          cost:item.cost??0,estimate:item.estimate,currency:item.currency,pic:item.pic??record.login,
+          contactId:item.id?item.contactId:form.defaultContact,remarks:item.remarks,approvalEvidence:item.approvalEvidence,
+          members:(item.members||[]).filter(id=>id!==input.movementId),split:item.split,
+          custom:item.split==='Custom'?item.shares.map(x=>x.amount):undefined});
       }
       if (['limits','financial','recurring-charge'].includes(kind)) input.amount=minorUnits(input.amount);
       if (kind==='recurring') for (const k of ['year','month','day']) input[k]=Number(input[k]);
@@ -2474,13 +2458,6 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     }
     if(element.name==='fi-type'){invoiceType=element.value;renderBody();return;}
     if(element.name==='fi-month'){invoiceMonth=element.value;renderBody();return;}
-    if(form?.kind==='booking'&&element.form&&dialog.contains(element)){
-      queueMicrotask(()=>{
-        const values=new FormData(element.form);
-        const selected=[values.get('movementId'),...values.getAll('members')];
-        for(const row of dialog.querySelectorAll('[data-pax]'))row.hidden=!selected.includes(row.dataset.pax);
-      });
-    }
     if(element.name==='fv-tools'&&element.value){historyFor='';go(element.value);return;}
     if(element.closest('.fv-letter')&&composer) {
       const item=composer;
@@ -2579,18 +2556,10 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       element.form.elements.note.value=selected.note;
     } else if (form?.kind==='booking' && dialog.contains(element)&&['rotationId','movementId','type'].includes(element.name)) {
       restoreBookingFields(element.form);
-      if(element.name==='rotationId')dialog.querySelector('[data-fv-members]').innerHTML=members(element.value,{});
       if (element.name==='rotationId') dialog.querySelector('[name="movementId"]').innerHTML=opts(movementChoices(element.value),'');
       const controls=element.form.elements;
       const fields=dialog.querySelector('[data-booking-details]');
-      if (element.name==='type') fields.innerHTML=bookingDetailsFields(controls.type.value,{...form.item,rotationId:controls.rotationId.value,movementId:controls.movementId.value},movement(controls.movementId.value));
-      if(element.name==='rotationId'&&controls.type.value==='Flight')dialog.querySelector('[data-passenger-details]').innerHTML=passengerDetails(element.value,{});
-      if (element.name!=='type' && controls.type.value==='Training' && controls.certificateId) {
-        const selected=movement(controls.movementId.value);
-        const choices=emptyOption(Object.fromEntries(state().documents.filter(d=>d.kind==='Training'&&selected?.personId===d.personId)
-          .map(d=>[d.id,d.label+(d.expiry?' · expires '+d.expiry:'')])),'No certificate');
-        controls.certificateId.innerHTML=opts(choices,controls.certificateId.value);
-      }
+      if(element.name==='type')fields.innerHTML=bookingDetailsFields(controls.type.value,form.item);
       arrangeBooking();
     }
   });
