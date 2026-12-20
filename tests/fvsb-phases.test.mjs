@@ -288,3 +288,12 @@ test('Western HI uses the selected guest before admin and includes timed breakfa
   assert.ok(formattedBody(d.body).includes('font-weight:bold;">**Requirement'));
   assert.equal(draft({name:'Second Guest',email:'next@example.org'}).cc,'manager@example.org; next@example.org; admin@example.org');
 });
+
+test('today anchor keeps the first of the month reachable and a full month ahead',()=>{
+ const book={months:['2026-12','2027-01'],people:[{personId:'a',entries:{'2026-12-01':'HO','2027-01-01':'HI'}}]};
+ const v=plannerWindow(book,'2026-12','2026-12-31',true,true);
+ assert.equal(v.range[0],'2026-12-01');
+ assert.equal(v.range.at(-1),'2027-01-30');
+ assert.deepEqual(v.people[0].entries,book.people[0].entries);
+ assert.equal(plannerWindow(book,'2026-12','2027-01-15',true,true).range.length,31);
+});
