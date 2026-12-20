@@ -42,3 +42,12 @@ test('restore blank flight quote To on existing drafts without replacing the edi
  assert.equal(restoreQuoteTo(state,{...draft,to:'manual@example.org'}).to,'manual@example.org');
  assert.equal(restoreQuoteTo({contacts:[...state.contacts,{name:'Travel Cue',email:'other@example.org'}]},draft).to,'');
 });
+
+import {itineraryFields} from '../lib/fvsb-ticket.mjs';
+test('Travel Cue single sector table reads departure day and separate airline and agency references',()=>{
+ const head='Agency Reference : 1234567 Travel Itinerary Sector Flight No. Timing Class Departure Date Arrival Date ';
+ const sector='UTH-DMK FD 3359 08:30 - 09:35 Economy 14-Jan-27 14-Jan-27 ';
+ const tail='Detailed Itinerary Airline Reference : DEM001';
+ assert.deepEqual(itineraryFields(head+sector+tail),{flightNo:'FD3359',airline:'Thai AirAsia',origin:'UTH',destination:'DMK',date:'2027-01-14',time:'08:30',arrivalTime:'09:35',pnr:'DEM001',travelCue:'1234567'});
+ assert.equal(itineraryFields(head+sector+sector+tail).travelCue,undefined);
+});

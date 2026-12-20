@@ -220,6 +220,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     if(training)void fillTraining(training,find('[data-training-items]'));
     else trainingRequest=null;
     const airport=find('[data-fv-airport]');if(airport)void fillRoute(airport);
+    root.querySelectorAll('[data-ticket-card]').forEach(fillTicketCard);
     // Keep identifiers only. Resolve them against the freshly authorized workspace on reload.
     const position={view,month};
     if(view==='rotation'&&rotation()){
@@ -681,6 +682,42 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       if(!await save()){options.splice(0,options.length,...before);pickerText.set(m.id,input.value);}
     };
   }
+  const ticketReads=new Map();
+  async function fillTicketCard(card){
+    const id=card.dataset.ticketCard;
+    if(!record.grant.personal||!state().documents.some(d=>d.id===id&&d.file))return;
+    const status=card.querySelector('small');
+    try{
+      if(!ticketReads.has(id))ticketReads.set(id,(async()=>{
+        const {readTicket}=await import('./lib/fvsb-ticket.mjs');
+        const response=await fetch('/api/operations?action=fvsb.download&id='+encodeURIComponent(id),{credentials:'same-origin',cache:'no-store'});
+        if(!response.ok)throw Error();
+        return readTicket(new File([await response.blob()],'ticket.pdf',{type:'application/pdf'}));
+      })());
+      const f=await ticketReads.get(id);
+      if(!card.isConnected)return;
+      if(!f.flightNo||!f.origin||!f.destination||!f.date||!f.time||!f.arrivalTime){
+        status.textContent='อ่านรายละเอียดเที่ยวบินไม่ครบ · โปรดตรวจ PDF';
+        return;
+      }
+      const [departure,arrival]=card.querySelectorAll('.ft-times div');
+      const [pnr,ref]=card.querySelectorAll('.ft-refs b');
+      const day=card.querySelector('.ft-banner span');
+      const planned=day.textContent;
+      day.textContent=ticketDate(f.date);
+      card.querySelector('.ft-banner strong').textContent=[f.airline,f.flightNo].filter(Boolean).join(' · ');
+      departure.firstChild.textContent='ออก · '+f.origin;
+      arrival.firstChild.textContent='ถึง · '+f.destination;
+      departure.querySelector('b').textContent=f.time;
+      arrival.querySelector('b').textContent=f.arrivalTime;
+      if(f.pnr)pnr.textContent=f.pnr;
+      if(f.travelCue)ref.textContent=f.travelCue;
+      status.textContent='ข้อมูลจาก E-ticket'+(planned!==day.textContent?' · วันที่ในรายการจอง '+planned+' ต่างจากตั๋ว':'');
+    }catch{
+      ticketReads.delete(id);
+      if(card.isConnected)status.textContent='อ่าน E-ticket ไม่สำเร็จ · โปรดเปิด PDF เพื่อตรวจสอบ';
+    }
+  }
   async function fillRoute(el){
     const m=movement(el.dataset.fvAirport);
     if(!m)return;
@@ -842,12 +879,14 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       const flightLine=(t,label)=>checks.length?line(t,label):'';
       const cards=records.map(b=>{
         const d=b.details||{}, {pnr,ref}=passengerTicket(b,mid);
+        const pdfs=files.filter(f=>/\.pdf$/i.test(f.label)&&(f.bookingId===b.id||!f.bookingId&&records.length===1));
+        const source=pdfs.length===1&&!d.flightNo&&!b.time?pdfs[0]:null;
         const confirmed=['Confirmed','Completed'].includes(b.status);
         const heading=confirmed&&ticket&&done(ticket)?'E-ticket จาก Travel Cue':'การจอง · '+esc(b.status);
         return '<div class="ft-inset"><div class="ft-source"><strong><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.6" aria-hidden="true"><path d="M2 5h20v5a2 2 0 0 0 0 4v5H2v-5a2 2 0 0 0 0-4zM14 5v3m0 2v4m0 2v3"/></svg> '+heading+'</strong>'+button(canEdit?'แก้ไขข้อมูล':'ดูข้อมูล','edit-booking',b.id)+'</div>'+
-        '<div class="ft-card"><div class="ft-banner"><strong>'+esc([d.airline,d.flightNo].filter(Boolean).join(' · ')||'รอข้อมูลเที่ยวบิน')+'</strong><span>'+esc(ticketDate(b.date))+'</span></div>'+
+        '<div class="ft-card"'+(source?' data-ticket-card="'+esc(source.id)+'"':'')+'><div class="ft-banner"><strong>'+esc([d.airline,d.flightNo].filter(Boolean).join(' · ')||'รอข้อมูลเที่ยวบิน')+'</strong><span>'+esc(ticketDate(b.date))+'</span></div>'+
         '<div class="ft-times"><div>ออก · '+esc(d.origin||'—')+'<b>'+esc(b.time||'—')+'</b></div><span>'+flowIcon(0)+'</span><div>ถึง · '+esc(d.destination||'—')+'<b>'+esc(d.arrivalTime||'—')+'</b></div></div>'+
-        '<div class="ft-refs"><span>PNR <b>'+esc(pnr)+'</b></span><span>Travel Cue Ref <b>'+esc(ref)+'</b></span></div></div></div>';
+        '<div class="ft-refs"><span>PNR <b>'+esc(pnr)+'</b></span><span>Travel Cue Ref <b>'+esc(ref)+'</b></span></div>'+(source?'<small role="status">กำลังอ่าน E-ticket…</small>':'')+'</div></div>';
       }).join('');
       const setup=!r.detailedWorkflow&&issue&&canEdit&&phases.indexOf(r.phase)<4;
       const locked=!canEdit||selected.m.executed||['Executed','Reconciliation'].includes(r.phase);
