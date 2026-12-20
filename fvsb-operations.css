@@ -779,3 +779,31 @@
 .fvsb-app .fv-month-scroll {max-height:72vh}
 .fvsb-app .fv-month-scroll thead th {position:sticky;top:0;z-index:2}
 .fvsb-app .fv-month-scroll thead :is(.fv-number,.fv-name,.fv-company,.fv-position) {z-index:3}
+
+/* Twenty-day overview. Keep the full-month grid available for detailed work. */
+.fvsb-app .fv-planner-wide {position:fixed;inset:0;z-index:1000;background:white;padding:9px 12px;overflow:auto;margin:0;border-radius:0}
+.fvsb-app .fv-planner-wide .fv-month-scroll {max-height:none}
+.fvsb-app .fv-planner-compact .fv-month-scroll {max-height:none}
+.fvsb-app .fv-planner-compact .fv-month-scroll table {--name:196px;--number:30px;--company:67px;--position:125px;min-width:1300px}
+.fvsb-app .fv-planner-compact.fv-with-bills .fv-month-scroll table {min-width:1840px}
+.fvsb-app .fv-planner-compact .fv-month-scroll tbody :is(th,td) {height:var(--row-size,22px);padding-block:0;line-height:1.08;vertical-align:middle}
+.fvsb-app .fv-planner-compact .fv-month-scroll tbody td[data-planner-day] {padding:0;white-space:nowrap}
+.fvsb-app .fv-planner-compact .fv-month-scroll .fv-bills {display:inline-flex;vertical-align:middle;gap:1px;width:auto;padding:0;margin:0 0 0 2px;height:16px}
+.fvsb-app .fv-planner-compact .fv-code[data-gate] {height:16px;min-height:0;padding:0 2px;font-size:10px;vertical-align:middle;gap:1px;border-radius:4px}
+.fvsb-app .fv-planner-compact .fv-code svg {width:11px;height:11px;padding:0}
+.fvsb-app .fv-planner-compact .fv-bill-icon {width:12px;height:15px;border-radius:3px}
+.fvsb-app .fv-planner-compact .fv-bill-icon svg {width:12px;height:12px}
+.fvsb-app .fv-planner-compact .fv-month-scroll thead button {display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:3px;line-height:1.05;padding:0}
+.fvsb-app .fv-planner-compact .fv-month-scroll thead button small:first-child {width:100%}
+.fvsb-app .fv-planner-compact .fv-month-scroll thead button b {font-size:13px}
+.fvsb-app .fv-planner-compact .fv-month-scroll .fv-change-star {top:-3px;right:-1px;font-size:13px}
+.fvsb-app .fv-planner-compact .fv-planner-key {margin:5px 0}
+.fvsb-app .fv-planner-compact .fv-invoice-key {margin-top:4px}
+.fvsb-app .fv-planner-wide .fv-upload-due {margin:4px 0;padding:2px 8px;font-size:12px}
+.fvsb-app .fv-planner-wide .fv-upload-due small {display:inline;margin-left:8px}
+.fvsb-app .fv-planner-wide .fv-upload-due button {padding:2px 6px;font-size:12px}
+.fvsb-app .fv-planner-wide .fv-actions label {display:flex;align-items:center;gap:6px}
+.fvsb-app .fv-planner-wide .fv-actions :is(input,button) {height:30px}
+@container fvsb (max-width:600px){
+ .fvsb-app .fv-planner-compact .fv-month-scroll table {--name:140px;--number:24px;--company:0px;--position:0px}
+}
