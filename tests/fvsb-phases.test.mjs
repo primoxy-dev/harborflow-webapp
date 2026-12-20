@@ -233,3 +233,21 @@ test('rolling planner joins archives, changes and new members across New Year',(
  assert.equal(plannerWindow(workbook,'2026-12','2026-12-31',true).range[0],'2026-12-01');
  assert.equal(plannerWindow(workbook,'2028-02','2026-12-31').range.length,29);
 });
+
+test('Sindhorn builds per-guest headers, stay, billing and formatting independently of other hotels',()=>{
+ const profiles={sindhorn:{to:'Desk <desk@example.org>; Sales, Guest <sales@example.org>',cc:'Admin <admin@example.org>; Team, Hotel <hotel@example.org>',booker:'IHG #DEMO',
+ guests:[{names:['Alex Demo','Demo Alex'],subjectName:'Mr. Alex Demo',roomName:'Mr. Demo Alex',display:'alex demo',email:'alex@example.org'}]},
+ billing:{company:'Demo Corp',tax:'TEST',address:'Demo Street',delivery:'Demo City'}};
+ const compose=guest=>hotelDraft({key:'sindhorn',profiles,guest,booking:{details:{checkIn:'2027-01-03',checkOut:'2027-01-04',inTime:'14:00',outTime:'08:30'}}});
+ const d=compose({name:'Demo Alex'});
+ assert.equal(d.to,profiles.sindhorn.to);
+ assert.equal(d.cc,'alex demo <alex@example.org>; '+profiles.sindhorn.cc);
+ assert.equal(d.subject,'Booking Sindhorn Midtown Hotel : FSO Suksan Salamander - Mr. Alex Demo (visa & work permit)');
+ assert.match(d.body,/Guest Name : Mr\. Demo Alex/);
+ assert.match(d.body,/03 Jan\/pm – arrival flight to be advised\nCheck out  : 04 Jan\/am/);
+ const html=formattedBody(d.body);
+ for(const part of ['<b>UNLIMITED</b>','**Please do not collect any deposit for our booking**','IHG #DEMO','background-color:#ffff00','color:#ff0000','TAX ID:  TEST'])assert.ok(html.includes(part));
+ const next=compose({name:'Other Guest',email:'other@example.org'});
+ assert.equal(next.cc,'Other Guest <other@example.org>; '+profiles.sindhorn.cc);
+ assert.doesNotMatch(JSON.stringify(next),/alex/i);
+});

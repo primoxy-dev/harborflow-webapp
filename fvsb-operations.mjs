@@ -1616,6 +1616,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const flight=flights.find(b=>b.id===(selectFlight ?? saved?.bookingId)) ||
       (selectFlight===undefined && !saved && flights.length===1?flights[0]:null);
     const kantary=monthlyTemplate||template==='hotel'&&hotelKey(flight?.vendor)==='kantary';
+    const sindhorn=hotel&&!kantary&&(hotelId||hotelKey(flight?.vendor))==='sindhorn';
     const scope={rotationId:r.id,step,template,movementId:crew?.id || '',bookingId:flight?.id || '',...(kantary?{hotelMonth}:{})};
     let draft=(!fresh&&emailEdits.get(draftKey(scope))) || (saved?.bookingId===scope.bookingId?saved:null) ||
       composeRotationEmail({mailSettings:state(),rotationId:r.id,template,rotationDate:r.date,movement:crew,person:person(crew?.personId),flight,contacts:state().contacts,
@@ -1627,16 +1628,20 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const restoreEdit=!fresh&&emailEdits.has(draftKey(scope));
     if(kantary){
       if(!restoreEdit)draft={...draft,...monthlyMail.draft};
-    }else if(hotel&&!saved&&(fresh||!emailEdits.has(draftKey(scope)))){
+    }else if(hotel&&(!saved||sindhorn)&&!restoreEdit){
       const guest=person(crew?.personId);
 
       const key=hotelId||hotelKey(flight?.vendor);
       const related=state().bookings.filter(b=>crew&&b.rotationId===r.id&&(b.movementId===crew.id||b.members?.includes(crew.id))&&['Confirmed','Completed'].includes(b.status));
       const link=(type,on)=>{const list=related.filter(b=>b.type===type&&b.date===on);return list.length===1?list[0]:null;};
       const hotelContact=state().contacts.find(c=>c.id===flight?.contactId)||state().contacts.find(c=>flight?.vendor&&c.organization===flight.vendor);
-      if(key||flight)Object.assign(draft,hotelDraft({booking:flight,guest,
-        contact:hotelContact,policy:crew?mealPolicy(state().policy,crew,guest):null,profiles:state().hotelProfiles?.[0]?.profiles,key,
-        flight:link('Flight',flight?.details?.checkOut),transfer:link('Transportation',flight?.details?.checkOut)}));
+      const profiles=sindhorn&&state().sindhornProfile||state().hotelProfiles?.[0]?.profiles;
+      if(key||flight){
+        const generated=hotelDraft({booking:flight,guest,
+        contact:hotelContact,policy:crew?mealPolicy(state().policy,crew,guest):null,profiles,key,
+        flight:link('Flight',flight?.details?.checkOut),transfer:link('Transportation',flight?.details?.checkOut)});
+        draft={...draft,...generated,...(sindhorn&&saved?.body&&saved.bookingId===scope.bookingId?{body:saved.body}:{})};
+      }
     }
     if(template==='flight-request'){
       if(fresh||(!emailEdits.has(draftKey(scope))&&saved?.bookingId!==scope.bookingId)){
@@ -1652,20 +1657,24 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         const headers=flightHeaders(state(),r.date,r.id);
         draft={...draft,...(!fresh&&emailEdits.has(draftKey(scope))?{subject:headers.subject}:headers)};
       }
-    }else if(!kantary&&!draft.isReply)draft={...draft,cc:withDefaultCc(state().defaultCc,draft.cc)};
+    }else if(!kantary&&!sindhorn&&!draft.isReply)draft={...draft,cc:withDefaultCc(state().defaultCc,draft.cc)};
     if(fresh)emailEdits.set(draftKey(scope),{...draft});
     const previous=(state().mailHistory||[]).filter(d=>draftKey(d)===draftKey(scope));
     lastSelection.set(r.id+'|'+step,scope);
     if(view!=='rotation'||rotationId!==r.id)openDay(r.date);
     if(dialog.open)dialog.close();
     Object.assign(timeline,{rotation:r.id,step:joining?notifyCrew:step,page:0,...(crew?{person:crew.id}:{})});
-    composer={...scope,draft:{...draft},flights,r,recommended,previous,changed:!!(saved&&flight&&(saved.bookingVersion||0)!==(flight.version||0))};
+    composer={...scope,sindhorn,draft:{...draft},flights,r,recommended,previous,changed:!!(saved&&flight&&(saved.bookingVersion||0)!==(flight.version||0))};
     if(kantary){
       Object.assign(composer,{hotelMonth,roomCount:monthlyMail.count,missing:monthlyMail.missing});
       if(!restoreEdit&&monthlyMail.missing&&record.grant.personal){
         composer.loadingHotel=true;
         void fillKantaryPhones(composer,hotelMonth);
       }
+    }
+    if(sindhorn&&crew&&record.grant.personal&&!restoreEdit){
+      composer.loadingGuest=true;
+      void resolveSindhornGuest(composer,person(crew.personId));
     }
     if(joining){
       composer.source=personal?.id||'';
@@ -1675,6 +1684,22 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     }
     renderBody();
     find('.fv-round-title')?.scrollIntoView({block:'nearest'});
+  }
+  async function resolveSindhornGuest(item,guest){
+    const before=item.draft.cc;
+    let email;
+    try{({email}=await api('fvsb.joining',{id:item.movementId,template:'hi-leaving'}));}catch{}
+    if(composer!==item)return;
+    item.loadingGuest=false;
+    if(email&&before===item.draft.cc){
+      const profiles=state().sindhornProfile||state().hotelProfiles?.[0]?.profiles;
+      item.draft.cc=hotelDraft({key:'sindhorn',guest:{...guest,email},profiles}).cc;
+      const cc=find('.fv-letter [name=cc]');
+      if(cc)cc.value=item.draft.cc;
+      if(emailEdits.has(draftKey(item)))emailEdits.set(draftKey(item),{...item.draft});
+    }
+    const hint=find('[data-sindhorn-status]');
+    if(hint)hint.textContent=email?"Cc จาก Crew’s details":'กรุณาตรวจสอบ Cc ของผู้เข้าพักก่อนส่ง';
   }
   async function resolveJoining(item){
     let address='',message='';
@@ -1716,6 +1741,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       ${hotel?`<div class="fv-hotel-bar"><span>${hotelLabels[hotelId]||'ใช้โรงแรมจากรายการจอง'}</span>
         <label>${state().hotelProfiles?.length?'แก้ไขข้อมูลโรงแรม':'นำเข้าผู้รับและข้อมูลออกบิล'}<input type="file" name="hotelProfiles" accept=".json"></label>
         ${button(item.editText?'ดูตัวอย่าง':'แก้ไขข้อความ','hotel-text')}</div>`:''}
+      ${item.sindhorn?'<small class="fv-hotel-bar" data-sindhorn-status>'+(item.loadingGuest?'กำลังตรวจสอบ Cc…':'กรุณาตรวจสอบ Cc ของผู้เข้าพักก่อนส่ง')+'</small>':''}
       ${item.hotelMonth?kantaryNotice(item):''}
       ${item.changed||quoteChanged(item)?chip('การจองเปลี่ยนแล้ว กรุณาทบทวนร่างเดิม','wait'):''}
       ${input('to','To',button('Contacts','contacts-picker')+button('Bcc','bcc'))}${input('cc','Cc')}${input('bcc','Bcc')}${input('subject','Subject')}
@@ -2167,6 +2193,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       return;
     }
     if(composer?.hotelMonth&&!composer.roomCount&&['review-letter','save-letter'].includes(action))return say('ไม่มีรายชื่อ HO สำหรับ Kantary ในเดือนที่เลือก',true);
+    if(composer?.loadingGuest&&['save-letter','save-template','review-letter'].includes(action))return say('กำลังตรวจสอบอีเมลผู้เข้าพัก');
     if(composer?.loadingHotel&&['save-letter','save-template','review-letter'].includes(action))return say('กำลังตรวจเบอร์โทร กรุณารอสักครู่');
     if(action==='reload')composer=null;
     if (action==='reload') {void load();return;}
@@ -2632,14 +2659,16 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         const saved=(state().mailTemplates||[]).find(t=>t.id===element.value);
         if(saved) {
           if(isHotel(item.template)&&!window.confirm('แม่แบบส่วนตัวอาจมีชื่อผู้เข้าพัก วันที่ และผู้รับเดิม กรุณาตรวจสอบก่อนใช้ ต้องการแทนที่ร่างนี้หรือไม่?')){element.value=item.source||'';return;}
-          if(isCrewManifest(item.template))Object.assign(item.draft,joiningDraft(item.r.date,person(movement(item.movementId)?.personId),saved,item.template),{to:item.draft.to});
+          if(item.sindhorn){
+            item.draft.body=saved.body;
+          }else if(isCrewManifest(item.template))Object.assign(item.draft,joiningDraft(item.r.date,person(movement(item.movementId)?.personId),saved,item.template),{to:item.draft.to});
           else Object.assign(item.draft,emailValues(saved));
           if(emailTemplates[item.template]?.role==='flight')Object.assign(item.draft,flightHeaders(state(),item.r.date,item.rotationId));
           else if(item.hotelMonth){
             Object.assign(item.draft,monthlyHotel(item.hotelMonth,{},saved.body).draft);
             if(record.grant.personal){item.loadingHotel=true;void fillKantaryPhones(item,item.hotelMonth);}
           }
-          else item.draft.cc=withDefaultCc(state().defaultCc,item.draft.cc);
+          else if(!item.sindhorn)item.draft.cc=withDefaultCc(state().defaultCc,item.draft.cc);
           item.source=saved.id;emailEdits.set(draftKey(item),{...item.draft});renderBody();
         }else{
           emailEdits.delete(draftKey(item));
