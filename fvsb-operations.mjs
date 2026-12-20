@@ -83,7 +83,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   let today=thaiDay.format(new Date());
   let trainingRequest=null;
   let record=null, loading=false, saving=false, requestId=0;
-  let fullMonth=true,widePlanner=false;
+  let widePlanner=false,resetCalendar=true;
   let view='planner', month=today.slice(0,7), chosenDay=today, week=plus(today,-((new Date(today).getUTCDay()+6)%7));
   let rotationId='', query='', statusFilter='', events=[], grants=[], historyFor='', form=null;
   const emailEdits=new Map(),lastSelection=new Map();
@@ -182,7 +182,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     composer=null;
     if(next!=='planner')widePlanner=false;
     if (view!==next) {query='';statusFilter='';}
-    if(next==='planner'&&view!=='planner'){month=today.slice(0,7);fullMonth=true;}
+    if(next==='planner'&&view!=='planner'){month=today.slice(0,7);resetCalendar=true;}
     view=next;
     requestId++;
     render();
@@ -214,7 +214,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     if (!record) return;
     if(composer&&(!editable()||view!=='rotation'||composer.rotationId!==rotationId))composer=null;
     const wide=body.querySelector('.fv-month-scroll');
-    const left=wide?.scrollLeft || 0,plannerTop=wide?.scrollTop || 0;
+    const anchor=wide&&!resetCalendar?firstCalendarDay(wide):null;
     const pages={search:worklist,mine:worklist,alerts:worklist,dashboard,planner,rotation:roundPage,people:peoplePage,services:servicesPage,documents:documentsPage,
       contacts:contactsPage,recurring:recurringPage,invoices:invoicePage,hotelInvoices:()=>serviceLedger('Hotel'),transportInvoices:()=>serviceLedger('Transportation'),finance:financePage,activity:activityPage,policy:policyPage,access:accessPage};
     const nav=find('[data-fv-nav]');
@@ -250,9 +250,9 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       rail.scrollLeft=current.offsetLeft-(rail.clientWidth-current.clientWidth)/2;
     }
     const scroller=body.querySelector('.fv-month-scroll');
-    if(scroller&&wide?.dataset.start===scroller.dataset.start){scroller.scrollLeft=left;scroller.scrollTop=plannerTop;}
+
     plannerObserver.disconnect();
-    if(view==='planner'&&scroller){plannerObserver.observe(scroller);resizePlanner();}
+    if(view==='planner'&&scroller){scroller.dataset.anchor=anchor||today;resetCalendar=false;plannerObserver.observe(scroller);resizePlanner();}
     if(view==='planner'||view==='alerts')refreshPlannerDay();
   }
   function dashboard() {
@@ -352,7 +352,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const on=thaiDay.format(new Date());
     if(on!==today){
       if(month===today.slice(0,7))month=on.slice(0,7);
-      today=on;
+      today=on;resetCalendar=true;
       if(record&&['planner','alerts'].includes(view)){renderBody();return;}
     }
     const table=body.querySelector('.fv-month-scroll table');
@@ -415,6 +415,13 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     }).join('');
     mailDialog('Invoice · '+person(m.personId).name,'<b>'+esc(r.date)+' · '+(m.direction===state().policy.hoDirection?'HO':'HI')+'</b>'+content);
   }
+  function plannerEdge(grid){
+    return Math.max(...Array.from(grid.querySelectorAll('thead th:not([data-planner-day])'),th=>th.getBoundingClientRect().right));
+  }
+  function firstCalendarDay(grid){
+    const edge=plannerEdge(grid);
+    return Array.from(grid.querySelectorAll('thead [data-planner-day]')).find(th=>th.getBoundingClientRect().right>edge+2)?.dataset.plannerDay;
+  }
   function resizePlanner(){
     const grid=find('.fv-planner .fv-month-scroll');
     if(!grid||!grid.clientWidth)return;
@@ -422,21 +429,30 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const width=grid.clientWidth;
     if(grid.closest('.fv-planner-month')){
       const dates=table.querySelectorAll('thead [data-planner-day]').length;
-      const travel=table.querySelectorAll('thead .fv-travel').length;
+      const anchor=grid.dataset.anchor||firstCalendarDay(grid);
+      delete grid.dataset.anchor;
 
-      const space=window.innerHeight-grid.getBoundingClientRect().top-12;
+      const space=window.innerHeight-grid.getBoundingClientRect().top-28;
       const rows=table.rows.length-1;
       const inline=space<rows*39+54;
       grid.classList.toggle('fv-inline-month',inline);
-      const minWidth=442+dates*(inline?24:27)+travel*(inline&&showPlannerInvoices&&canFinance()?46:25);
+      const minWidth=456+dates*(showPlannerInvoices&&canFinance()?92:76);
       table.style.minWidth=minWidth+'px';
-      const scale=Math.max(.60,Math.min(1,width/minWidth,space/(40+rows*(inline?16:39))));
+      const scale=Math.max(.60,Math.min(1,space/(40+rows*(inline?16:39))));
       table.style.zoom=scale;
       const height=Math.floor((space/scale-46)/Math.max(rows,1));
       table.style.setProperty('--month-row',Math.max(inline?15:37,Math.min(inline?36:43,height))+'px');
       // Account for wrapped positions and browser rounding at fractional zoom.
-      const actual=table.getBoundingClientRect().height;
-      if(actual>space&&space>0)table.style.zoom=Math.max(.60,scale*(space-3)/actual);
+      for(let pass=0;pass<3&&space>0;pass++){
+        const actual=table.getBoundingClientRect().height;
+        if(actual<=space||Number(table.style.zoom)<=.60)break;
+        table.style.zoom=Math.max(.60,Number(table.style.zoom)*(space-4)/actual);
+      }
+      const target=table.querySelector('thead [data-planner-day="'+anchor+'"]');
+      if(target){
+        const edge=plannerEdge(grid);
+        grid.scrollLeft+=target.getBoundingClientRect().left-edge;
+      }
       return;
     }
     const zoom=Math.min(1,Math.max(.70,width/(showPlannerInvoices&&canFinance()?1840:1300)));
@@ -455,7 +471,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   function planner() {
     const workbook=state().schedule;
     if (!workbook) return '<section class="panel">'+heading('Monthly crew planner')+uploadReminder()+'<p>Import the <b>MEDCO &amp; FVSB</b> sheet to create rotations and link movements.</p></section>';
-    const {range,people,changes,missing,rolling}=plannerWindow(workbook,month,today,fullMonth);
+    const {range,people,changes,missing,rolling}=plannerWindow(workbook,month,today,true,true);
     const days=new Set(range);
     const archived=workbook.archivedMonths?.[month];
     const schedule=archived||workbook;
@@ -517,7 +533,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const period=showDate(range[0])+(range[0].slice(0,4)!==range.at(-1).slice(0,4)?' '+range[0].slice(0,4):'')+' – '+showDate(range.at(-1))+' '+range.at(-1).slice(0,4);
     return `<section class="panel fv-planner ${rolling?'fv-planner-compact':'fv-planner-month'} ${widePlanner?'fv-planner-wide':''} ${bills?'fv-with-bills':''}">
       <div class="fv-bar"><div><h2>Monthly crew planner</h2><small>${period} · ${range.length} วัน · ${slots.reduce((n,slot)=>n+slot.people.length,0)} คน</small></div>
-      <div class="fv-actions">${filter('Find name or position')}${chooseMonth()}${button(rolling?'ดูเต็มเดือน':'วันนี้ · 20 วัน','planner-range')}${button(widePlanner?'ย่อหน้าจอ':'เต็มจอ','planner-wide')}</div></div>${uploadReminder()}
+      <div class="fv-actions">${filter('Find name or position')}${chooseMonth()}${button('วันนี้','planner-range')}<button type="button" data-fv="planner-back" title="ย้อน 7 วัน" aria-label="ย้อน 7 วัน">‹</button><button type="button" data-fv="planner-forward" title="ถัดไป 7 วัน" aria-label="ถัดไป 7 วัน">›</button>${button(widePlanner?'ย่อหน้าจอ':'เต็มจอ','planner-wide')}</div></div>${uploadReminder()}
       ${canFinance()?`<div class="fv-invoice-key"><label><input type="checkbox" name="plannerInvoices" ${bills?'checked':''}> Invoice</label>
       ${bills?'<span>เที่ยวบิน · โรงแรม · รถรับส่ง</span>'+Object.entries(billLabels).map(([key,name])=>'<span data-bill="'+key+'">'+name+'</span>').join(''):''}</div>`:''}
       <div class="fv-planner-key">
@@ -2391,7 +2407,14 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       case 'limits':showForm('limits');break;
       case 'approve':void command('approve',{id});break;
       case 'planner-wide':widePlanner=!widePlanner;renderBody();break;
-      case 'planner-range':fullMonth=!fullMonth&&today.startsWith(month);month=today.slice(0,7);renderBody();break;
+      case 'planner-back':
+      case 'planner-forward':{
+        const grid=find('.fv-month-scroll');
+        const day=grid?.querySelector('thead [data-planner-day]');
+        if(day)grid.scrollLeft+=(action==='planner-back'?-7:7)*day.getBoundingClientRect().width;
+        break;
+      }
+      case 'planner-range':resetCalendar=true;month=today.slice(0,7);renderBody();break;
       case 'rooming':roomingList(id);break;
       case 'view': historyFor='';go(id);break;
       case 'week':week=plus(week,7*Number(id));renderBody();break;
@@ -2625,10 +2648,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       return;
     }
     if(element.name==='plannerInvoices'&&canFinance()){
-      const grid=find('.fv-month-scroll'),fraction=grid?grid.scrollLeft/grid.scrollWidth:0;
       showPlannerInvoices=element.checked;renderBody();
-      const updated=find('.fv-month-scroll');
-      if(updated)updated.scrollLeft=fraction*updated.scrollWidth;
       find('[name=plannerInvoices]')?.focus({preventScroll:true});
       return;
     }
@@ -2732,7 +2752,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       element.value='';
       if(files.length)await previewWorkbook(files);
     } else if (element.name==='fv-month' && /^20\d{2}-(0[1-9]|1[0-2])$/.test(element.value)) {
-      month=element.value;fullMonth=true;renderBody();
+      month=element.value;resetCalendar=true;renderBody();
     } else if (element.name==='fv-rotation') {
       composer=null;rotationId=element.value;chosenDay=rotation()?.date||chosenDay;month=chosenDay.slice(0,7);render();
     } else if (element.name==='fv-filter') {
