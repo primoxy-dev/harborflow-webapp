@@ -276,3 +276,15 @@ test('Park Nine HI uses hotel contacts first, day-use shuttle, flight and indepe
  assert.match(second.body,/airport on 22 Dec at 1930 hrs/);
  assert.doesNotMatch(JSON.stringify(second),/alex/i);
 });
+
+test('Western HI uses the selected guest before admin and includes timed breakfast transfer',()=>{
+  const profiles={western:{to:'desk@example.org',cc:'manager@example.org; admin@example.org',guests:[{names:['Example Guest'],display:'Alias',email:'first@example.org',roomName:'Mr. Example Guest'}]}};
+  const draft=guest=>hotelDraft({key:'western',profiles,guest,booking:{details:{checkIn:'2026-12-15',checkOut:'2026-12-16',inTime:'14:00',outTime:'05:00'}},flight:{details:{flightNo:'FD3148'},time:'07:25'},transfer:{time:'05:00'}});
+  const d=draft({name:'Example Guest'});
+  assert.equal(d.cc,'manager@example.org; Alias <first@example.org>; admin@example.org');
+  assert.equal(d.subject,"Room booking at Best Western hotel for FVSB's crews on 15 - 16 Dec'26");
+  assert.ok(d.body.includes('15 Dec/pm')&&d.body.includes('16 Dec/am - Departure flight : FD3148 @ 0725 hrs.'));
+  assert.ok(d.body.includes('on 16 Dec at 0500 hrs.')&&d.body.includes('THB 1,000.- /Day/Pax only'));
+  assert.ok(formattedBody(d.body).includes('font-weight:bold;">**Requirement'));
+  assert.equal(draft({name:'Second Guest',email:'next@example.org'}).cc,'manager@example.org; next@example.org; admin@example.org');
+});
