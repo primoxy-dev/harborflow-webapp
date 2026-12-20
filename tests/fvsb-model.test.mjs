@@ -359,3 +359,41 @@ test('saving an imported ticket links the booking and personal file to the same 
  assert.equal(file.file,true);
  assert.equal(file.personId,personId);
 });
+
+test('hotel and transport invoices follow individual rows and preserve the provider',()=>{
+ const w=workspace(),rotationId=w.round();
+ const movementId=w.save('movement',{rotationId,personId:w.person('Demo Passenger'),direction:'Inbound',services:['Hotel','Transportation']});
+ const add=(type,details)=>w.save('booking',{rotationId,movementId,type,details,date:travel,status:'Planned'});
+ const hotel=add('Hotel',{checkIn:travel,checkOut:'2026-12-16'});
+ const ride=add('Transportation',{provider:'Sub',pickup:'DMK',destination:'Hotel'});
+ assert.equal(w.state.bookings.find(b=>b.id===ride).details.provider,'Sub');
+ assert.throws(()=>add('Transportation',{provider:'Other'}));
+ const invoice={rotationId,bookingId:hotel,serviceInvoice:true,documentDate:travel,reference:'H-100',currency:'THB',amount:12500,status:'Pending',vendor:'Demo'};
+ const id=w.save('financial',invoice);
+ assert.throws(()=>w.save('financial',{...invoice,id,bookingId:ride}));
+ assert.throws(()=>w.save('financial',{...invoice,id,documentDate:''}));
+ w.save('financial',{...invoice,bookingId:ride,reference:'T-200'});
+ assert.equal(w.state.financial.length,2);
+ assert.equal(w.state.financial[0].documentDate,travel);
+});
+test('manual hotel mail checkbox is counted once for a rotation without detailed steps',()=>{
+ const w=workspace(),rotationId=w.round();
+ const movementId=w.save('movement',{rotationId,personId:w.person('Example Guest'),direction:'Outbound',services:['Hotel','Transportation']});
+ const input={rotationId,movementId,serviceCheck:'HotelMail',title:'Send hotel email',status:'Completed',priority:'Normal'};
+ w.save('task',input);
+ assert.throws(()=>w.save('task',input));
+ const s=individualServices(w.state,{m:w.state.movements[0]},t=>t.status==='Completed')[1];
+ assert.equal(s.total,3);
+ assert.equal(s.complete,1);
+});
+
+test('service invoice tax is included in the ledger total and cannot exceed it',()=>{
+ const w=workspace(),rotationId=w.round();
+ const movementId=w.save('movement',{rotationId,personId:w.person('Example Guest'),direction:'Inbound',services:['Hotel']});
+ const bookingId=w.save('booking',{rotationId,movementId,type:'Hotel',date:travel,status:'Planned'});
+ const row={rotationId,bookingId,vendor:'Demo',serviceInvoice:true,documentDate:travel,reference:'HT-2',status:'Pending',amount:40000,serviceTaxes:1450};
+ const id=w.save('financial',row);
+ assert.equal(w.state.financial[0].amount-w.state.financial[0].serviceTaxes,38550);
+ for(const serviceTaxes of [-1,40001,1.2])assert.throws(()=>w.save('financial',{...row,id,serviceTaxes}));
+ assert.throws(()=>w.save('financial',{...row,id,serviceInvoice:false,amount:30000}));
+});
