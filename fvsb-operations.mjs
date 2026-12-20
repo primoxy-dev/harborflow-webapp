@@ -1,5 +1,5 @@
 import {plannerUploadDue,candidates,rosterDiff,plannerNumbers,ordinal} from './lib/fvsb-planning.mjs';
-import {kantaryRows,hotelDraft,formattedBody,isHotel,hotelKey,hotelLabels} from './lib/fvsb-hotel.mjs';
+import {kantaryMonths,kantaryRows,hotelDraft,formattedBody,isHotel,hotelKey,hotelLabels} from './lib/fvsb-hotel.mjs';
 import {applyFvsb,mealPolicy,invoiceBookingTypes} from './lib/fvsb-model.mjs';
 import {flightOptionsFromText,flightOptionText,flightWindow} from './lib/fvsb-service-flow.mjs';
 import {parseFlightLine,checkProgress,individualServices,airportLeg,routeDiffers,routeText,passengerTicket} from './lib/fvsb-service-flow.mjs';
@@ -153,7 +153,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
             if(Number.isInteger(pos.step)&&pos.step>=0&&pos.step<=notifyCrew)
               Object.assign(timeline,{rotation:round.id,step:pos.step,person:selected?.id||'',service:serviceTypes.includes(pos.service)?pos.service:'',filter:'all'});
             const saved=editable()&&rotationDrafts(round).find(d=>d.id===pos.draftId);
-            if(saved)openEmail(round,saved.step,saved.template,saved.movementId,saved.bookingId);
+            if(saved)openEmail(round,saved.step,saved.template,saved.movementId,saved.bookingId,false,saved.hotelMonth||round.date.slice(0,7));
           }
         }
       }
@@ -1450,7 +1450,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   const checklistEntry=(task={})=>`<div class="fv-check-entry">
     <label>รายการ<input name="checklist-title" data-task-id="${esc(task.id)}" value="${esc(task.title)}" maxlength="120" required></label>
     ${button('ลบ','remove-check-entry')}</div>`;
-  const draftKey=item=>[item.rotationId,item.step,item.template,item.movementId,item.bookingId].join('|');
+  const draftKey=item=>[item.rotationId,item.step,item.template,item.movementId,item.bookingId,item.hotelMonth||(item.template==='hotel-kantary'?state().rotations.find(r=>r.id===item.rotationId)?.date.slice(0,7):'')].join('|');
   const emailValues=values=>Object.fromEntries(['to','cc','bcc','subject','body'].map(key=>[key,String(values[key] || '')]));
   function manifestFor(id){
     const direction=movement(id)?.direction;
@@ -1521,12 +1521,14 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   function kantaryNotice(item){
     const start=item.hotelMonth+'-01';
     const schedule=state().schedule?.archivedMonths?.[item.hotelMonth]||state().schedule;
-    const note=!item.draft.to||!item.draft.cc?'ยังไม่ได้ตั้งค่าผู้รับ Kantary':item.loadingHotel?'กำลังตรวจเบอร์โทร…':item.missing?'ขาดเบอร์โทร '+item.missing+' ราย':'';
-    return '<div class="fv-hotel-bar"><span title="'+esc(schedule?.source||'')+'">HO '+item.roomCount+' ราย · Planner '+esc(schedule?.revision||'')+
+    const {options}=kantaryMonths(state().schedule,item.r.date,today,item.hotelMonth);
+    const picker=select('kantaryMonth','เดือนที่จอง',options,item.hotelMonth);
+    const note=!item.roomCount?'ไม่มีรายชื่อ HO สำหรับ Kantary เดือนนี้':!item.draft.to||!item.draft.cc?'ยังไม่ได้ตั้งค่าผู้รับ Kantary':item.loadingHotel?'กำลังตรวจเบอร์โทร…':item.missing?'ขาดเบอร์โทร '+item.missing+' ราย':'';
+    return '<div class="fv-hotel-bar fv-kantary-month">'+picker+'<span title="'+esc(schedule?.source||'')+'">HO '+item.roomCount+' ราย · Planner '+esc(schedule?.revision||'')+
       ' · ส่ง '+showDate(plus(start,-7))+' – '+showDate(plus(start,-1))+(note?' · '+note:'')+'</span>'+
       button('ดึงรายชื่อล่าสุด','kantary-refresh')+'</div>';
   }
-  function openEmail(r,step,template,movementId='',selectFlight,fresh=false) {
+  function openEmail(r,step,template,movementId='',selectFlight,fresh=false,requestedMonth) {
     if (!editable() || !emailTemplatesByStep[step]) return;
     const flightMail=id=>emailTemplates[id]?.role==='flight';
     const recommended=emailTemplatesByStep[step].filter(id=>{
@@ -1542,20 +1544,22 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const hotelId=template.startsWith('hotel-')?template.slice(6):'';
     const matches=m=>joining?m.direction===manifestDirection(state().policy,template):hotelId==='kantary'?m.direction===state().policy.hoDirection&&person(m.personId)?.classification==='Crew':!hotelId||m.direction===state().policy.hiDirection;
     const crew=available.find(m=>m.id===movementId&&matches(m));
-    const drafts=(state().emailDrafts || []).filter(d=>d.rotationId===r.id && d.step===step && d.template===template);
+    const monthlyTemplate=hotelId==='kantary'||template==='hotel'&&person(crew?.personId)?.classification==='Crew'&&crew?.direction===state().policy.hoDirection;
+    const hotelMonth=hotel?kantaryMonths(state().schedule,r.date,today,requestedMonth).selected:'';
+    const drafts=(state().emailDrafts || []).filter(d=>d.rotationId===r.id && d.step===step && d.template===template&&
+      (!monthlyTemplate&&!d.hotelMonth||(d.hotelMonth||r.date.slice(0,7))===hotelMonth));
     const saved=!fresh&&drafts.find(d=>(!d.isReply||selectFlight!==undefined)&&d.movementId===(crew?.id || '')&&(selectFlight===undefined||d.bookingId===selectFlight));
-    const flights=joining||['transportation','vessel-brief','followup'].includes(template)&&!selectFlight?[]:state().bookings.filter(b=>b.rotationId===r.id && (b.movementId===(crew?.id || '')||b.members?.includes(crew?.id)) && b.type===(hotel?'Hotel':'Flight') && b.status!=='Cancelled'&&(!hotelId||hotelKey(b.vendor)===hotelId));
+    const flights=joining||(monthlyTemplate&&!r.date.startsWith(hotelMonth))||['transportation','vessel-brief','followup'].includes(template)&&!selectFlight?[]:state().bookings.filter(b=>b.rotationId===r.id && (b.movementId===(crew?.id || '')||b.members?.includes(crew?.id)) && b.type===(hotel?'Hotel':'Flight') && b.status!=='Cancelled'&&(!hotelId||hotelKey(b.vendor)===hotelId));
     const flight=flights.find(b=>b.id===(selectFlight ?? saved?.bookingId)) ||
       (selectFlight===undefined && !saved && flights.length===1?flights[0]:null);
-    const scope={rotationId:r.id,step,template,movementId:crew?.id || '',bookingId:flight?.id || ''};
+    const kantary=monthlyTemplate||template==='hotel'&&hotelKey(flight?.vendor)==='kantary';
+    const scope={rotationId:r.id,step,template,movementId:crew?.id || '',bookingId:flight?.id || '',...(kantary?{hotelMonth}:{})};
     let draft=(!fresh&&emailEdits.get(draftKey(scope))) || (saved?.bookingId===scope.bookingId?saved:null) ||
       composeRotationEmail({mailSettings:state(),rotationId:r.id,template,rotationDate:r.date,movement:crew,person:person(crew?.personId),flight,contacts:state().contacts,
         roster:template==='vessel-brief'||template==='rotation-plan'?available.map(m=>({name:person(m.personId)?.name,position:person(m.personId)?.position,direction:m.direction,
           flights:state().bookings.filter(b=>(b.movementId===m.id||b.members?.includes(m.id)) && b.type==='Flight' && ['Confirmed','Completed'].includes(b.status))})):[]});
     const personal=joining&&!fresh&&(state().mailTemplates||[]).find(t=>t.template===template);
     if(joining&&!saved&&(fresh||!emailEdits.has(draftKey(scope))))draft=joiningDraft(r.date,person(crew?.personId),personal||{},template);
-    const kantary=hotel&&(hotelId==='kantary'||!hotelId&&(person(crew?.personId)?.classification==='Crew'&&crew?.direction===state().policy.hoDirection||hotelKey(flight?.vendor)==='kantary'));
-    const hotelMonth=r.date.slice(0,7);
     const monthlyMail=kantary?monthlyHotel(hotelMonth,{},saved?.body):null;
     const restoreEdit=!fresh&&emailEdits.has(draftKey(scope));
     if(kantary){
@@ -2099,6 +2103,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       say('กรุณาตรวจสอบเที่ยวบินแล้วกดอัปเดตรายชื่อในอีเมล',true);
       return;
     }
+    if(composer?.hotelMonth&&!composer.roomCount&&['review-letter','save-letter'].includes(action))return say('ไม่มีรายชื่อ HO สำหรับ Kantary ในเดือนที่เลือก',true);
     if(composer?.loadingHotel&&['save-letter','save-template','review-letter'].includes(action))return say('กำลังตรวจเบอร์โทร กรุณารอสักครู่');
     if(action==='reload')composer=null;
     if (action==='reload') {void load();return;}
@@ -2159,7 +2164,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       case 'crew-filter':timeline.showPeople=true;timeline.filter=id;renderBody();break;
       case 'mail-reminder':{
         const d=state().emailDrafts.find(d=>d.id===id);
-        if(d)openEmail(state().rotations.find(r=>r.id===d.rotationId),d.step,d.template,d.movementId,d.bookingId);
+        if(d)openEmail(state().rotations.find(r=>r.id===d.rotationId),d.step,d.template,d.movementId,d.bookingId,false,d.hotelMonth||state().rotations.find(r=>r.id===d.rotationId)?.date.slice(0,7));
         break;
       }
       case 'compose-step': {
@@ -2169,7 +2174,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         const recent=lastSelection.get(r.id+'|'+step);
         const latest=recent&&(!recent.movementId||movement(recent.movementId)?.active)?recent:lastDraft(r,step);
         if (target.dataset.mid || target.dataset.template) openEmail(r,step,target.dataset.template,target.dataset.mid);
-        else openEmail(r,step,latest?.template,latest?.movementId,latest?.bookingId);
+        else openEmail(r,step,latest?.template,latest?.movementId,latest?.bookingId,false,latest?.hotelMonth);
         break;
       }
       case 'drafts':{
@@ -2178,7 +2183,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       }
       case 'open-letter':{
         const d=rotationDrafts(rotation()).find(x=>x.id===id);
-        if(d)openEmail(rotation(),d.step,d.template,d.movementId,d.bookingId);break;
+        if(d)openEmail(rotation(),d.step,d.template,d.movementId,d.bookingId,false,d.hotelMonth||state().rotations.find(r=>r.id===d.rotationId)?.date.slice(0,7));break;
       }
       case 'bcc':find('.fv-bcc').hidden=false;find('.fv-bcc input').focus();break;
       case 'contacts-picker':{
@@ -2197,7 +2202,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       case 'remove-file':delete mailFiles.get(draftKey(composer))[id];renderBody();break;
       case 'kantary-refresh':
         if(composer?.hotelMonth&&(!emailEdits.has(draftKey(composer))||window.confirm('สร้างอีเมลใหม่จาก Planner และแทนที่ข้อความที่แก้ไขไว้หรือไม่?')))
-          openEmail(rotation(),composer.step,composer.template,composer.movementId,composer.bookingId,true);
+          openEmail(rotation(),composer.step,composer.template,composer.movementId,composer.bookingId,true,composer.hotelMonth);
         break;
       case 'hotel-text':composer.editText=!composer.editText;renderBody();break;
       case 'format':{
@@ -2214,7 +2219,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         if(!composer||!editable())break;
         const {rotationId,step,template,movementId,bookingId,draft}=composer;
         if(isCrewManifest(template)&&!draft.to){say(composer.lookup||'ตรวจสอบผู้รับ',true);break;}
-        const input={rotationId,step,template,movementId,bookingId,...emailValues(draft),quoteRows:draft.quoteRows,mailStatus:draft.mailStatus==='Sent'?'Draft':draft.mailStatus,followUp:draft.followUp,sent:draft.sent===true};
+        const input={rotationId,step,template,movementId,bookingId,hotelMonth:composer.hotelMonth,...emailValues(draft),quoteRows:draft.quoteRows,mailStatus:draft.mailStatus==='Sent'?'Draft':draft.mailStatus,followUp:draft.followUp,sent:draft.sent===true};
         if(action==='save-template'&&(state().mailTemplates||[]).some(t=>t.template===template)&&!window.confirm('แทนที่แม่แบบส่วนตัวของอีเมลประเภทนี้หรือไม่?'))break;
         target.disabled=true;
         void command(action==='save-template'?'mail-template':'email-draft',input).then(ok=>{
@@ -2512,6 +2517,11 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     if(element.closest('.fv-letter')&&composer) {
       const item=composer;
       const data=Object.fromEntries(new FormData(element.form));
+      if(element.name==='kantaryMonth'&&item.hotelMonth){
+        openEmail(item.r,item.step,item.template,item.movementId,undefined,false,element.value);
+        find('[name=kantaryMonth]')?.focus();
+        return;
+      }
       if(element.name==='joiningCc'){
         const file=element.files[0];
         if(!file)return;
@@ -2535,14 +2545,14 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
           if((state().hotelProfiles?.length||emailEdits.has(draftKey(item)))&&!window.confirm('แทนที่ข้อมูลโรงแรมส่วนตัวและสร้างข้อความใหม่สำหรับร่างนี้หรือไม่?'))return;
           if(await command('hotel-profiles',{profiles})){
             emailEdits.delete(draftKey(item));
-            openEmail(rotation(),item.step,item.template,item.movementId,item.bookingId,true);
+            openEmail(rotation(),item.step,item.template,item.movementId,item.bookingId,true,item.hotelMonth);
           }
         }catch{say('ตรวจสอบไฟล์ข้อมูลโรงแรม JSON',true);}
         return;
       }
       if(['emailTemplate','emailMovement','emailBooking'].includes(element.name)){
         const manifest=element.name==='emailMovement'&&isCrewManifest(item.template)&&manifestFor(data.emailMovement);
-        openEmail(item.r,item.step,manifest||data.emailTemplate,data.emailMovement,element.name==='emailBooking'?data.emailBooking:undefined);
+        openEmail(item.r,item.step,manifest||data.emailTemplate,data.emailMovement,element.name==='emailBooking'?data.emailBooking:undefined,false,item.hotelMonth);
         find('[name="'+element.name+'"]')?.focus();
       }else if(element.name==='source'){
         const saved=(state().mailTemplates||[]).find(t=>t.id===element.value);
@@ -2552,14 +2562,14 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
           else Object.assign(item.draft,emailValues(saved));
           if(emailTemplates[item.template]?.role==='flight')Object.assign(item.draft,flightHeaders(state(),item.r.date,item.rotationId));
           else if(item.hotelMonth){
-            const {to,cc,subject}=monthlyHotel(item.hotelMonth).draft;
-            Object.assign(item.draft,{to,cc,subject});
+            Object.assign(item.draft,monthlyHotel(item.hotelMonth,{},saved.body).draft);
+            if(record.grant.personal){item.loadingHotel=true;void fillKantaryPhones(item,item.hotelMonth);}
           }
           else item.draft.cc=withDefaultCc(state().defaultCc,item.draft.cc);
           item.source=saved.id;emailEdits.set(draftKey(item),{...item.draft});renderBody();
         }else{
           emailEdits.delete(draftKey(item));
-          openEmail(item.r,item.step,item.template,item.movementId,item.bookingId,true);
+          openEmail(item.r,item.step,item.template,item.movementId,item.bookingId,true,item.hotelMonth);
         }
       }else if(element.type==='file'){
         const key=draftKey(item),files=mailFiles.get(key)||{};
