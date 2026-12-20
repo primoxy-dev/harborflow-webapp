@@ -251,3 +251,28 @@ test('Sindhorn builds per-guest headers, stay, billing and formatting independen
  assert.equal(next.cc,'Other Guest <other@example.org>; '+profiles.sindhorn.cc);
  assert.doesNotMatch(JSON.stringify(next),/alex/i);
 });
+
+test('Park Nine HI uses hotel contacts first, day-use shuttle, flight and independent billing text',async()=>{
+ const {exportRotationEmail}=await import('../lib/fvsb-mail.mjs');
+ const profiles={park:{to:'desk@example.org',cc:'sales@example.org; admin@example.org; manager@example.org; Team <team@example.org>',
+   guests:[{names:['Demo Alex','Alex Demo'],roomName:'Mr. Alex Demo',display:"'alex demo'",email:'alex@example.org'}]},
+   billing:{company:'Demo HQ',tax:'DEMO',address:'Suite 1,\nDemo Road',delivery:'Demo office'}};
+ const args={key:'park',profiles,guest:{name:'Demo Alex'},booking:{details:{checkIn:'2026-12-22',checkOut:'2026-12-22',inTime:'13:00',outTime:'20:00',dayUse:true}},
+   flight:{details:{flightNo:'XX733'},time:'23:40'}};
+ const d=hotelDraft(args);
+ assert.equal(d.to,profiles.park.to);
+ assert.equal(d.cc,profiles.park.cc+"; 'alex demo' <alex@example.org>");
+ assert.equal(d.subject,'Gulf Agency Company (Thailand) Ltd. / Room booking at The Park Nine Hotel');
+ assert.match(d.body,/Guest Name : Mr. Alex Demo/);
+ assert.match(d.body,/22 Dec\/1300 hrs\.\nCheck out  : 22 Dec\/2000 hrs\. – departure flight : XX733@2340 hrs\./);
+ assert.match(d.body,/Suvarnabhumi airport on 22 Dec at 2000 hrs\./);
+ assert.doesNotMatch(d.body,/laundry|\[/);
+ const html=formattedBody(d.body);
+ assert.equal(html.match(/background-color:#ffff00/g).length,4);
+ assert.match(html,/color:#ff0000;background-color:#ffff00;font-weight:bold;">Please reserve/);
+ assert.match(html,/<b>UNLIMITED<\/b>/);
+ assert.match(await exportRotationEmail('hotel-park',d,{}),/Team" <team@example.org>/);
+ const second=hotelDraft({...args,guest:{name:'Another Guest',email:'other@example.org'},transfer:{time:'19:30'}});
+ assert.match(second.body,/airport on 22 Dec at 1930 hrs/);
+ assert.doesNotMatch(JSON.stringify(second),/alex/i);
+});
