@@ -1520,7 +1520,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       (selectFlight===undefined && !saved && flights.length===1?flights[0]:null);
     const scope={rotationId:r.id,step,template,movementId:crew?.id || '',bookingId:flight?.id || ''};
     let draft=(!fresh&&emailEdits.get(draftKey(scope))) || (saved?.bookingId===scope.bookingId?saved:null) ||
-      composeRotationEmail({mailSettings:state(),template,rotationDate:r.date,movement:crew,person:person(crew?.personId),flight,contacts:state().contacts,
+      composeRotationEmail({mailSettings:state(),rotationId:r.id,template,rotationDate:r.date,movement:crew,person:person(crew?.personId),flight,contacts:state().contacts,
         roster:template==='vessel-brief'||template==='rotation-plan'?available.map(m=>({name:person(m.personId)?.name,position:person(m.personId)?.position,direction:m.direction,
           flights:state().bookings.filter(b=>(b.movementId===m.id||b.members?.includes(m.id)) && b.type==='Flight' && ['Confirmed','Completed'].includes(b.status))})):[]});
     const personal=joining&&!fresh&&(state().mailTemplates||[]).find(t=>t.template===template);
@@ -1546,7 +1546,10 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       }
     }
     if(emailTemplates[template]?.role==='flight'){
-      if(!draft.isReply&&(fresh||!emailEdits.has(draftKey(scope))))draft={...draft,...flightHeaders(state())};
+      if(!draft.isReply){
+        const headers=flightHeaders(state(),r.date,r.id);
+        draft={...draft,...(!fresh&&emailEdits.has(draftKey(scope))?{subject:headers.subject}:headers)};
+      }
     }else if(!draft.isReply)draft={...draft,cc:withDefaultCc(state().defaultCc,draft.cc)};
     if(fresh)emailEdits.set(draftKey(scope),{...draft});
     const previous=(state().mailHistory||[]).filter(d=>draftKey(d)===draftKey(scope));
@@ -2499,7 +2502,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
           if(isHotel(item.template)&&!window.confirm('แม่แบบส่วนตัวอาจมีชื่อผู้เข้าพัก วันที่ และผู้รับเดิม กรุณาตรวจสอบก่อนใช้ ต้องการแทนที่ร่างนี้หรือไม่?')){element.value=item.source||'';return;}
           if(isCrewManifest(item.template))Object.assign(item.draft,joiningDraft(item.r.date,person(movement(item.movementId)?.personId),saved,item.template),{to:item.draft.to});
           else Object.assign(item.draft,emailValues(saved));
-          if(emailTemplates[item.template]?.role==='flight')Object.assign(item.draft,flightHeaders(state()));
+          if(emailTemplates[item.template]?.role==='flight')Object.assign(item.draft,flightHeaders(state(),item.r.date,item.rotationId));
           else item.draft.cc=withDefaultCc(state().defaultCc,item.draft.cc);
           item.source=saved.id;emailEdits.set(draftKey(item),{...item.draft});renderBody();
         }else{
