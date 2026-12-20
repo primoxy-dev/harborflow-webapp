@@ -611,3 +611,31 @@
 .fvsb-app .fp-quota b,.fvsb-app .fp-note{color:#00796f}
 .fvsb-app .fp-note{font-size:12px;padding:4px 8px 8px 27px;background:#edf9f6}
 .fvsb-app .fp-note strong{display:block;color:#924707;background:#fff2d6;padding:6px;border-radius:5px}
+
+/* Flight Booking only */
+.fvsb-app .ft-panel.ft-compact{padding:10px 14px;font-size:13px;container-type:inline-size}
+.fvsb-app .ft-compact .ft-check{min-height:30px;margin:1px 0;gap:9px}
+.fvsb-app .ft-compact .ft-check input[type=checkbox]{width:17px;height:17px}
+.fvsb-app .ft-compact .ft-route{padding:6px 10px;gap:4px;border-radius:7px}
+.fvsb-app .ft-compact .ft-arrival{display:flex;align-items:center;flex-wrap:wrap;gap:2px 20px;margin-bottom:5px}
+.fvsb-app .ft-compact .ft-arrival label{font-size:13px}
+.fvsb-app .ft-compact .ft-meet{display:flex;align-items:center;gap:8px}
+.fvsb-app .ft-compact .ft-meet select{width:auto;margin:0;padding:4px 8px;min-height:30px}
+.fvsb-app .ft-compact .ft-arrival label:has(textarea){flex-basis:100%}
+.fvsb-app .ft-compact .ft-inset{margin:3px 0 5px 26px}
+.fvsb-app .ft-compact [data-fv-airport]>div{display:flex;align-items:center;gap:3px 14px;flex-wrap:wrap}
+.fvsb-app .ft-compact .ft-path{font-size:13px;margin:0;gap:5px}
+.fvsb-app .ft-compact .ft-path b{font-size:14px}
+.fvsb-app .ft-compact .fp-options{padding:6px 10px}
+.fvsb-app .ft-compact .ft-upload{margin:2px 0 5px 26px;padding:7px 10px;gap:4px 9px}
+.fvsb-app .ft-compact .ft-upload small{flex-basis:auto;margin-left:auto}
+.fvsb-app .ft-compact .ft-source{margin:6px 0 4px}
+.fvsb-app .ft-compact .ft-source button{min-height:29px;padding:3px 9px}
+.fvsb-app .ft-compact :is(.ft-banner,.ft-times,.ft-refs){padding:6px 11px}
+.fvsb-app .ft-compact .ft-times b{display:inline-block;margin:0 0 0 7px;font-size:17px}
+.fvsb-app .ft-compact .ft-card small{display:block;padding:4px 11px;background:#fff6e3;color:#804909;font-size:12px}
+.fvsb-app .ft-compact .fv-actions{margin-top:9px}
+@container (max-width:480px){
+ .fvsb-app .ft-compact :is(.ft-upload,.ft-inset,.ft-upload small){margin-left:0}
+ .fvsb-app .ft-compact .ft-times b{display:block;margin:0}
+}
