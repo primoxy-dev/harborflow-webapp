@@ -140,8 +140,8 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       if(resume&&!on){
         const pos=resume;
         resume=null;
-        const pages=['invoices','planner','rotation','people','search','mine','alerts','dashboard','services','documents','contacts','recurring','activity',
-          ...(canFinance()?['finance','hotelInvoices','transportInvoices']:[]),...(owner()?['access','policy']:[])];
+        const pages=['invoices','hotelInvoices','transportInvoices','planner','rotation','people','search','mine','alerts','dashboard','services','documents','contacts','recurring','activity',
+          ...(canFinance()?['finance']:[]),...(owner()?['access','policy']:[])];
         if(pages.includes(pos.view))view=pos.view;
         if(/^20\d\d-(0[1-9]|1[012])$/.test(pos.month))month=pos.month;
         if(view==='rotation'){
@@ -1248,7 +1248,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       [stayDate(b.date,b.time),[d.pickup||'—',d.destination||'—'].join(' → '),d.provider||b.vendor].filter(Boolean).join(' · ');
   }
   function serviceLedger(type){
-    if(!canFinance())return '';
+    if(!canFinance())return '<section class="panel">'+heading(type+' Invoice')+'<p role="alert">ต้องมีสิทธิ์ Finance เพื่อดูตารางนี้</p></section>';
     const hotel=type==='Hotel';
     const headers=['ลำดับ','Document No.','Document date',...(hotel?['Hotel name','Crew name','Check In','Check out']:['Crew name','From','To']),'Currency','Amount','Taxes','Total','Status'];
     const lines=new Map(state().financial.map(f=>[f.bookingId,f]));
@@ -1272,14 +1272,17 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       '<div class="fi-grid stay-ledger"><table><thead><tr>'+headers.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+
       (rows.join('')||'<tr><td colspan="'+headers.length+'">ไม่พบรายการ</td></tr>')+'</tbody></table></div></section>';
   }
-  function serviceBill(id){
+  function serviceBill(id,ride=null){
     if(!canFinance()||!(editable()||financeEditor()))return;
-    const b=state().bookings.find(x=>x.id===id&&['Hotel','Transportation'].includes(x.type)&&x.status!=='Cancelled');
+    const b=ride||state().bookings.find(x=>x.id===id&&['Hotel','Transportation'].includes(x.type)&&x.status!=='Cancelled');
     if(!b||state().rotations.find(r=>r.id===b.rotationId)?.phase==='Closed')return;
-    const f=state().financial.find(x=>x.bookingId===id);
-    form={kind:'financial',item:{id:f?.id,rotationId:b.rotationId,bookingId:id,serviceInvoice:true}};
-    dialog.innerHTML='<form class="fc-invoice"><div class="fv-bar"><h2 id="fv-dialog-title">'+b.type+' Invoice</h2>'+button('ปิด','close-dialog')+'</div><p>'+esc(serviceInfo(b))+'</p>'+
-      '<fieldset class="fv-form">'+field('reference','Document No.',f?.reference||'','text','required')+field('documentDate','Document date',f?.documentDate||'','date','required')+
+    const f=ride?null:state().financial.find(x=>x.bookingId===id);
+    const route=ride?field('date','Date',ride.date,'date','required')+field('time','เวลา',ride.time,'time')+
+      select('provider','Provided by',['GAC','Sub'],ride.details.provider)+field('pickup','From',ride.details.pickup,'text','required')+
+      field('destination','To',ride.details.destination,'text','required'):'';
+    form={kind:'financial',item:{id:f?.id,rotationId:b.rotationId,bookingId:id,serviceInvoice:true,rideMid:ride?.movementId}};
+    dialog.innerHTML='<form class="fc-invoice"><div class="fv-bar"><h2 id="fv-dialog-title">'+b.type+' Invoice</h2>'+button('ปิด','close-dialog')+'</div><p>'+esc(ride?person(movement(ride.movementId).personId)?.name+' · บันทึกแล้วจะเพิ่มเที่ยวรถพร้อม Invoice':serviceInfo(b))+'</p>'+
+      '<fieldset class="fv-form">'+route+field('reference','Document No.',f?.reference||'','text','required')+field('documentDate','Document date',f?.documentDate||'','date','required')+
       field('vendor','Vendor',f?.vendor||b.vendor||b.details?.provider||'','text','required')+
       select('currency','Currency',['THB','USD','SGD','EUR','GBP'],f?.currency||b.currency)+
       field('amount','Amount',f||b.cost?currencyInput(((f?.amount??b.cost)-(f?.serviceTaxes??0))/100):'','number','required min="0" step="0.01"')+
@@ -1288,6 +1291,10 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       select('status','Status',['Pending','Reconciled'],f?.status||'Pending')+note('remarks','Remarks',f?.remarks||'')+'</fieldset>'+
       '<div role="alert" class="fv-notice fv-error"></div><button type="submit" class="primary">บันทึก Invoice</button></form>';
     const bill=dialog.querySelector('form'),el=bill.elements;
+    if(ride){
+      mountStayDates(bill,'Transportation');
+      el.provider.onchange=()=>{if(['GAC','Sub',''].includes(el.vendor.value))el.vendor.value=el.provider.value;};
+    }
     const update=()=>{
       try{el.total.value=invoiceNumber(minorUnits(el.amount.value)+minorUnits(el.taxes.value));}
       catch{el.total.value='—';}
@@ -1299,6 +1306,14 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   function selectServiceBill(type){
     if(!canFinance())return;
     const choices=state().bookings.filter(b=>b.rotationId===rotationId&&b.type===type&&b.status!=='Cancelled'&&(b.movementId===timeline.person||b.members?.includes(timeline.person)));
+    if(!choices.length&&type==='Transportation'){
+      const m=movement(timeline.person),r=rotation();
+      if(!editable()||!m?.active||m.executed||!r||['Executed','Reconciliation','Closed'].includes(r.phase))return go('transportInvoices');
+      const source=find('form[data-stay="Transportation"]');
+      const v=source?Object.fromEntries(new FormData(source)):{};
+      return serviceBill('',{rotationId,movementId:m.id,type,date:v.date||r.date,time:v.time||'',currency:'THB',
+        details:{provider:v.provider||'GAC',pickup:v.pickup||'',destination:v.destination||''}});
+    }
     if(!choices.length)return say('กรุณาเพิ่มบรรทัด '+type+' ก่อนบันทึก Invoice',true);
     if(!editable()||rotation().phase==='Closed')return go(type==='Hotel'?'hotelInvoices':'transportInvoices');
     if(choices.length===1)return serviceBill(choices[0].id);
@@ -1967,7 +1982,14 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       if(kind==='chooseTicket')return reviewMailTicket(form.ticket,Number(input.part),input.flight);
       if(kind==='financial'&&item.serviceInvoice){
         const taxes=minorUnits(input.taxes);
-        return await command('financial',{...input,bookingId:item.bookingId,serviceInvoice:true,serviceTaxes:taxes,amount:minorUnits(input.amount)+taxes});
+        const payload={...input,bookingId:item.bookingId,serviceInvoice:true,serviceTaxes:taxes,amount:minorUnits(input.amount)+taxes};
+        if(!item.rideMid)return await command('financial',payload);
+        const {date,time,provider,pickup,destination}=input;
+        const key=item.rideMid+':Transportation',draft=stayDrafts.get(key);
+        stayDrafts.delete(key);
+        const ok=await command('financial',{...payload,movementId:item.rideMid,newRide:{date,time,provider,pickup,destination}});
+        if(!ok&&draft)stayDrafts.set(key,draft);
+        return ok;
       }
       if(kind==='cue'){
         const {bookingType,passenger,flightDetails,documentDate}=input;

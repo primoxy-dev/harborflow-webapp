@@ -730,3 +730,6 @@
  .fvsb-app .stay-hotel form.stay-row{grid-template-columns:1fr 1.1fr 1.1fr 66px}
  .fvsb-app .stay-car form.stay-row{grid-template-columns:1.6fr 1fr 1fr .85fr 66px}
 }
+.fvsb-app .fc-invoice label[hidden]{display:none}
+.fvsb-app .fc-invoice .stay-date{align-content:start;gap:5px;font-size:13px}
+.fvsb-app .fc-invoice .stay-date button{min-height:36px}
