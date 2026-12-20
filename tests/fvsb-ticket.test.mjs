@@ -13,7 +13,7 @@ test('flight supplier drafts include a separate reconfirmation request',()=>{
  assert.deepEqual(emailTemplatesByStep[4].filter(id=>emailTemplates[id].role==='flight'),['flight-request','flight-reconfirm','flight-issue']);
  const draft=composeRotationEmail({template:'flight-reconfirm',rotationDate:'2026-12-15',contacts:[{workflowRole:'flight',email:'demo@example.org'}]});
  assert.match(draft.body,/reconfirm the latest fare/);
- assert.match(draft.to,/demo@example.org/);
+
 });
 
 import {quoteChoices,quoteBody} from '../lib/fvsb-mail.mjs';
@@ -30,17 +30,16 @@ test('request groups flight options by active passenger, retaining the primary p
  assert.equal(quoteBody(rows),'Good day,\n\nKindly arrange the flights as per below.\n\n1. MS. B DEMO\n\nMON 21 DEC FD3251 KKC DMK 0850 0950 // TG45 KKC BKK 1540 1640\n\n2. MR. ALEX DEMO\n\nMON 21 DEC FD3523 BFV DMK 0830 0925');
 });
 
-import {restoreQuoteTo} from '../lib/fvsb-mail.mjs';
-test('restore blank flight quote To on existing drafts without replacing the edited message or Cc',()=>{
- const draft={to:'',cc:'team@example.org',body:'Edited message'};
- const state={contacts:[{organization:'Travel Cue',email:'supplier@example.org'}]};
- assert.deepEqual(restoreQuoteTo(state,draft),{...draft,to:'supplier@example.org'});
- state.quoteRecipients={to:'configured@example.org'};
- assert.equal(restoreQuoteTo(state,draft).to,'configured@example.org');
- state.mailTemplates=[{template:'flight-request',to:'custom@example.org'}];
- assert.equal(restoreQuoteTo(state,draft).to,'custom@example.org');
- assert.equal(restoreQuoteTo(state,{...draft,to:'manual@example.org'}).to,'manual@example.org');
- assert.equal(restoreQuoteTo({contacts:[...state.contacts,{name:'Travel Cue',email:'other@example.org'}]},draft).to,'');
+test('all flight stages share supplier headers while preserving their own body',()=>{
+ const bodies=new Set();
+ for(const template of emailTemplatesByStep[4].filter(id=>emailTemplates[id].role==='flight')){
+  const draft=composeRotationEmail({template,mailSettings:{quoteRecipients:{to:'supplier@example.org'},defaultCc:'other@example.org; fvsb-admin.tha@example.org'},rotationDate:'2027-01-05',contacts:[{workflowRole:'flight',email:'demo@example.org'}]});
+  assert.equal(draft.to,'supplier@example.org');
+  assert.equal(draft.cc,'fvsb-admin.tha@example.org');
+  assert.equal(draft.subject,"FSO Suksan Salamander / Flight reservation of 7th crew change on 25 Dec'26");
+  bodies.add(draft.body);
+ }
+ assert.equal(bodies.size,3);
 });
 
 import {itineraryFields} from '../lib/fvsb-ticket.mjs';

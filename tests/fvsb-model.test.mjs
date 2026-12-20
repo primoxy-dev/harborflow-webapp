@@ -414,3 +414,21 @@ test('transport invoice creates the first planned ride atomically and reuses no 
  assert.throws(()=>w.save('financial',input));
  assert.equal(w.state.bookings.length,1);
 });
+
+test('invoice categories persist for hotel, transport and flight and reject unknown values',()=>{
+ for(const type of ['Hotel','Transportation','Flight']){
+  const w=workspace(),rotationId=w.round();
+  const movementId=w.save('movement',{rotationId,personId:w.person('Demo Guest'),direction:'Inbound',services:[type]});
+  const bookingId=w.save('booking',{rotationId,movementId,type,date:travel,status:'Planned'});
+  const data={rotationId,bookingId,vendor:'Demo',reference:'TEST',status:'Pending',amount:500};
+  const save=bookingType=>w.save('financial',{...data,...(type==='Flight'?
+   {cue:{bookingType,passenger:'Demo',flightDetails:'Demo',documentDate:travel,fare:500,taxes:0,credit:0}}:
+   {serviceInvoice:true,documentDate:travel,bookingType})});
+  for(const category of ['Crew change','Training','Service Eng.','VISA']){
+   data.id=save(category);
+   const line=w.state.financial.find(f=>f.id===data.id);
+   assert.equal((line.cue||line).bookingType,category);
+  }
+  assert.throws(()=>save('Other'),/booking type/i);
+ }
+});
