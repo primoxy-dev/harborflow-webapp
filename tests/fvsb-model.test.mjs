@@ -432,3 +432,26 @@ test('invoice categories persist for hotel, transport and flight and reject unkn
   assert.throws(()=>save('Other'),/booking type/i);
  }
 });
+
+import {kantaryMonths} from '../lib/fvsb-hotel.mjs';
+test('Kantary recommends next planner month in the final seven days only',()=>{
+ const schedule={months:['2026-12','2027-01'],archivedMonths:{'2026-11':{}}};
+ const pick=(day,requested)=>kantaryMonths(schedule,'2026-12-29',day,requested);
+ assert.equal(pick('2026-12-24').selected,'2026-12');
+ assert.equal(pick('2026-12-25').selected,'2027-01');
+ assert.equal(pick('2026-12-31','2026-12').selected,'2026-12');
+ assert.equal(pick('2026-12-31').options['2027-01'],'January 2027');
+ assert.equal(pick('2026-12-31','2026-11').selected,'2026-11');
+ assert.equal(kantaryMonths({},'2026-12-29','2026-12-31').selected,'2026-12');
+});
+test('Kantary saves separate booking months for the same rotation',()=>{
+ const w=workspace(),rotationId=w.round();
+ w.state.schedule={months:['2026-12','2027-01']};
+ const save=hotelMonth=>w.save('email-draft',{rotationId,step:4,template:'hotel-kantary',subject:'Kantary',body:'Draft',hotelMonth});
+ save('2026-12');
+ save('2027-01');
+ save('2027-01');
+ assert.deepEqual(w.state.emailDrafts.map(d=>d.hotelMonth),['2026-12','2027-01']);
+ assert.throws(()=>save('2027-02'),/Invalid hotel month/);
+ assert.throws(()=>save(''),/Invalid hotel month/);
+});
