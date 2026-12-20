@@ -33,10 +33,10 @@ test('request groups flight options by active passenger, retaining the primary p
 test('all flight stages share supplier headers while preserving their own body',()=>{
  const bodies=new Set();
  for(const template of emailTemplatesByStep[4].filter(id=>emailTemplates[id].role==='flight')){
-  const draft=composeRotationEmail({template,mailSettings:{quoteRecipients:{to:'supplier@example.org'},defaultCc:'other@example.org; fvsb-admin.tha@example.org'},rotationDate:'2027-01-05',contacts:[{workflowRole:'flight',email:'demo@example.org'}]});
+  const draft=composeRotationEmail({template,mailSettings:{rotations:[{id:'r',date:'2027-01-05'}],movements:[{rotationId:'r',active:true}],quoteRecipients:{to:'supplier@example.org'},defaultCc:'other@example.org; fvsb-admin.tha@example.org'},rotationDate:'2027-01-05',contacts:[{workflowRole:'flight',email:'demo@example.org'}]});
   assert.equal(draft.to,'supplier@example.org');
   assert.equal(draft.cc,'fvsb-admin.tha@example.org');
-  assert.equal(draft.subject,"FSO Suksan Salamander / Flight reservation of 7th crew change on 25 Dec'26");
+  assert.equal(draft.subject,"FSO Suksan Salamander / Flight reservation of 1st crew change on 5 Jan'27");
   bodies.add(draft.body);
  }
  assert.equal(bodies.size,3);
@@ -49,4 +49,15 @@ test('Travel Cue single sector table reads departure day and separate airline an
  const tail='Detailed Itinerary Airline Reference : DEM001';
  assert.deepEqual(itineraryFields(head+sector+tail),{flightNo:'FD3359',airline:'Thai AirAsia',origin:'UTH',destination:'DMK',date:'2027-01-14',time:'08:30',arrivalTime:'09:35',pnr:'DEM001',travelCue:'1234567'});
  assert.equal(itineraryFields(head+sector+sector+tail).travelCue,undefined);
+});
+
+test('flight subjects follow planner order, published numbers and January reset',()=>{
+ const rotations=[{id:'a',date:'2026-12-25',publishedNumber:7},{id:'b',date:'2027-01-05'},{id:'c',date:'2027-01-08'}];
+ const mailSettings={rotations,movements:rotations.map(r=>({rotationId:r.id,active:true}))};
+ const subject=r=>composeRotationEmail({template:'flight-request',rotationId:r.id,rotationDate:r.date,mailSettings,flight:{date:'2026-12-24'}}).subject;
+ assert.match(subject(rotations[0]),/7th crew change on 25 Dec'26$/);
+ assert.match(subject(rotations[1]),/1st crew change on 5 Jan'27$/);
+ assert.match(subject(rotations[2]),/2nd crew change on 8 Jan'27$/);
+ mailSettings.movements[1].active=false;
+ assert.match(subject(rotations[2]),/1st crew change on 8 Jan'27$/);
 });
