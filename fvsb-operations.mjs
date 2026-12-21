@@ -83,6 +83,11 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   let today=thaiDay.format(new Date());
   let trainingRequest=null;
   let record=null, loading=false, saving=false, requestId=0;
+  const hiddenColumns=new Set();
+  function columnToggle(key,label){
+    const hidden=hiddenColumns.has(key);
+    return '<button type="button" class="fv-col-toggle" data-fv="planner-column" data-id="'+key+'" aria-pressed="'+!hidden+'" aria-label="'+(hidden?'แสดง ':'ซ่อน ')+label+'"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>'+(hidden?'<path d="M3 3L21 21"/>':'')+'</svg>'+label+'</button>';
+  }
   let widePlanner=false,resetCalendar=true;
   let view='planner', month=today.slice(0,7), chosenDay=today, week=plus(today,-((new Date(today).getUTCDay()+6)%7));
   let rotationId='', query='', statusFilter='', events=[], grants=[], historyFor='', form=null;
@@ -220,6 +225,10 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const nav=find('[data-fv-nav]');
     if(body.contains(nav))root.insertBefore(nav,body);
     body.innerHTML=pages[view]();
+    const tools=body.querySelector('.fv-planner-wide .fv-bar > .fv-actions');
+    if(tools){
+      for(const item of body.querySelectorAll('.fv-invoice-key,.fv-upload-due'))tools.prepend(item);
+    }
     const menu=body.querySelector('.fv-planner-menu');
     if(menu){
       nav.append(find('[data-fv-actions]'));
@@ -448,12 +457,18 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       const anchor=grid.dataset.anchor||firstCalendarDay(grid);
       delete grid.dataset.anchor;
 
-      const space=window.innerHeight-grid.getBoundingClientRect().top-23;
+      const space=window.innerHeight-grid.getBoundingClientRect().top-(widePlanner&&window.innerWidth>=1100?2:23);
       const rows=table.rows.length-1;
       const inline=space<rows*39+54;
       grid.classList.toggle('fv-inline-month',inline);
       const desktop=width>=960;
-      const fixed=desktop?544:456;
+      for(const key of ['company','position']){
+        const hide=hiddenColumns.has(key);
+        grid.classList.toggle('fv-hide-'+key,hide);
+        table.style.setProperty('--'+key,hide?'0px':'');
+      }
+      const styles=getComputedStyle(table);
+      const fixed=['number','name','company','position'].reduce((sum,key)=>sum+parseFloat(styles.getPropertyValue('--'+key)),0);
       const preferred=showPlannerInvoices&&canFinance()?136:92;
       const available=width-fixed;
       const columns=Math.max(1,Math.floor(available/preferred));
@@ -463,7 +478,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       table.style.zoom=1;
       const room=space-table.tHead.getBoundingClientRect().height;
       // Use a single row height for the entire month, independent of visible trips.
-      const row=Math.max(13,Math.min(40,Math.floor(room*16/Math.max(1,rows))/16));
+      const row=Math.max(13,Math.min(20,Math.floor(room*16/Math.max(1,rows))/16));
       table.style.setProperty('--month-row',row+'px');
       table.style.setProperty('--crew-font',Math.min(14,Math.floor(row)-1)+'px');
       grid.classList.toggle('fv-stack-room',row>=32);
@@ -552,7 +567,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const period=showDate(range[0])+(range[0].slice(0,4)!==range.at(-1).slice(0,4)?' '+range[0].slice(0,4):'')+' – '+showDate(range.at(-1))+' '+range.at(-1).slice(0,4);
     return `<section class="panel fv-planner ${rolling?'fv-planner-compact':'fv-planner-month'} ${widePlanner?'fv-planner-wide':''} ${bills?'fv-with-bills':''}">
       <div class="fv-bar"><div class="fv-planner-title"><div><details class="fv-planner-menu"><summary aria-label="Monthly crew planner · เปิดเมนู FPSO Ventures"><h2>Monthly crew planner</h2></summary></details><small>${period} · ${range.length} วัน · ${slots.reduce((n,slot)=>n+slot.people.length,0)} คน</small></div></div>
-      <div class="fv-actions">${filter('Find name or position')}${chooseMonth()}${button('วันนี้','planner-range')}<button type="button" data-fv="planner-back" aria-label="ย้อน 7 วัน">‹</button><button type="button" data-fv="planner-forward" aria-label="ถัดไป 7 วัน">›</button>${button(widePlanner?'ย่อหน้าจอ':'เต็มจอ','planner-wide')}</div></div>${uploadReminder()}
+      <div class="fv-actions">${columnToggle('company','Company')}${columnToggle('position','Position')}${filter('Find name or position')}${chooseMonth()}${button('วันนี้','planner-range')}<button type="button" data-fv="planner-back" aria-label="ย้อน 7 วัน">‹</button><button type="button" data-fv="planner-forward" aria-label="ถัดไป 7 วัน">›</button>${button(widePlanner?'ย่อหน้าจอ':'เต็มจอ','planner-wide')}</div></div>${uploadReminder()}
       ${canFinance()?`<div class="fv-invoice-key"><label><input type="checkbox" name="plannerInvoices" ${bills?'checked':''}> Invoice</label>
       ${bills?'<span>เที่ยวบิน · โรงแรม · รถรับส่ง</span>'+Object.entries(billLabels).map(([key,name])=>'<span data-bill="'+key+'">'+name+'</span>').join(''):''}</div>`:''}
       <div class="fv-planner-key">
@@ -2425,6 +2440,11 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       case 'reopen':case 'review':showForm(action,{rotationId:id});break;
       case 'limits':showForm('limits');break;
       case 'approve':void command('approve',{id});break;
+      case 'planner-column':
+        if(hiddenColumns.has(id))hiddenColumns.delete(id);else hiddenColumns.add(id);
+        renderBody();
+        body.querySelector('[data-fv="planner-column"][data-id="'+id+'"]')?.focus({preventScroll:true});
+        break;
       case 'planner-wide':widePlanner=!widePlanner;renderBody();break;
       case 'planner-back':
       case 'planner-forward':{
