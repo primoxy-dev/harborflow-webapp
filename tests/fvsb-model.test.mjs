@@ -26,6 +26,21 @@ test('round flight alternatives retain their own days, routes and task states',(
   assert.deepEqual(flightOptionsFromText('WED 16 DEC FD3522 DMK BFV 0655 0800 // invalid',travel),[]);
   assert.equal(flightOptionsFromText('MON 04 JAN VZ207 UTH BKK 1200 1315',travel)[0].date,'2027-01-04');
 });
+test('HO meeting point is independent of overseas ticket booking',()=>{
+  const w=workspace(),input={rotationId:w.round(),personId:w.person('Guest'),direction:'Inbound',services:['Flight','Transportation']};
+  const id=w.save('movement',input);
+  const read=()=>w.state.movements.find(m=>m.id===id);
+  for(const agentMeeting of ['BKK','DMK','hotel','']){
+    w.save('movement',{...input,id,flightMode:'agent',agentMeeting,agentFlight:'TG318'});
+    assert.equal(read().agentMeeting,agentMeeting||undefined);
+    assert.equal(read().agentFlight,'TG318');
+  }
+  assert.throws(()=>w.save('movement',{...input,id,flightMode:'agent',agentMeeting:'other'}));
+  w.save('movement',{...input,id,flightMode:'agent',agentMeeting:'BKK'});
+  w.save('movement',{...input,id,flightMode:'hotel'});
+  assert.equal(read().agentMeeting,undefined);
+  assert.throws(()=>w.save('movement',{...input,id,flightMode:'hotel',agentMeeting:'DMK'}));
+});
 test('agent flight details belong to one movement and can be edited or cleared',()=>{
   const w=workspace(),rotationId=w.round();
   const input={rotationId,personId:w.person('Sample Agent'),direction:'Inbound',services:['Flight']};
@@ -50,7 +65,7 @@ test('independent arrival is scoped to one HO, reversible and retains transport'
   const send=()=>tasks().find(t=>t.key.endsWith('Final Check-send'));
   assert.throws(()=>w.save('movement',{...input,id,flightMode:'unknown'}));
   assert.throws(()=>w.save('movement',{...w.state.movements.find(m=>m.id===other),flightMode:'DMK'}));
-  for(const flightMode of ['DMK','BKK','agent']){
+  for(const flightMode of ['DMK','BKK','hotel','agent']){
     w.save('movement',{...input,id,flightMode});
     const m=w.state.movements.find(m=>m.id===id);
     assert.equal(individualServices(w.state,{m},()=>false)[0].mode,flightMode);

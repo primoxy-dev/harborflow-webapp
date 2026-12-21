@@ -1042,6 +1042,8 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         const control='<input type="checkbox" aria-label="'+esc(label)+'" '+(t?'data-fv-check="'+esc(t.id)+'" ':'')+(t&&done(t)?'checked ':'')+(locked?'disabled':'')+'>';
         return '<div class="ft-check">'+control+(t?button(label,'edit-task',t.id):'<span>'+label+'</span>')+'</div>';
       };
+    const arrivals={BKK:'พบคนรถที่ BKK (สุวรรณภูมิ)',DMK:'พบคนรถที่ DMK (ดอนเมือง)',hotel:'เดินทางไปโรงแรมเอง'};
+    const meeting=selected?.m.flightMode==='agent'?selected.m.agentMeeting||'':selected?.m.flightMode||'';
     function stayPanel(s){
       const check=(i,kind,label)=>{
         const t=s.checks[i];
@@ -1075,7 +1077,8 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       return '<div class="ft-panel ft-compact stay-panel">'+
         check(0,'HotelMail','ส่งเมลจองโรงแรม')+
         check(1,'Hotel','ยืนยันห้องพักและวันเข้าพัก')+group('Hotel')+
-        check(2,'Transportation','จัดรถรับ-ส่ง')+group('Transportation')+
+        check(2,'Transportation','จัดรถรับ-ส่ง')+
+        (arrivals[meeting]?'<div class="ft-route ft-inset">'+esc(arrivals[meeting])+'</div>':'')+group('Transportation')+
         '<div class="fv-actions">'+mail('Compose Email',key?'hotel-'+key:'hotel')+invoice('Hotel')+invoice('Transportation')+'</div></div>';
     }
     function serviceDetails(s,i,actions){
@@ -1143,9 +1146,8 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       const agent=s.mode==='agent';
       const control=' data-arrival="'+esc(mid)+'" '+(locked?'disabled':'');
       const choices=selected.code==='HO'?'<div class="ft-route ft-arrival">'+
-        '<label class="ft-meet">พบคนรถที่<select'+control+'><option value="">ไม่ระบุ</option>'+
-        ['DMK (ดอนเมือง)','BKK (สุวรรณภูมิ)'].map(label=>'<option value="'+label.slice(0,3)+'" '+(s.mode===label.slice(0,3)?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
-        '<label class="ft-check"><input type="checkbox" value="agent" '+control+(agent?' checked':'')+'>เอเจนต์ต่างประเทศจองแล้ว</label>'+
+        '<label class="ft-meet">การเดินทาง<select'+control+'>'+opts({'':agent?'ยังไม่ระบุจุดนัดพบ':'จองผ่าน Travel Cue',...arrivals},meeting)+'</select></label>'+
+        '<label class="ft-check"><input type="checkbox" value="agent" '+control+(agent?' checked':'')+'>เอเจนต์ต่างประเทศจองตั๋วแล้ว</label>'+
         (agent?'<label>รายละเอียดเที่ยวบิน<textarea data-agent-flight rows="2" maxlength="1000" placeholder="เช่น TG318 · 4 Jan 2027 · BOM → BKK · 23:20 – 05:05 (+1)" '+(locked?'readonly':'')+'>'+esc(selected.m.agentFlight||'')+'</textarea></label>'+
           (locked?'':'<div class="fv-actions">'+button('บันทึกรายละเอียดเที่ยวบิน','save-agent-flight',mid)+'</div>'):'')+'</div>':'';
       if(s.mode)return '<div class="ft-panel ft-compact">'+choices+(records.length?'<small>ยังมีรายการจองเดิม โปรดตรวจสอบแยกต่างหาก</small>'+cards:'')+'</div>';
@@ -1162,7 +1164,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     }
     function panel(s,i){
       const opened=index===i;
-      const summary=s.mode?(s.mode==='agent'?'✓ เอเจนต์จองแล้ว':'✓ พบรถที่ '+s.mode):s.restricted?'จำกัดสิทธิ์':!s.applicable?(i===2?'ไม่มีงานจอง':'ไม่เกี่ยวข้อง'):s.finished?'✓ ครบแล้ว':s.total?s.complete+'/'+s.total+' · ค้าง':'ไม่มีรายการ';
+      const summary=s.mode?(s.mode==='agent'?'✓ เอเจนต์จองแล้ว'+(meeting?' · '+(meeting==='hotel'?'ไปโรงแรมเอง':meeting):''):s.mode==='hotel'?'✓ ไปโรงแรมเอง':'✓ พบรถที่ '+s.mode):s.restricted?'จำกัดสิทธิ์':!s.applicable?(i===2?'ไม่มีงานจอง':'ไม่เกี่ยวข้อง'):s.finished?'✓ ครบแล้ว':s.total?s.complete+'/'+s.total+' · ค้าง':'ไม่มีรายการ';
       const header=`<button type="button" class="fs-head" data-fv="fs-service" data-id="${s.types[0]}" aria-expanded="${opened}"><span class="fs-icon">${flowIcon(i)}</span><strong>${s.title}${i===2?'<small class="fs-cert-alert" data-training-summary="'+esc(mid)+'" aria-live="polite">กำลังตรวจใบรับรอง…</small>':''}</strong>${chip(summary,s.finished?'ready':s.total?'wait':'')}<span class="fs-chevron"></span></button>`;
       if(!opened)return header;
       if(i===3&&!record.grant.medical)return header+'<p class="fs-box">ต้องมีสิทธิ์ Medical เพื่อดูรายละเอียด</p>';
@@ -2662,21 +2664,26 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const passengers=state().movements.filter(m=>m.flightId===flight&&m.active).map(m=>m.id);
     if(await command('heli',{...f,rotationId,passengers:[...passengers,mid]}))find('.fv-flights').open=true;
   });
-  async function saveArrival(mid,flightMode,agentFlight){
+  async function saveArrival(mid,flightMode,agentFlight,agentMeeting){
     const m=movement(mid);
     if(!m||saving||!editable()||m.rotationId!==rotation()?.id||m.id!==timeline.person)return;
     const {id,rotationId,personId,direction,services,exceptions}=m;
-    await command('movement',{id,rotationId,personId,direction,services,exceptions,flightMode,agentFlight});
+    await command('movement',{id,rotationId,personId,direction,services,exceptions,flightMode,agentFlight,agentMeeting});
   }
   root.addEventListener('change',async(event)=>{
     const element=event.target;
     if(element.dataset.arrival){
       const m=movement(element.dataset.arrival);
-      const pickup=element.tagName==='SELECT';
-      const flightMode=pickup||element.checked?element.value:'';
-      if(pickup)element.value=m?.flightMode==='agent'?'':m?.flightMode||'';
-      else element.checked=!element.checked;
-      await saveArrival(element.dataset.arrival,flightMode);
+      if(!m)return;
+      const panel=element.closest('.ft-arrival');
+      const point=panel.querySelector('select[data-arrival]');
+      const agent=panel.querySelector('input[data-arrival]');
+      const meeting=point.value;
+      const booked=agent.checked;
+      const details=panel.querySelector('[data-agent-flight]')?.value;
+      agent.checked=m.flightMode==='agent';
+      point.value=agent.checked?m.agentMeeting||'':m.flightMode||'';
+      await saveArrival(m.id,booked?'agent':meeting,booked?details:undefined,booked?meeting:undefined);
       return;
     }
     if(element.name==='plannerInvoices'&&canFinance()){
