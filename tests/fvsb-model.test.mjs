@@ -26,6 +26,24 @@ test('round flight alternatives retain their own days, routes and task states',(
   assert.deepEqual(flightOptionsFromText('WED 16 DEC FD3522 DMK BFV 0655 0800 // invalid',travel),[]);
   assert.equal(flightOptionsFromText('MON 04 JAN VZ207 UTH BKK 1200 1315',travel)[0].date,'2027-01-04');
 });
+test('HI travel home skips only the selected passenger flight and can be undone',()=>{
+  const w=workspace(),rotationId=w.round();
+  const input={rotationId,personId:w.person('Returning'),direction:'Outbound',services:['Flight','Hotel','Transportation']};
+  const id=w.save('movement',input);
+  const other=w.save('movement',{...input,personId:w.person('Other')});
+  w.save('generate',{rotationId});
+  const tasks=()=>w.state.tasks.filter(t=>t.movementId===id&&!t.withdrawn);
+  const ticket=tasks().find(t=>t.key.endsWith('flight-step-ticket')).id;
+  w.save('movement',{...input,id,flightMode:'home'});
+  assert.equal(w.state.movements.find(m=>m.id===id).flightMode,'home');
+  assert.ok(!tasks().some(t=>t.service==='Flight'||t.workflow==='Flight'||t.dependencies.includes(ticket)));
+  for(const service of ['Hotel','Transportation'])assert.ok(tasks().some(t=>t.service===service));
+  assert.deepEqual(quoteChoices(w.state,rotationId,id).map(q=>q.movementId),[other]);
+  w.save('movement',{...input,id,flightMode:''});
+  assert.ok(tasks().some(t=>t.id===ticket));
+  assert.equal(quoteChoices(w.state,rotationId,id).length,2);
+  assert.throws(()=>w.save('movement',{...input,personId:w.person('Inbound'),direction:'Inbound',flightMode:'home'}));
+});
 test('HO meeting point is independent of overseas ticket booking',()=>{
   const w=workspace(),input={rotationId:w.round(),personId:w.person('Guest'),direction:'Inbound',services:['Flight','Transportation']};
   const id=w.save('movement',input);
