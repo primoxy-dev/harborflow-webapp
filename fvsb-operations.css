@@ -810,7 +810,7 @@
 
 /* Full calendar with invoice icons beneath each movement. */
 .fvsb-app .fv-planner-month .fv-month-scroll {max-height:none}
-.fvsb-app .fv-planner-month .fv-month-scroll table {--name:234px;--number:30px;--company:67px;--position:125px}
+.fvsb-app .fv-planner-month .fv-month-scroll table {--name:156px;--number:30px;--company:67px;--position:125px}
 .fvsb-app .fv-planner-month .fv-month-scroll {scrollbar-color:#7191aa #edf3f8}
 .fvsb-app .fv-planner-month .fv-month-scroll tbody :is(td,th) {height:43px;padding-block:0}
 .fvsb-app .fv-planner-month .fv-month-scroll [data-planner-day] {padding:0}
@@ -856,10 +856,10 @@
 }
 
 @container fvsb (min-width:980px){
- .fvsb-app .fv-planner-month .fv-month-scroll table {margin-bottom:3px;--name:252px;--company:80px;--position:180px;--number:32px}
+ .fvsb-app .fv-planner-month .fv-month-scroll table {margin-bottom:3px;--name:156px;--company:80px;--position:180px;--number:32px}
  .fvsb-app .fv-planner-month .fv-inline-month thead button {display:flex;align-items:center;justify-content:center;gap:5px;min-height:26px}
  .fvsb-app .fv-planner-month .fv-month-scroll thead small {font-size:12px}
- .fvsb-app .fv-planner-month .fv-month-scroll tbody :is(td,th) {font-size:var(--crew-font,14px);line-height:calc(var(--month-row,20px) - 1px)}
+ .fvsb-app .fv-planner-month .fv-month-scroll tbody :is(td,th) {font-size:var(--crew-font,9px);line-height:calc(var(--month-row,20px) - 1px)}
  .fvsb-app .fv-planner-month .fv-month-scroll tbody :is(.fv-position,.fv-company) {font-size:min(13px,var(--crew-font));line-height:1}
  .fvsb-app .fv-planner-month .fv-inline-month :is(.fv-code[data-gate],.fv-bills,.fv-bill-icon) {height:var(--badge-size);line-height:1;vertical-align:top}
  .fvsb-app .fv-planner-month .fv-inline-month .fv-code[data-gate] {height:var(--badge-size);font-size:min(14px,var(--badge-size));padding:0 5px;vertical-align:top}
@@ -882,26 +882,25 @@
 
 
 .fvsb-app .fv-movement-stack {
-  --icon:min(19px,calc(var(--month-row) - 2px));
-  display:flex;align-items:flex-start;justify-content:center;gap:5px;
+  --icon:12px;
+  display:flex;align-items:center;justify-content:center;gap:5px;
   height:calc(var(--month-row) - 1px);line-height:1;
 }
 .fvsb-app .fv-month-scroll .fv-movement-stack .fv-code[data-gate] {
-  flex:none;min-height:0;height:min(16px,calc(var(--month-row) - 2px));
-  font-size:min(13px,calc(var(--month-row) - 3px));padding:0 5px;border-radius:4px;
+  flex:none;box-sizing:border-box;width:28px;min-height:0;height:min(11px,calc(var(--month-row) - 2px));
+  font-size:min(var(--crew-font,9px),calc(var(--month-row) - 3px));padding:0 5px;border-radius:4px;
 }
-.fvsb-app .fv-movement-icons {display:flex;align-items:center;align-self:flex-end;gap:4px;flex:none}
+.fvsb-app .fv-movement-icons {display:flex;align-items:center;gap:4px;flex:none}
 .fvsb-app .fv-month-scroll .fv-movement-stack .fv-bills {display:flex;gap:2px;width:auto;height:var(--icon);min-height:0;padding:0;margin:0}
-.fvsb-app .fv-month-scroll .fv-movement-stack .fv-bill-icon {height:var(--icon);width:20px}
+.fvsb-app .fv-month-scroll .fv-movement-stack .fv-bill-icon {height:var(--icon);width:var(--icon)}
 .fvsb-app .fv-month-scroll .fv-movement-stack svg {width:var(--icon);height:var(--icon);padding:0;stroke-width:2.2}
 .fvsb-app .fv-month-scroll .fv-movement-stack .fv-gate-icon {padding:1px}
 .fvsb-app .fv-movement-stack [data-bill="none"] {color:#415d75;background:#eaf0f6}
-.fvsb-app .fv-stack-room .fv-movement-stack {flex-direction:column;align-items:center;gap:1px;--icon:min(19px,calc(var(--month-row) - 18px))}
-.fvsb-app .fv-stack-room .fv-movement-icons {align-self:center}
 .fvsb-app .fv-planner-month .fv-month-scroll tbody :is(.fv-position,.fv-company) {line-height:min(15px,calc(var(--month-row) - 1px))}
 
 .fvsb-app .fv-month-scroll.fv-hide-company .fv-company,
 .fvsb-app .fv-month-scroll.fv-hide-position .fv-position {display:none}
+.fvsb-app .fv-actions .fv-col-toggle svg {width:12px;height:12px}
 .fvsb-app .fv-actions .fv-col-toggle {display:inline-flex;align-items:center;gap:5px;font-size:13px;color:#07746f;background:#eefaf8;border-color:#bce4dd}
 .fvsb-app .fv-actions .fv-col-toggle[aria-pressed=false] {background:#fff;color:#596e86;border-color:#d6e1ed}
 @media(min-width:1100px){
@@ -923,3 +922,6 @@
  .fvsb-app .fv-planner-wide .fv-invoice-key input[type=checkbox] {height:15px;margin:0}
  .fvsb-app .fv-planner-wide .fv-bar>.fv-actions label {margin:0}
 }
+
+.fvsb-app .fv-planner-month .fv-month-scroll table :is(th,td,button,b,small,.fv-change-star) {font-size:var(--crew-font,9px)}
+.fvsb-app .fv-planner-month .fv-planner-key svg {width:12px;height:12px}
