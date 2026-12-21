@@ -220,6 +220,18 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const nav=find('[data-fv-nav]');
     if(body.contains(nav))root.insertBefore(nav,body);
     body.innerHTML=pages[view]();
+    const menu=body.querySelector('.fv-planner-menu');
+    if(menu){
+      nav.append(find('[data-fv-actions]'));
+      menu.append(nav);
+      menu.addEventListener('keydown',event=>{
+        if(event.key==='Escape'){
+          event.stopPropagation();
+          menu.open=false;
+          menu.querySelector('summary').focus();
+        }
+      });
+    }
     for(const f of body.querySelectorAll('form[data-stay]')){
       const key=timeline.person+':'+f.dataset.stay;
       const draft=stayDrafts.get(key);
@@ -242,8 +254,8 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       Object.assign(position,{rotationId,step:timeline.step,person:timeline.person,service:timeline.service,draftId:saved?.id});
     }
     section.dispatchEvent(new CustomEvent('harborflow:position',{bubbles:true,detail:position}));
-    const menu=body.querySelector('[data-round-menu]');
-    if(menu)menu.append(nav);
+    const roundMenu=body.querySelector('[data-round-menu]');
+    if(roundMenu)roundMenu.append(nav);
     const current=body.querySelector('.fv-stop:has([aria-current="step"])');
     if (current && current.parentElement.scrollWidth>current.parentElement.clientWidth) {
       const rail=current.parentElement;
@@ -355,7 +367,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       today=on;resetCalendar=true;
       if(record&&['planner','alerts'].includes(view)){renderBody();return;}
     }
-    const table=body.querySelector('.fv-month-scroll table');
+    const table=body.querySelector('.fv-planner-month');
     if(!table)return;
     for(const cell of table.querySelectorAll('[data-planner-day]')){
       const current=cell.dataset.plannerDay===on;
@@ -418,6 +430,10 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   function plannerEdge(grid){
     return Math.max(...Array.from(grid.querySelectorAll('thead th:not([data-planner-day])'),th=>th.getBoundingClientRect().right));
   }
+  root.addEventListener('click',event=>{
+    const menu=body.querySelector('.fv-planner-menu[open]');
+    if(menu&&!menu.contains(event.target))menu.open=false;
+  });
   function firstCalendarDay(grid){
     const edge=plannerEdge(grid);
     return Array.from(grid.querySelectorAll('thead [data-planner-day]')).find(th=>th.getBoundingClientRect().right>edge+2)?.dataset.plannerDay;
@@ -432,22 +448,25 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       const anchor=grid.dataset.anchor||firstCalendarDay(grid);
       delete grid.dataset.anchor;
 
-      const space=window.innerHeight-grid.getBoundingClientRect().top-28;
+      const space=window.innerHeight-grid.getBoundingClientRect().top-23;
       const rows=table.rows.length-1;
       const inline=space<rows*39+54;
       grid.classList.toggle('fv-inline-month',inline);
-      const minWidth=456+dates*(showPlannerInvoices&&canFinance()?92:76);
-      table.style.minWidth=minWidth+'px';
-      const scale=Math.max(.60,Math.min(1,space/(40+rows*(inline?16:39))));
-      table.style.zoom=scale;
-      const height=Math.floor((space/scale-46)/Math.max(rows,1));
-      table.style.setProperty('--month-row',Math.max(inline?15:37,Math.min(inline?36:43,height))+'px');
-      // Account for wrapped positions and browser rounding at fractional zoom.
-      for(let pass=0;pass<3&&space>0;pass++){
-        const actual=table.getBoundingClientRect().height;
-        if(actual<=space||Number(table.style.zoom)<=.60)break;
-        table.style.zoom=Math.max(.60,Number(table.style.zoom)*(space-4)/actual);
-      }
+      const desktop=width>=960;
+      const fixed=desktop?544:456;
+      const preferred=showPlannerInvoices&&canFinance()?136:92;
+      const available=width-fixed;
+      const columns=Math.max(1,Math.floor(available/preferred));
+      const dayWidth=(columns>1?Math.floor(available/columns):preferred);
+      table.style.minWidth=fixed+dates*dayWidth+'px';
+      // Keep the date headers at native size. Only fit the body rows vertically.
+      table.style.zoom=1;
+      const room=space-table.tHead.getBoundingClientRect().height;
+      // Use a single row height for the entire month, independent of visible trips.
+      const row=Math.max(13,Math.min(40,Math.floor(room*16/Math.max(1,rows))/16));
+      table.style.setProperty('--month-row',row+'px');
+      table.style.setProperty('--crew-font',Math.min(16,Math.floor(row))+'px');
+      grid.classList.toggle('fv-stack-room',row>=32);
       const target=table.querySelector('thead [data-planner-day="'+anchor+'"]');
       if(target){
         const edge=plannerEdge(grid);
@@ -527,12 +546,12 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
             const changed=delta&&Object.hasOwn(delta,on);
             const note=changed?'Excel · '+(delta[on]??'ว่าง')+' → '+(people.find(p=>p.personId===row.personId)?.entries[on]??'ว่าง'):'';
             const star=changed?'<span class="fv-change-star" role="img" aria-label="'+esc(note)+'">*</span>':'';
-            return `<td data-planner-day="${on}"${changed?' class="fv-changed" title="'+esc(note)+'"':withdrawn?' title="Withdrawn"':''}>${star}${withdrawn?'—':code==='HO'||code==='HI'?`<button type="button" class="fv-code ${code.toLowerCase()}" data-fv="round-day" data-id="${on}" data-mid="${esc(cell?.id)}" data-gate="${gate}" title="${esc(label)}" aria-label="${esc(label)}">${code}${plannerIcon(gate)}</button>${billStrip(cell,label)}`:esc(code??'–')}</td>`;
+            return `<td data-planner-day="${on}"${changed?' class="fv-changed" title="'+esc(note)+'"':withdrawn?' title="Withdrawn"':''}>${star}${withdrawn?'—':code==='HO'||code==='HI'?`<span class="fv-movement-stack"><button type="button" class="fv-code ${code.toLowerCase()}" data-fv="round-day" data-id="${on}" data-mid="${esc(cell?.id)}" data-gate="${gate}" title="${esc(label)}" aria-label="${esc(label)}">${code}</button><span class="fv-movement-icons">${plannerIcon(gate)}${billStrip(cell,label)}</span><span class="fv-icon-preview" aria-hidden="true">${plannerIcon(gate)}${cell?.bills?.map(b=>billIcon(b.type,b.status)).join("")||""}</span></span>`:esc(code??'–')}</td>`;
           }).join('')}</tr>`).join('')}</tbody>`;
     }).join('');
     const period=showDate(range[0])+(range[0].slice(0,4)!==range.at(-1).slice(0,4)?' '+range[0].slice(0,4):'')+' – '+showDate(range.at(-1))+' '+range.at(-1).slice(0,4);
     return `<section class="panel fv-planner ${rolling?'fv-planner-compact':'fv-planner-month'} ${widePlanner?'fv-planner-wide':''} ${bills?'fv-with-bills':''}">
-      <div class="fv-bar"><div><h2>Monthly crew planner</h2><small>${period} · ${range.length} วัน · ${slots.reduce((n,slot)=>n+slot.people.length,0)} คน</small></div>
+      <div class="fv-bar"><div class="fv-planner-title"><details class="fv-planner-menu"><summary aria-label="เมนู FPSO Ventures" title="เมนู FPSO Ventures"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 4h14M2 9h14M2 14h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></summary></details><div><h2>Monthly crew planner</h2><small>${period} · ${range.length} วัน · ${slots.reduce((n,slot)=>n+slot.people.length,0)} คน</small></div></div>
       <div class="fv-actions">${filter('Find name or position')}${chooseMonth()}${button('วันนี้','planner-range')}<button type="button" data-fv="planner-back" title="ย้อน 7 วัน" aria-label="ย้อน 7 วัน">‹</button><button type="button" data-fv="planner-forward" title="ถัดไป 7 วัน" aria-label="ถัดไป 7 วัน">›</button>${button(widePlanner?'ย่อหน้าจอ':'เต็มจอ','planner-wide')}</div></div>${uploadReminder()}
       ${canFinance()?`<div class="fv-invoice-key"><label><input type="checkbox" name="plannerInvoices" ${bills?'checked':''}> Invoice</label>
       ${bills?'<span>เที่ยวบิน · โรงแรม · รถรับส่ง</span>'+Object.entries(billLabels).map(([key,name])=>'<span data-bill="'+key+'">'+name+'</span>').join(''):''}</div>`:''}
