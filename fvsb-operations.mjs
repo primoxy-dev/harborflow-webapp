@@ -460,9 +460,6 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       delete grid.dataset.anchor;
 
       grid.classList.add('fv-inline-month');
-      // Keep dates visible when 18px rows exceed the viewport.
-      const room=window.innerHeight-grid.getBoundingClientRect().top;
-      grid.style.maxHeight=Math.max(180,room-(widePlanner?2:14))+'px';
       for(const key of ['company','position']){
         const hide=hiddenColumns.has(key);
         grid.classList.toggle('fv-hide-'+key,hide);

@@ -809,7 +809,18 @@
 }
 
 /* Full calendar with invoice icons beneath each movement. */
-.fvsb-app .fv-planner-month .fv-month-scroll {max-height:none}
+.fvsb-app .fv-planner-month .fv-month-scroll {max-height:none;overflow-x:auto;overflow-y:hidden}
+@media (any-pointer:coarse) {
+ .fvsb-app .fv-planner-month .fv-month-scroll {
+   touch-action:pan-x pan-y pinch-zoom;
+   overscroll-behavior-x:contain;
+   overscroll-behavior-y:auto;
+ }
+ .fvsb-app .fv-planner-month.fv-planner-wide {overscroll-behavior-y:contain}
+}
+@container fvsb (min-width:601px) and (max-width:700px) {
+ .fvsb-app .fv-planner-month .fv-month-scroll :is(.fv-position,.fv-company) {position:sticky}
+}
 .fvsb-app .fv-planner-month .fv-month-scroll table {--name:156px;--number:30px;--company:67px;--position:125px}
 .fvsb-app .fv-planner-month .fv-month-scroll {scrollbar-color:#7191aa #edf3f8}
 .fvsb-app .fv-planner-month .fv-month-scroll tbody :is(td,th) {height:43px;padding-block:0}
