@@ -407,7 +407,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   function billStrip(cell,label){
     if(!cell?.bills)return '';
     const title=label+' · Invoice · '+cell.bills.map(b=>b.type+' '+billLabels[b.status]).join(' / ');
-    return '<button type="button" class="fv-bills" data-fv="planner-bills" data-id="'+esc(cell.id)+'" title="'+esc(title)+'" aria-label="'+esc(title)+'">'+cell.bills.map(b=>billIcon(b.type,b.status)).join('')+'</button>';
+    return '<button type="button" class="fv-bills" data-fv="planner-bills" data-id="'+esc(cell.id)+'" aria-label="'+esc(title)+'">'+cell.bills.map(b=>billIcon(b.type,b.status)).join('')+'</button>';
   }
   function showPlannerBills(id){
     if(!canFinance())return;
@@ -465,7 +465,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       // Use a single row height for the entire month, independent of visible trips.
       const row=Math.max(13,Math.min(40,Math.floor(room*16/Math.max(1,rows))/16));
       table.style.setProperty('--month-row',row+'px');
-      table.style.setProperty('--crew-font',Math.min(16,Math.floor(row))+'px');
+      table.style.setProperty('--crew-font',Math.min(14,Math.floor(row)-1)+'px');
       grid.classList.toggle('fv-stack-room',row>=32);
       const target=table.querySelector('thead [data-planner-day="'+anchor+'"]');
       if(target){
@@ -534,7 +534,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       if (!hues.has(key)) hues.set(key,(192+hues.size*137.508)%360);
       return `<tbody class="fv-slot" style="--role-hue:${hues.get(key).toFixed(1)}">
         ${slot.people.map((row,index)=>`<tr>${index===0?`<td class="fv-number" rowspan="${slot.people.length}">${esc(slot.no)}</td>`:''}
-          <th scope="row" class="fv-name" title="${esc(row.name)}">${esc(row.name)}${row.removed?chip('ถอนจากไฟล์','wait'):''}<small class="fv-compact-meta">${esc(row.company)} · ${esc(row.position)}</small></th>
+          <th scope="row" class="fv-name">${esc(row.name)}${row.removed?chip('ถอนจากไฟล์','wait'):''}<small class="fv-compact-meta">${esc(row.company)} · ${esc(row.position)}</small></th>
           ${index===0?`<td class="fv-company" rowspan="${slot.people.length}">${esc(slot.company)}</td><td class="fv-position" rowspan="${slot.people.length}">${esc(slot.position)}</td>`:''}
           ${range.map(on=>{
             const code=row.entries[on];
@@ -546,13 +546,13 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
             const changed=delta&&Object.hasOwn(delta,on);
             const note=changed?'Excel · '+(delta[on]??'ว่าง')+' → '+(people.find(p=>p.personId===row.personId)?.entries[on]??'ว่าง'):'';
             const star=changed?'<span class="fv-change-star" role="img" aria-label="'+esc(note)+'">*</span>':'';
-            return `<td data-planner-day="${on}"${changed?' class="fv-changed" title="'+esc(note)+'"':withdrawn?' title="Withdrawn"':''}>${star}${withdrawn?'—':code==='HO'||code==='HI'?`<span class="fv-movement-stack"><button type="button" class="fv-code ${code.toLowerCase()}" data-fv="round-day" data-id="${on}" data-mid="${esc(cell?.id)}" data-gate="${gate}" title="${esc(label)}" aria-label="${esc(label)}">${code}</button><span class="fv-movement-icons">${plannerIcon(gate)}${billStrip(cell,label)}</span><span class="fv-icon-preview" aria-hidden="true">${plannerIcon(gate)}${cell?.bills?.map(b=>billIcon(b.type,b.status)).join("")||""}</span></span>`:esc(code??'–')}</td>`;
+            return `<td data-planner-day="${on}"${changed?' class="fv-changed"':withdrawn?' aria-label="Withdrawn"':''}>${star}${withdrawn?'—':code==='HO'||code==='HI'?`<span class="fv-movement-stack"><button type="button" class="fv-code ${code.toLowerCase()}" data-fv="round-day" data-id="${on}" data-mid="${esc(cell?.id)}" data-gate="${gate}" aria-label="${esc(label)}">${code}</button><span class="fv-movement-icons">${plannerIcon(gate)}${billStrip(cell,label)}</span></span>`:esc(code??'–')}</td>`;
           }).join('')}</tr>`).join('')}</tbody>`;
     }).join('');
     const period=showDate(range[0])+(range[0].slice(0,4)!==range.at(-1).slice(0,4)?' '+range[0].slice(0,4):'')+' – '+showDate(range.at(-1))+' '+range.at(-1).slice(0,4);
     return `<section class="panel fv-planner ${rolling?'fv-planner-compact':'fv-planner-month'} ${widePlanner?'fv-planner-wide':''} ${bills?'fv-with-bills':''}">
-      <div class="fv-bar"><div class="fv-planner-title"><details class="fv-planner-menu"><summary aria-label="เมนู FPSO Ventures" title="เมนู FPSO Ventures"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 4h14M2 9h14M2 14h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></summary></details><div><h2>Monthly crew planner</h2><small>${period} · ${range.length} วัน · ${slots.reduce((n,slot)=>n+slot.people.length,0)} คน</small></div></div>
-      <div class="fv-actions">${filter('Find name or position')}${chooseMonth()}${button('วันนี้','planner-range')}<button type="button" data-fv="planner-back" title="ย้อน 7 วัน" aria-label="ย้อน 7 วัน">‹</button><button type="button" data-fv="planner-forward" title="ถัดไป 7 วัน" aria-label="ถัดไป 7 วัน">›</button>${button(widePlanner?'ย่อหน้าจอ':'เต็มจอ','planner-wide')}</div></div>${uploadReminder()}
+      <div class="fv-bar"><div class="fv-planner-title"><div><details class="fv-planner-menu"><summary aria-label="Monthly crew planner · เปิดเมนู FPSO Ventures"><h2>Monthly crew planner</h2></summary></details><small>${period} · ${range.length} วัน · ${slots.reduce((n,slot)=>n+slot.people.length,0)} คน</small></div></div>
+      <div class="fv-actions">${filter('Find name or position')}${chooseMonth()}${button('วันนี้','planner-range')}<button type="button" data-fv="planner-back" aria-label="ย้อน 7 วัน">‹</button><button type="button" data-fv="planner-forward" aria-label="ถัดไป 7 วัน">›</button>${button(widePlanner?'ย่อหน้าจอ':'เต็มจอ','planner-wide')}</div></div>${uploadReminder()}
       ${canFinance()?`<div class="fv-invoice-key"><label><input type="checkbox" name="plannerInvoices" ${bills?'checked':''}> Invoice</label>
       ${bills?'<span>เที่ยวบิน · โรงแรม · รถรับส่ง</span>'+Object.entries(billLabels).map(([key,name])=>'<span data-bill="'+key+'">'+name+'</span>').join(''):''}</div>`:''}
       <div class="fv-planner-key">
@@ -570,7 +570,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
               const inbound=active.filter(m=>m.direction==='Inbound').length;
               const label=weekdayName.format(new Date(on))+' '+showDate(on)+(r?` · ${inbound} Inbound / ${active.length-inbound} Outbound`:'');
               return `<th data-planner-day="${on}" class="${state().policy.receiveDays.includes(day)?'fv-review ':''}${hasCode||active.length?'fv-travel':''}">
-                <button type="button" data-fv="round-day" data-id="${on}" aria-label="${esc(label)}" title="${esc(label)}"><small>${weekdayName.format(new Date(on))}</small><b>${Number(on.slice(-2))}</b><small>${shortDate.format(new Date(on)).split(' ').at(-1)}</small></button></th>`;
+                <button type="button" data-fv="round-day" data-id="${on}" aria-label="${esc(label)}"><small>${weekdayName.format(new Date(on))}</small><b>${Number(on.slice(-2))}</b><small>${shortDate.format(new Date(on)).split(' ').at(-1)}</small></button></th>`;
             }).join('')}</tr></thead>${rows}</table></div>`}
       </section>`;
   }
