@@ -1831,7 +1831,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const files=mailFiles.get(draftKey(composer))||{};
     const missing=(emailTemplates[composer.template]?.files||[]).filter(role=>!files[role]);
     const row=(key,label,text)=>'<div class="fv-bar"><span><b>'+label+'</b>　'+esc(text)+'</span>'+
-      (text?button('คัดลอก','copy-web-mail',key):'')+'</div>';
+      (text?button(key==='cc'?'คัดลอก Cc':'คัดลอก','copy-web-mail',key):'')+'</div>';
     const hints=[
       web.manualHeaders?'รายชื่อยาวเกินลิงก์ กรุณาคัดลอกผู้รับและหัวข้อไปวางเอง':'',
       web.fields.bcc?'กรุณาคัดลอก Bcc ไปวางใน Outlook เอง':'',
@@ -1839,7 +1839,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       missing.length?'ยังขาดไฟล์ '+missing.map(k=>k==='ticket'?'E-ticket':'Manifest').join(', '):'',
       Object.keys(files).length?'แนบไฟล์ใน Outlook อีกครั้งก่อนส่ง • '+Object.values(files).map(f=>f.name).join(' · '):''
     ].filter(Boolean);
-    mailDialog('ตรวจสอบอีเมล',row('to','To',d.to)+row('cc','Cc',d.cc)+
+    mailDialog('ตรวจสอบอีเมล',row('to','To',d.to)+row('cc','Cc',web.fields.cc?.replaceAll(';','; ')||'')+
       (d.bcc?row('bcc','Bcc',d.bcc):'')+row('subject','Subject',d.subject)+
       '<div class="fv-review" data-web-body>'+mailMarkup(d.body)+'</div>'+
       hints.map(h=>'<strong>'+esc(h)+'</strong>').join('')+
@@ -1854,7 +1854,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const key=target.dataset.id;
     const notice=dialog.querySelector('[role=alert]');
     const body=dialog.querySelector('[data-web-body]');
-    const value=key==='body'?body.innerText:composer.draft[key];
+    const value=key==='body'?body.innerText:key==='cc'?target.previousElementSibling.lastChild.textContent.trim():composer.draft[key];
     try{
       if(key==='body'&&navigator.clipboard?.write&&window.ClipboardItem){
         await navigator.clipboard.write([new ClipboardItem({
@@ -1864,7 +1864,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       }else await navigator.clipboard.writeText(value);
       notice.textContent='';
       target.textContent='คัดลอกแล้ว ✓';
-      setTimeout(()=>{target.textContent=key==='body'?'คัดลอกเนื้อหา':'คัดลอก';},1800);
+      setTimeout(()=>{target.textContent=key==='body'?'คัดลอกเนื้อหา':key==='cc'?'คัดลอก Cc':'คัดลอก';},1800);
     }catch{
       const selection=window.getSelection();
       const range=document.createRange();
