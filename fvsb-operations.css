@@ -731,7 +731,7 @@
 .fvsb-app .fc-invoice .stay-date{align-content:start;gap:5px;font-size:13px}
 .fvsb-app .fc-invoice .stay-date button{min-height:36px}
 
-.fvsb-app .fv-planner h2 {font-size:18px;letter-spacing:-.25px}
+.fvsb-app .fv-planner h2 {font-size:17px;letter-spacing:-.25px}
 .fvsb-app .fv-planner .fv-bar small {color:var(--teal);font-size:13px}
 .fvsb-app .fv-planner .fv-actions {align-items:end}
 .fvsb-app .fv-planner .fv-filter {margin:0}
@@ -766,7 +766,7 @@
 .fvsb-app .fv-invoice-key input {width:15px;height:15px;accent-color:#007d75}
 .fvsb-app .fv-invoice-key [data-bill] {padding:2px 7px;border-radius:5px}
 .fvsb-app .fv-month-scroll .fv-bills {display:flex;justify-content:center;align-items:center;gap:2px;padding:1px;margin:1px auto 0;background:transparent;border:0;width:100%;min-height:0;border-radius:5px}
-.fvsb-app .fv-bills:is(:hover,:focus-visible) {outline:2px solid #138779}
+.fvsb-app .fv-bills:focus-visible {outline:2px solid #138779}
 .fvsb-app .fv-bill-icon {display:inline-grid;place-items:center;border-radius:5px;width:19px;height:19px}
 .fvsb-app .fv-bill-icon svg {width:14px;height:14px}
 .fvsb-app [data-bill="missing"] {color:#b42332;background:#ffe7e6}
@@ -852,17 +852,15 @@
  .fvsb-app .fv-planner-month .fv-month-scroll table {font-size:14px}
  .fvsb-app .fv-planner-month .fv-month-scroll .fv-position {font-size:13px}
  .fvsb-app .fv-planner-month .fv-month-scroll thead button {padding:1px 0;line-height:1.05}
- .fvsb-app .fv-planner-month .fv-month-scroll thead button b {font-size:16px}
  .fvsb-app .fv-planner-month .fv-month-scroll thead small {font-size:11px}
 }
 
 @container fvsb (min-width:980px){
  .fvsb-app .fv-planner-month .fv-month-scroll table {margin-bottom:3px;--name:252px;--company:80px;--position:180px;--number:32px}
  .fvsb-app .fv-planner-month .fv-inline-month thead button {display:flex;align-items:center;justify-content:center;gap:5px;min-height:26px}
- .fvsb-app .fv-planner-month .fv-month-scroll thead button b {font-size:18px}
  .fvsb-app .fv-planner-month .fv-month-scroll thead small {font-size:12px}
- .fvsb-app .fv-planner-month .fv-month-scroll tbody :is(td,th) {font-size:var(--crew-font,15px);line-height:calc(var(--month-row,20px) - 1px)}
- .fvsb-app .fv-planner-month .fv-month-scroll tbody :is(.fv-position,.fv-company) {font-size:min(14px,var(--crew-font));line-height:1}
+ .fvsb-app .fv-planner-month .fv-month-scroll tbody :is(td,th) {font-size:var(--crew-font,14px);line-height:calc(var(--month-row,20px) - 1px)}
+ .fvsb-app .fv-planner-month .fv-month-scroll tbody :is(.fv-position,.fv-company) {font-size:min(13px,var(--crew-font));line-height:1}
  .fvsb-app .fv-planner-month .fv-inline-month :is(.fv-code[data-gate],.fv-bills,.fv-bill-icon) {height:var(--badge-size);line-height:1;vertical-align:top}
  .fvsb-app .fv-planner-month .fv-inline-month .fv-code[data-gate] {height:var(--badge-size);font-size:min(14px,var(--badge-size));padding:0 5px;vertical-align:top}
  .fvsb-app .fv-planner-month .fv-inline-month .fv-bill-icon {width:17px}
@@ -873,11 +871,11 @@
 .fvsb-app:has(.fv-planner-month) > .fv-header {background:transparent;color:var(--ink);border:0;box-shadow:none}
 .fvsb-app:has(.fv-planner-month) > .fv-header p {color:var(--muted)}
 .fvsb-app:has(.fv-planner-menu) > .fv-header {display:none}
-.fvsb-app .fv-planner-title {display:flex;align-items:center;gap:9px}
+
 .fvsb-app .fv-planner-menu {position:relative}
-.fvsb-app .fv-planner-menu summary {list-style:none;cursor:pointer;display:grid;place-items:center;color:var(--teal);width:32px;height:32px;border:1px solid var(--line);border-radius:8px}
+.fvsb-app .fv-planner-menu summary {list-style:none;cursor:pointer;width:fit-content}
 .fvsb-app .fv-planner-menu summary::-webkit-details-marker {display:none}
-.fvsb-app .fv-planner-menu[open] summary {background:var(--green-bg)}
+.fvsb-app .fv-planner-menu summary:focus-visible h2 {color:var(--teal);text-decoration:underline;text-underline-offset:3px}
 .fvsb-app .fv-planner-menu .fv-nav {position:absolute;top:calc(100% + 5px);left:0;z-index:20;display:grid;grid-template-columns:1fr;width:min(270px,80vw);padding:10px;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px #10233d24;max-height:70vh;overflow:auto}
 .fvsb-app .fv-planner-menu .fv-nav :is(button,select) {width:100%;text-align:left}
 .fvsb-app .fv-planner-menu .fv-actions {display:grid}
@@ -901,13 +899,3 @@
 .fvsb-app .fv-stack-room .fv-movement-stack {flex-direction:column;align-items:center;gap:1px;--icon:min(19px,calc(var(--month-row) - 18px))}
 .fvsb-app .fv-stack-room .fv-movement-icons {align-self:center}
 .fvsb-app .fv-planner-month .fv-month-scroll tbody :is(.fv-position,.fv-company) {line-height:min(15px,calc(var(--month-row) - 1px))}
-
-.fvsb-app .fv-icon-preview {display:none}
-/* Expand below the badge without changing the roster's row height. */
-.fvsb-app .fv-month-scroll:not(.fv-stack-room) .fv-movement-stack:is(:hover,:focus-within) {position:relative;z-index:1}
-.fvsb-app .fv-month-scroll:not(.fv-stack-room) .fv-movement-stack:is(:hover,:focus-within) .fv-icon-preview {
- display:flex;align-items:center;gap:4px;pointer-events:none;position:absolute;top:100%;left:50%;transform:translateX(-50%);--icon:22px;
- background:var(--card);border:1px solid var(--line);border-radius:6px;box-shadow:0 3px 9px #10233d26;padding:3px 5px;
-}
-.fvsb-app .fv-month-scroll:not(.fv-stack-room) .fv-movement-stack:is(:hover,:focus-within) .fv-icon-preview .fv-bill-icon {width:24px;height:22px}
-.fvsb-app .fv-month-scroll:not(.fv-stack-room) .fv-slot:nth-last-of-type(-n+2) .fv-movement-stack:is(:hover,:focus-within) .fv-icon-preview {top:auto;bottom:100%}
