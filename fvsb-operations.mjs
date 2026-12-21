@@ -72,7 +72,7 @@ import {flightInvoices,invoiceTotals,plannerInvoices} from './lib/fvsb-invoices.
 export function openFvsbOperations(section,targetDate='',resume=null) {
   if (booted.has(section)) return booted.get(section)(targetDate,resume);
   addStyles();
-  section.innerHTML=`<div class="fvsb-app"><header class="panel fv-header"><div><h2>FVSB Operations</h2><p>Bualuang · Crew Change</p></div>
+  section.innerHTML=`<div class="fvsb-app"><header class="panel fv-header" style="display:none"><div><h2>FVSB Operations</h2><p>Bualuang · Crew Change</p></div>
     <div class="fv-actions" data-fv-actions></div></header><nav class="fv-nav" aria-label="FVSB Operations" data-fv-nav></nav>
     <div class="fv-notice" data-fv-message role="status"></div><div data-fv-body></div><dialog aria-labelledby="fv-dialog-title" data-fv-dialog></dialog></div>`;
   const root=section.firstElementChild;
@@ -230,6 +230,8 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       for(const item of body.querySelectorAll('.fv-invoice-key,.fv-upload-due'))tools.prepend(item);
     }
     const menu=body.querySelector('.fv-planner-menu');
+    // Keep the shell hidden until the restored view owns its navigation.
+    find('.fv-header').style.display=menu||body.querySelector('.fv-round-title')?'none':'';
     if(menu){
       nav.append(find('[data-fv-actions]'));
       menu.append(nav);
@@ -457,11 +459,10 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       const anchor=grid.dataset.anchor||firstCalendarDay(grid);
       delete grid.dataset.anchor;
 
-      const space=window.innerHeight-grid.getBoundingClientRect().top-(widePlanner&&window.innerWidth>=1100?2:23);
-      const rows=table.rows.length-1;
-      const inline=space<rows*39+54;
-      grid.classList.toggle('fv-inline-month',inline);
-      const desktop=width>=960;
+      grid.classList.add('fv-inline-month');
+      // Keep dates visible when 18px rows exceed the viewport.
+      const room=window.innerHeight-grid.getBoundingClientRect().top;
+      grid.style.maxHeight=Math.max(180,room-(widePlanner?2:14))+'px';
       for(const key of ['company','position']){
         const hide=hiddenColumns.has(key);
         grid.classList.toggle('fv-hide-'+key,hide);
@@ -469,19 +470,14 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       }
       const styles=getComputedStyle(table);
       const fixed=['number','name','company','position'].reduce((sum,key)=>sum+parseFloat(styles.getPropertyValue('--'+key)),0);
-      const preferred=showPlannerInvoices&&canFinance()?136:92;
-      const available=width-fixed;
+      const preferred=showPlannerInvoices&&canFinance()?112:76;
+      const available=grid.clientWidth-fixed;
       const columns=Math.max(1,Math.floor(available/preferred));
       const dayWidth=(columns>1?Math.floor(available/columns):preferred);
       table.style.minWidth=fixed+dates*dayWidth+'px';
-      // Keep the date headers at native size. Only fit the body rows vertically.
       table.style.zoom=1;
-      const room=space-table.tHead.getBoundingClientRect().height;
-      // Use a single row height for the entire month, independent of visible trips.
-      const row=Math.max(13,Math.min(20,Math.floor(room*16/Math.max(1,rows))/16));
-      table.style.setProperty('--month-row',row+'px');
-      table.style.setProperty('--crew-font',Math.min(14,Math.floor(row)-1)+'px');
-      grid.classList.toggle('fv-stack-room',row>=32);
+      table.style.setProperty('--month-row','18px');
+      table.style.setProperty('--crew-font','9px');
       const target=table.querySelector('thead [data-planner-day="'+anchor+'"]');
       if(target){
         const edge=plannerEdge(grid);
