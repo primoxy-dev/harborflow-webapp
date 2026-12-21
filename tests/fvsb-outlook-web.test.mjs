@@ -8,10 +8,12 @@ test('Outlook compose link encodes Unicode and email fields without disclosing B
   const link=new URL(url);
   assert.equal(link.origin,'https://outlook.office.com');
   assert.equal(link.pathname,'/mail/deeplink/compose');
-  assert.equal(link.searchParams.get('to'),'first+crew@example.org;two@example.org');
-  assert.equal(link.searchParams.get('cc'),'ops@example.org');
-  assert.equal(link.searchParams.get('subject'),draft.subject);
-  assert.equal(link.searchParams.get('body'),draft.body);
+  const message=new URL(link.searchParams.get('mailtouri'));
+  assert.equal(message.protocol,'mailto:');
+  assert.equal(decodeURIComponent(message.pathname),'first+crew@example.org,two@example.org');
+  assert.equal(message.searchParams.get('cc'),'ops@example.org');
+  assert.equal(message.searchParams.get('subject'),draft.subject);
+  assert.equal(message.searchParams.get('body'),draft.body);
   assert.equal(paste,false);
   assert.ok(!url.includes('hidden'));
 });
@@ -25,4 +27,17 @@ test('Rich, manifest and long drafts require paste instead of URL truncation',()
   assert.ok(long.manualHeaders&&long.paste);
   assert.equal(new URL(long.url).search,'');
   assert.throws(()=>outlookWebDraft('followup',{subject:'Bad\nHeader'}));
+});
+
+test('Multiple Cc addresses survive rich and long drafts, and no Cc keeps plain compose',()=>{
+  for(const body of ['**formatted**','long'.repeat(700)]){
+    const {url,paste}=outlookWebDraft('flight-request',{to:'ops@example.org',cc:'Name, First <one@example.org>; two+crew@example.org',body});
+    const message=new URL(new URL(url).searchParams.get('mailtouri'));
+    assert.equal(message.searchParams.get('cc'),'one@example.org,two+crew@example.org');
+    assert.equal(message.searchParams.has('body'),false);
+    assert.ok(paste);
+  }
+  const plain=new URL(outlookWebDraft('followup',{to:'ops@example.org',body:'OK'}).url);
+  assert.equal(plain.searchParams.get('to'),'ops@example.org');
+  assert.equal(plain.searchParams.has('mailtouri'),false);
 });
