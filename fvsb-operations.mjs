@@ -8,7 +8,7 @@ import {rotationTimeline} from './lib/fvsb-timeline.mjs';
 import {readFvsbSchedule} from './fpso-schedule.mjs';
 import {actionsRequired,flightPlan,flightWarnings,hotelPolicy,defaultPolicy,readiness,statuses,movementTypes,personnelTypes,serviceTypes,phases,flowForRotation,customChecklist} from './lib/fvsb-model.mjs';
 import {workflowContacts} from './lib/fvsb-workflows.mjs';
-import {flightHeaders,quoteChoices,quoteBody,withDefaultCc,isCrewManifest,manifestDirection,joiningDraft,composeRotationEmail,emailTemplates,emailTemplatesByStep,exportRotationEmail} from './lib/fvsb-mail.mjs';
+import {outlookWebDraft,flightHeaders,quoteChoices,quoteBody,withDefaultCc,isCrewManifest,manifestDirection,joiningDraft,composeRotationEmail,emailTemplates,emailTemplatesByStep,exportRotationEmail} from './lib/fvsb-mail.mjs';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const dayMs=86400000;
@@ -1042,7 +1042,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         const control='<input type="checkbox" aria-label="'+esc(label)+'" '+(t?'data-fv-check="'+esc(t.id)+'" ':'')+(t&&done(t)?'checked ':'')+(locked?'disabled':'')+'>';
         return '<div class="ft-check">'+control+(t?button(label,'edit-task',t.id):'<span>'+label+'</span>')+'</div>';
       };
-    const arrivals={BKK:'พบคนรถที่ BKK (สุวรรณภูมิ)',DMK:'พบคนรถที่ DMK (ดอนเมือง)',hotel:'เดินทางไปโรงแรมเอง'};
+    const arrivals=selected?.code==='HI'?{home:'เดินทางกลับบ้านเอง'}:{BKK:'พบคนรถที่ BKK (สุวรรณภูมิ)',DMK:'พบคนรถที่ DMK (ดอนเมือง)',hotel:'เดินทางไปโรงแรมเอง'};
     const meeting=selected?.m.flightMode==='agent'?selected.m.agentMeeting||'':selected?.m.flightMode||'';
     function stayPanel(s){
       const check=(i,kind,label)=>{
@@ -1145,7 +1145,9 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       const locked=!canEdit||selected.m.executed||['Executed','Reconciliation'].includes(r.phase);
       const agent=s.mode==='agent';
       const control=' data-arrival="'+esc(mid)+'" '+(locked?'disabled':'');
-      const choices=selected.code==='HO'?'<div class="ft-route ft-arrival">'+
+      const choices=selected.code==='HI'?
+        '<div class="ft-route ft-arrival"><label class="ft-check"><input type="checkbox" value="home" '+control+(s.mode==='home'?' checked':'')+'>เดินทางกลับบ้านเอง</label></div>':
+        selected.code==='HO'?'<div class="ft-route ft-arrival">'+
         '<label class="ft-meet">การเดินทาง<select'+control+'>'+opts({'':agent?'ยังไม่ระบุจุดนัดพบ':'จองผ่าน Travel Cue',...arrivals},meeting)+'</select></label>'+
         '<label class="ft-check"><input type="checkbox" value="agent" '+control+(agent?' checked':'')+'>เอเจนต์ต่างประเทศจองตั๋วแล้ว</label>'+
         (agent?'<label>รายละเอียดเที่ยวบิน<textarea data-agent-flight rows="2" maxlength="1000" placeholder="เช่น TG318 · 4 Jan 2027 · BOM → BKK · 23:20 – 05:05 (+1)" '+(locked?'readonly':'')+'>'+esc(selected.m.agentFlight||'')+'</textarea></label>'+
@@ -1164,7 +1166,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     }
     function panel(s,i){
       const opened=index===i;
-      const summary=s.mode?(s.mode==='agent'?'✓ เอเจนต์จองแล้ว'+(meeting?' · '+(meeting==='hotel'?'ไปโรงแรมเอง':meeting):''):s.mode==='hotel'?'✓ ไปโรงแรมเอง':'✓ พบรถที่ '+s.mode):s.restricted?'จำกัดสิทธิ์':!s.applicable?(i===2?'ไม่มีงานจอง':'ไม่เกี่ยวข้อง'):s.finished?'✓ ครบแล้ว':s.total?s.complete+'/'+s.total+' · ค้าง':'ไม่มีรายการ';
+      const summary=s.mode==='home'?'✓ เดินทางกลับบ้านเอง':s.mode?(s.mode==='agent'?'✓ เอเจนต์จองแล้ว'+(meeting?' · '+(meeting==='hotel'?'ไปโรงแรมเอง':meeting):''):s.mode==='hotel'?'✓ ไปโรงแรมเอง':'✓ พบรถที่ '+s.mode):s.restricted?'จำกัดสิทธิ์':!s.applicable?(i===2?'ไม่มีงานจอง':'ไม่เกี่ยวข้อง'):s.finished?'✓ ครบแล้ว':s.total?s.complete+'/'+s.total+' · ค้าง':'ไม่มีรายการ';
       const header=`<button type="button" class="fs-head" data-fv="fs-service" data-id="${s.types[0]}" aria-expanded="${opened}"><span class="fs-icon">${flowIcon(i)}</span><strong>${s.title}${i===2?'<small class="fs-cert-alert" data-training-summary="'+esc(mid)+'" aria-live="polite">กำลังตรวจใบรับรอง…</small>':''}</strong>${chip(summary,s.finished?'ready':s.total?'wait':'')}<span class="fs-chevron"></span></button>`;
       if(!opened)return header;
       if(i===3&&!record.grant.medical)return header+'<p class="fs-box">ต้องมีสิทธิ์ Medical เพื่อดูรายละเอียด</p>';
@@ -1822,6 +1824,57 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     </form>`;
   }
   const mailMarkup=text=>formattedBody(text).split('<body>')[1].split('</body>')[0];
+  function showReview(d){
+    let web;
+    try {web=outlookWebDraft(composer.template,d);}
+    catch(error){say(error.message,true);return;}
+    const files=mailFiles.get(draftKey(composer))||{};
+    const missing=(emailTemplates[composer.template]?.files||[]).filter(role=>!files[role]);
+    const row=(key,label,text)=>'<div class="fv-bar"><span><b>'+label+'</b>　'+esc(text)+'</span>'+
+      (text?button('คัดลอก','copy-web-mail',key):'')+'</div>';
+    const hints=[
+      web.manualHeaders?'รายชื่อยาวเกินลิงก์ กรุณาคัดลอกผู้รับและหัวข้อไปวางเอง':'',
+      web.fields.bcc?'กรุณาคัดลอก Bcc ไปวางใน Outlook เอง':'',
+      web.paste?'กดคัดลอกเนื้อหา แล้ววางใน Outlook เพื่อคงรูปแบบและตาราง':'',
+      missing.length?'ยังขาดไฟล์ '+missing.map(k=>k==='ticket'?'E-ticket':'Manifest').join(', '):'',
+      Object.keys(files).length?'แนบไฟล์ใน Outlook อีกครั้งก่อนส่ง • '+Object.values(files).map(f=>f.name).join(' · '):''
+    ].filter(Boolean);
+    mailDialog('ตรวจสอบอีเมล',row('to','To',d.to)+row('cc','Cc',d.cc)+
+      (d.bcc?row('bcc','Bcc',d.bcc):'')+row('subject','Subject',d.subject)+
+      '<div class="fv-review" data-web-body>'+mailMarkup(d.body)+'</div>'+
+      hints.map(h=>'<strong>'+esc(h)+'</strong>').join('')+
+      '<small>ตรวจบัญชีผู้ส่งและผู้รับใน Outlook แล้วกดส่งที่นั่น การเปิดร่างจะไม่เปลี่ยนสถานะงาน</small>'+
+      '<div class="fv-actions">'+button('คัดลอกเนื้อหา','copy-web-mail','body')+
+      '<a class="fv-open-outlook" href="'+esc(web.url)+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">เปิด Outlook บนเว็บ ↗</a></div>'+
+      '<details><summary>ตัวเลือกเพิ่มเติม</summary><p>ลิงก์อาจมีผู้รับ หัวข้อ และข้อความสั้นในประวัติเบราว์เซอร์</p>'+
+      '<a target="_blank" rel="noopener noreferrer" href="https://outlook.office.com/mail/deeplink/compose">เปิดร่างเปล่า</a> '+button('ดาวน์โหลดร่าง .eml','download-draft')+'</details>');
+  }
+  async function copyWebMail(target){
+    if(!composer)return;
+    const key=target.dataset.id;
+    const notice=dialog.querySelector('[role=alert]');
+    const body=dialog.querySelector('[data-web-body]');
+    const value=key==='body'?body.innerText:composer.draft[key];
+    try{
+      if(key==='body'&&navigator.clipboard?.write&&window.ClipboardItem){
+        await navigator.clipboard.write([new ClipboardItem({
+          'text/html':new Blob([body.innerHTML],{type:'text/html'}),
+          'text/plain':new Blob([value],{type:'text/plain'})
+        })]);
+      }else await navigator.clipboard.writeText(value);
+      notice.textContent='';
+      target.textContent='คัดลอกแล้ว ✓';
+      setTimeout(()=>{target.textContent=key==='body'?'คัดลอกเนื้อหา':'คัดลอก';},1800);
+    }catch{
+      const selection=window.getSelection();
+      const range=document.createRange();
+      const node=key==='body'?body:target.previousElementSibling.lastChild;
+      range.selectNodeContents(node);
+      selection.removeAllRanges();selection.addRange(range);
+      notice.textContent='เลือกข้อความไว้แล้ว กรุณากดคัดลอกบนอุปกรณ์';
+    }
+  }
+
   function mailDialog(title,content){
     form=null;
     dialog.innerHTML='<div class="fv-bar"><h2 id="fv-dialog-title">'+esc(title)+'</h2>'+button('ปิด','close-dialog')+'</div><div class="fv-mail-list">'+content+'</div><p role="alert" class="fv-error"></p>';
@@ -2393,8 +2446,9 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         }
         const d=composer.draft;
         if(isCrewManifest(composer.template)&&!d.to){say(composer.lookup||'ตรวจสอบผู้รับ',true);break;}
-        mailDialog('ตรวจสอบอีเมล','<p>To　'+esc(d.to)+'</p><p>Cc　'+esc(d.cc)+'</p>'+(d.bcc?'<p>Bcc　'+esc(d.bcc)+'</p>':'')+'<strong>'+esc(d.subject)+'</strong><div class="fv-review">'+mailMarkup(d.body)+'</div><small>เปิดไฟล์ใน Outlook เพื่อตรวจทานและส่ง</small>'+button('ดาวน์โหลดร่าง .eml','download-draft','',true));break;
+        showReview(d);break;
       }
+      case 'copy-web-mail':void copyWebMail(target);break;
       case 'download-draft': {
         if (!composer || !editable()) break;
         const item=composer;
@@ -2675,6 +2729,12 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     if(element.dataset.arrival){
       const m=movement(element.dataset.arrival);
       if(!m)return;
+      if(element.value==='home'){
+        const mode=element.checked?'home':'';
+        element.checked=m.flightMode==='home';
+        await saveArrival(m.id,mode);
+        return;
+      }
       const panel=element.closest('.ft-arrival');
       const point=panel.querySelector('select[data-arrival]');
       const agent=panel.querySelector('input[data-arrival]');

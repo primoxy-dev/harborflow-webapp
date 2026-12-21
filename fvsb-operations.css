@@ -936,3 +936,7 @@
 
 .fvsb-app .fv-planner-month .fv-month-scroll table :is(th,td,button,b,small,.fv-change-star) {font-size:var(--crew-font,9px)}
 .fvsb-app .fv-planner-month .fv-planner-key svg {width:12px;height:12px}
+.fvsb-app .fv-mail-list .fv-open-outlook {display:inline-flex;align-items:center;justify-content:center;padding:10px 15px;background:#087970;color:white;border-radius:8px;text-decoration:none;font-weight:600}
+.fvsb-app .fv-mail-list [data-web-body] {background:white;color:var(--ink);padding:12px;border:1px solid var(--line);border-radius:8px;max-height:36vh}
+.fvsb-app .fv-mail-list:has([data-web-body]) {grid-template-columns:minmax(0,1fr);gap:9px}
+.fvsb-app .fv-mail-list [data-fv="copy-web-mail"]:not([data-id="body"]) {font-size:12px;padding:4px 8px}
