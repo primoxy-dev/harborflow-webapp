@@ -899,3 +899,27 @@
 .fvsb-app .fv-stack-room .fv-movement-stack {flex-direction:column;align-items:center;gap:1px;--icon:min(19px,calc(var(--month-row) - 18px))}
 .fvsb-app .fv-stack-room .fv-movement-icons {align-self:center}
 .fvsb-app .fv-planner-month .fv-month-scroll tbody :is(.fv-position,.fv-company) {line-height:min(15px,calc(var(--month-row) - 1px))}
+
+.fvsb-app .fv-month-scroll.fv-hide-company .fv-company,
+.fvsb-app .fv-month-scroll.fv-hide-position .fv-position {display:none}
+.fvsb-app .fv-actions .fv-col-toggle {display:inline-flex;align-items:center;gap:5px;font-size:13px;color:#07746f;background:#eefaf8;border-color:#bce4dd}
+.fvsb-app .fv-actions .fv-col-toggle[aria-pressed=false] {background:#fff;color:#596e86;border-color:#d6e1ed}
+@media(min-width:1100px){
+ .fvsb-app .fv-planner-month.fv-planner-wide {padding:2px 8px;border:0}
+ .fvsb-app .fv-planner-wide .fv-bar {margin:0 0 2px;min-height:30px;gap:5px}
+ .fvsb-app .fv-planner-wide .fv-planner-title small,.fvsb-app .fv-planner-wide .fv-planner-key,.fvsb-app .fv-planner-wide .fv-invoice-key>span,.fvsb-app .fv-planner-wide .fv-upload-due>div {display:none}
+ .fvsb-app .fv-planner-wide .fv-bar>.fv-actions {gap:5px}
+ .fvsb-app .fv-planner-wide .fv-bar>.fv-actions :is(button,input:not([type=checkbox])) {min-height:28px;height:28px;padding:2px 7px;font-size:13px}
+ .fvsb-app .fv-planner-wide .fv-bar>.fv-actions input[type=search] {width:150px}
+ .fvsb-app .fv-planner-wide :is(.fv-invoice-key,.fv-upload-due) {width:auto;margin:0;padding:0;gap:3px}
+ .fvsb-app .fv-planner-wide .fv-month-scroll {scrollbar-width:none}
+ .fvsb-app .fv-planner-wide .fv-month-scroll::-webkit-scrollbar {display:none}
+ .fvsb-app .fv-planner-wide .fv-month-scroll table {margin-bottom:0}
+ .fvsb-app .fv-planner-wide .fv-month-scroll thead th {height:26px;padding-block:0}
+ .fvsb-app .fv-planner-wide .fv-inline-month thead button {min-height:24px}
+}
+@media(min-width:1100px){
+ .fvsb-app .fv-planner-wide .fv-bar>.fv-actions {align-items:center;margin:0}
+ .fvsb-app .fv-planner-wide .fv-invoice-key input[type=checkbox] {height:15px;margin:0}
+ .fvsb-app .fv-planner-wide .fv-bar>.fv-actions label {margin:0}
+}
