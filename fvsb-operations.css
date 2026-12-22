@@ -940,3 +940,13 @@
 .fvsb-app .fv-mail-list [data-web-body] {background:white;color:var(--ink);padding:12px;border:1px solid var(--line);border-radius:8px;max-height:36vh}
 .fvsb-app .fv-mail-list:has([data-web-body]) {grid-template-columns:minmax(0,1fr);gap:9px}
 .fvsb-app .fv-mail-list [data-fv="copy-web-mail"]:not([data-id="body"]) {font-size:12px;padding:4px 8px}
+.fvsb-app .fv-med{display:grid;gap:10px}
+.fvsb-app .fv-med-block{border:1px solid #dbe6ef;border-radius:9px;background:white}
+.fvsb-app .fv-med-block summary{cursor:pointer;color:#076e6a;font-weight:600;padding:10px 12px}
+.fvsb-app .fv-med-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;align-items:end;padding:0 12px 12px}
+.fvsb-app .fv-med-form label{min-width:0;display:grid;gap:4px}
+.fvsb-app .fv-med-form :is(input,select){width:100%;min-width:0;box-sizing:border-box;font:inherit;font-size:14px;background:#fff;color:#102a43;border:1px solid #cadbe9;border-radius:8px;padding:6px 9px;min-height:38px}
+.fvsb-app .fv-med-form :is(input,select):focus{outline:2px solid #12827c;outline-offset:1px}
+.fvsb-app .fv-med-form[data-medical=visit] button{grid-column:1/-1;justify-self:end;min-width:110px}
+@media(max-width:560px){.fvsb-app .fv-med-form{grid-template-columns:minmax(0,1fr)}}
+.fvsb-app .fv-med-age{grid-column:1/-1;color:#425f78}
