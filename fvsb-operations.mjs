@@ -2,7 +2,7 @@ import {plannerWindow,plannerUploadDue,candidates,rosterDiff,plannerNumbers,ordi
 import {kantaryMonths,kantaryRows,hotelDraft,formattedBody,isHotel,hotelKey,hotelLabels} from './lib/fvsb-hotel.mjs';
 import {applyFvsb,mealPolicy,invoiceBookingTypes} from './lib/fvsb-model.mjs';
 import {flightOptionsFromText,flightOptionText,flightWindow} from './lib/fvsb-service-flow.mjs';
-import {parseFlightLine,checkProgress,individualServices,airportLeg,routeDiffers,routeText,passengerTicket} from './lib/fvsb-service-flow.mjs';
+import {parseFlightLine,checkProgress,individualServices,airportLeg,routeDiffers,routeText,passengerTicket,transportDefaults} from './lib/fvsb-service-flow.mjs';
 import {courses as certCourses,rotationTraining} from './lib/fv-certificates.mjs';
 import {rotationTimeline} from './lib/fvsb-timeline.mjs';
 import {readFvsbSchedule} from './fpso-schedule.mjs';
@@ -1047,6 +1047,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     function stayPanel(s){
       const hi=selected.code==='HI';
       const skip=hi&&selected.m.noHotel;
+      const ride=transportDefaults(s.records,r.date,skip);
       const check=(i,kind,label)=>{
         const t=s.checks[i];
         if(t)return line(t,label,true);
@@ -1067,7 +1068,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         const inputs=hotel?field('vendor','ชื่อโรงแรม','','text','list="stay-hotels" required')+
           '<datalist id="stay-hotels">'+names.map(v=>'<option value="'+esc(v)+'"></option>').join('')+'</datalist>'+
           field('inTime','เวลาเข้า','','time')+field('outTime','เวลาออก','','time')+field('checkIn','Check-in',start,'date','required')+field('checkOut','Check-out',plus(start,1),'date','required'):
-          field('time','เวลารับ','','time')+field('date','Date',r.date,'date','required')+field('pickup','From','','text','required')+field('destination','To','','text','required')+
+          field('time','เวลารับ','','time')+field('date','Date',r.date,'date','required')+field('pickup','From',ride.pickup,'text','required')+field('destination','To',ride.destination,'text','required')+
           select('provider','Provided by',['GAC','Sub'],'GAC');
         return '<div class="stay-list '+(hotel?'stay-hotel':'stay-car')+'">'+
           (saved?'<div class="stay-row stay-head">'+headers.map(h=>'<span>'+h+'</span>').join('')+'</div>'+saved:'')+
