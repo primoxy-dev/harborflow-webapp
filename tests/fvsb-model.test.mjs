@@ -507,3 +507,19 @@ test('HI no hotel keeps transport, other crew and restored hotel checks intact',
  assert.deepEqual(section(id).checks.map(t=>t?.id),before);
  assert.throws(()=>w.save('movement',{...input,personId:w.person('Joining'),direction:'Inbound',noHotel:true}));
 });
+test('medical report expiry and HI appointment require separate inputs',()=>{
+ const w=workspace(),rotationId=w.round(),personId=w.person('Test medical');
+ const add=direction=>w.save('movement',{rotationId,personId,direction,services:['Medical']});
+ const movementId=add('Outbound');
+ const ho=w.save('movement',{rotationId,personId:w.person('Test HO'),direction:'Inbound',services:['Medical']});
+ const appt={movementId,rotationId,type:'Medical',date:'2027-01-12',status:'Confirmed',details:{program:'Medco 2 ≥ 40 years',kor5:'no'}};
+ assert.throws(()=>w.save('booking',{...appt,movementId:ho}));
+ assert.throws(()=>w.save('booking',{...appt,details:{program:appt.details.program}}));
+ assert.throws(()=>w.save('booking',{...appt,details:{kor5:'yes'}}));
+ const id=w.save('booking',appt);
+ assert.equal(w.state.bookings.find(b=>b.id===id).details.kor5,'no');
+ assert.equal(w.state.documents.length,0);
+ w.save('document',{kind:'Medical',personId,issuedOn:'2024-02-29',label:'test'});
+ assert.equal(w.state.documents[0].expiry,'2025-02-28');
+ assert.equal(w.state.tasks.filter(t=>t.key.startsWith('expiry:')&&!t.withdrawn).length,3);
+});
