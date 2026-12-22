@@ -1045,6 +1045,8 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const arrivals=selected?.code==='HI'?{home:'เดินทางกลับบ้านเอง'}:{BKK:'พบคนรถที่ BKK (สุวรรณภูมิ)',DMK:'พบคนรถที่ DMK (ดอนเมือง)',hotel:'เดินทางไปโรงแรมเอง'};
     const meeting=selected?.m.flightMode==='agent'?selected.m.agentMeeting||'':selected?.m.flightMode||'';
     function stayPanel(s){
+      const hi=selected.code==='HI';
+      const skip=hi&&selected.m.noHotel;
       const check=(i,kind,label)=>{
         const t=s.checks[i];
         if(t)return line(t,label,true);
@@ -1069,17 +1071,19 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
           select('provider','Provided by',['GAC','Sub'],'GAC');
         return '<div class="stay-list '+(hotel?'stay-hotel':'stay-car')+'">'+
           (saved?'<div class="stay-row stay-head">'+headers.map(h=>'<span>'+h+'</span>').join('')+'</div>'+saved:'')+
-          (canEdit?'<details><summary>+ เพิ่มบรรทัด</summary><form class="stay-row" data-stay="'+type+'">'+inputs+'<button type="submit" class="secondary">บันทึก</button></form></details>':'')+'</div>';
+          (canEdit&&!(hotel&&skip)?'<details><summary>+ เพิ่มบรรทัด</summary><form class="stay-row" data-stay="'+type+'">'+inputs+'<button type="submit" class="secondary">บันทึก</button></form></details>':'')+'</div>';
       };
       const hotel=hotelKey(rows('Hotel')[0]?.vendor);
       const key=selected.code==='HO'?(selected.person.classification==='Crew'?'kantary':''):hotel&&hotel!=='kantary'?hotel:'';
       const invoice=type=>canFinance()?button(type+' Invoice','stay-invoice',type):'';
       return '<div class="ft-panel ft-compact stay-panel">'+
-        check(0,'HotelMail','ส่งเมลจองโรงแรม')+
-        check(1,'Hotel','ยืนยันห้องพักและวันเข้าพัก')+group('Hotel')+
-        check(2,'Transportation','จัดรถรับ-ส่ง')+
+        (hi?'<label class="ft-check"><input type="checkbox" data-no-hotel="'+esc(selected.m.id)+'" '+(skip?'checked ':'')+(canEdit?'':'disabled')+'>ไม่ต้องการโรงแรม</label>':'')+
+        (skip?(rows('Hotel').length?'<small>ยังมีรายการจองโรงแรมเดิม การเลือกนี้ไม่ยกเลิกการจอง</small>'+group('Hotel'):''):
+          check(0,'HotelMail','ส่งเมลจองโรงแรม')+
+          check(1,'Hotel','ยืนยันห้องพักและวันเข้าพัก')+group('Hotel'))+
+        check(skip?0:2,'Transportation','จัดรถรับ-ส่ง')+
         (arrivals[meeting]?'<div class="ft-route ft-inset">'+esc(arrivals[meeting])+'</div>':'')+group('Transportation')+
-        '<div class="fv-actions">'+mail('Compose Email',key?'hotel-'+key:'hotel')+invoice('Hotel')+invoice('Transportation')+'</div></div>';
+        '<div class="fv-actions">'+(skip?'':mail('Compose Email',key?'hotel-'+key:'hotel'))+(!skip||rows('Hotel').length?invoice('Hotel'):'')+invoice('Transportation')+'</div></div>';
     }
     function serviceDetails(s,i,actions){
       const editBooking=type=>canEdit?button('+ '+type,'fs-add',type):'';
@@ -1671,7 +1675,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const available=state().movements.filter(m=>m.rotationId===r.id && m.active);
     const hotel=isHotel(template);
     const hotelId=template.startsWith('hotel-')?template.slice(6):'';
-    const matches=m=>joining?m.direction===manifestDirection(state().policy,template):hotelId==='kantary'?m.direction===state().policy.hoDirection&&person(m.personId)?.classification==='Crew':!hotelId||m.direction===state().policy.hiDirection;
+    const matches=m=>joining?m.direction===manifestDirection(state().policy,template):hotelId==='kantary'?m.direction===state().policy.hoDirection&&person(m.personId)?.classification==='Crew':!hotelId||(!m.noHotel&&m.direction===state().policy.hiDirection);
     const crew=available.find(m=>m.id===movementId&&matches(m));
     const monthlyTemplate=hotelId==='kantary'||template==='hotel'&&person(crew?.personId)?.classification==='Crew'&&crew?.direction===state().policy.hoDirection;
     const hotelMonth=hotel?kantaryMonths(state().schedule,r.date,today,requestedMonth).selected:'';
@@ -1788,7 +1792,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const hotelId=item.template.startsWith('hotel-')?item.template.slice(6):'';
     const d=item.draft, required=emailTemplates[item.template].files||[];
     const files=mailFiles.get(draftKey(item))||{};
-    const crew=state().movements.filter(m=>m.rotationId===item.rotationId&&m.active&&(!joining||m.direction===manifestDirection(state().policy,item.template))&&(!hotelId||(hotelId==='kantary'?m.direction===state().policy.hoDirection&&person(m.personId)?.classification==='Crew':m.direction===state().policy.hiDirection)));
+    const crew=state().movements.filter(m=>m.rotationId===item.rotationId&&m.active&&(!joining||m.direction===manifestDirection(state().policy,item.template))&&(!hotelId||(hotelId==='kantary'?m.direction===state().policy.hoDirection&&person(m.personId)?.classification==='Crew':!m.noHotel&&m.direction===state().policy.hiDirection)));
     const templates=(state().mailTemplates||[]).filter(t=>t.template===item.template);
     const tools=[['B','**','ตัวหนา'],['I','__','ตัวเอียง'],['U','~~','ขีดเส้นใต้'],['• ≡','list','รายการ'],['1 ≡','number','ลำดับเลข'],['Tₓ','clear','ล้างรูปแบบ'],['↶','undo','ย้อนกลับ'],['↷','redo','ทำซ้ำ']];
     const input=(key,label,extra='')=>(joining||state().defaultCc)&&key==='cc'
@@ -2726,6 +2730,16 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   }
   root.addEventListener('change',async(event)=>{
     const element=event.target;
+    if(element.dataset.noHotel){
+      const m=movement(element.dataset.noHotel);
+      if(!m)return;
+      const noHotel=element.checked;
+      element.checked=!!m.noHotel;
+      if(saving||!editable()||m.rotationId!==rotation()?.id||m.id!==timeline.person)return;
+      const {id,rotationId,personId,direction,services,exceptions}=m;
+      await command('movement',{id,rotationId,personId,direction,services,exceptions,noHotel});
+      return;
+    }
     if(element.dataset.arrival){
       const m=movement(element.dataset.arrival);
       if(!m)return;

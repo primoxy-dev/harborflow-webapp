@@ -488,3 +488,22 @@ test('Kantary saves separate booking months for the same rotation',()=>{
  assert.throws(()=>save('2027-02'),/Invalid hotel month/);
  assert.throws(()=>save(''),/Invalid hotel month/);
 });
+test('HI no hotel keeps transport, other crew and restored hotel checks intact',()=>{
+ const w=workspace(),rotationId=w.round();
+ const input={rotationId,personId:w.person('Returning'),direction:'Outbound',services:['Flight','Hotel','Transportation']};
+ const id=w.save('movement',input);
+ const other=w.save('movement',{...input,personId:w.person('Other')});
+ w.save('generate',{rotationId});
+ const section=mid=>individualServices(w.state,{m:w.state.movements.find(m=>m.id===mid)},t=>t.status==='Completed')[1];
+ const before=section(id).checks.map(t=>t?.id);
+ assert.equal(before.length,3);
+ w.save('movement',{...input,id,noHotel:true});
+ assert.equal(section(id).total,1);
+ assert.equal(section(id).checks[0].service,'Transportation');
+ assert.equal(section(id).checks[0].id,before[2]);
+ assert.equal(section(other).total,3);
+ assert.ok(!w.state.tasks.some(t=>t.movementId===id&&!t.withdrawn&&(t.service==='Hotel'||t.key.includes(':hotel-step-'))));
+ w.save('movement',{...input,id,noHotel:false});
+ assert.deepEqual(section(id).checks.map(t=>t?.id),before);
+ assert.throws(()=>w.save('movement',{...input,personId:w.person('Joining'),direction:'Inbound',noHotel:true}));
+});
