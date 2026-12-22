@@ -518,6 +518,11 @@
     const output=format==='xlsx'?createExcel(report):format==='png'?await createImage(report):createPdf(report);
     return saveDownload(output);
   }
-  window.HarborFlowSummaryReport={roomingWorkbook,build,render,itemServices,createPdf,createExcel,createImage,downloadPdf,download};
+  function downloadCrewDetails(values){
+    const rows=values.map((row,i)=>row.map(value=>({value,style:!i?2:i%2?5:6})));
+    const columns=[8,34,34,14,16,14,9,32,30,24,42].map(excelWidth=>({excelWidth}));
+    saveDownload({filename:'Crew Details.xlsx',blob:gridWorkbook({rows,merges:[]},columns,'Crew Details')});
+  }
+  window.HarborFlowSummaryReport={downloadCrewDetails,roomingWorkbook,build,render,itemServices,createPdf,createExcel,createImage,downloadPdf,download};
 })();
 

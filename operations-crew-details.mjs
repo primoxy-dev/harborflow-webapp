@@ -1,3 +1,4 @@
+import {crewHeaders,readCrewExcel,compareCrew,mergeCrew} from './lib/crew-details-excel.mjs';
 const escapeHtml = value => String(value).replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -58,8 +59,8 @@ function rosterTable(rows, spreadsheet, editing = false) {
 }
 
 function options(values, current, label = value => value) {
-  return values.map(value => '<option value="' + value + '"' + (value === current ? ' selected' : '') +
-    '>' + label(value) + '</option>').join('');
+  return values.map(value => '<option value="' + escapeHtml(value) + '"' + (value === current ? ' selected' : '') +
+    '>' + escapeHtml(label(value)) + '</option>').join('');
 }
 
 function settingsForm(settings, total, open) {
@@ -68,7 +69,7 @@ function settingsForm(settings, total, open) {
     '" value="' + settings[name] + '"></label>';
   const checkbox = (label, name) => '<label class="hfc-check"><input type="checkbox" name="' + name +
     '"' + (settings[name] ? ' checked' : '') + '>' + label + '</label>';
-  return '<details class="hfc-print-settings"' + (open ? ' open' : '') + '><summary>Page setup</summary><div class="hfc-page-options">' +
+  return '<details class="hfc-print-settings"' + (open ? ' open' : '') + '><summary>ตั้งค่าการพิมพ์</summary><div class="hfc-page-options">' +
     '<fieldset><legend>Paper</legend><label>Paper size <select name="size">' + options(sizes, settings.size,
       value => ({ letter: 'Letter', legal: 'Legal' })[value] || value) + '</select></label>' +
     '<label>Orientation <select name="orientation">' + options(orientations, settings.orientation,
@@ -116,11 +117,56 @@ export function openCrewDetails(container, load = request) {
   return instance.get(container)();
 }
 
+const paths={
+  upload:'M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5',
+  download:'M12 3v13m-5-5 5 5 5-5M4 15v5h16v-5',
+  edit:'M4 16 16 4l4 4L8 20H4zm9-9 4 4',
+  search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0zm-2 5 6 6',
+  print:'M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zm11-3h1',
+  plane:'m3 14 7-3V4q2-4 4 0v7l7 3v2l-7-1v4l2 2H8l2-2v-4l-7 1z',
+  sheet:'M5 3h10l4 4v14H5zM9 11l6 6m0-6-6 6'
+};
+const icon=key=>'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[key]+'"/></svg>';
+
+function directoryRows(rows){
+  let rank='';
+  return rows.map(row=>{
+    if(row[2].trim())rank=row[2].trim();
+    return {row,rank};
+  });
+}
+function directoryTable(people){
+  const labels=['No.','Name','Rank','DOB','Age','Nearest Airport','Residence','Contact No.','Email'];
+  return '<table class="hfc-directory" aria-label="Crew details"><thead><tr>'+
+    labels.map((v,i)=>'<th scope="col">'+(i===5?icon('plane'):'')+v+'</th>').join('')+
+    '</tr></thead><tbody>'+people.map(({row:r,rank})=>{
+      const fields=[r[0],r[1],rank,r.slice(3,6).filter(Boolean).join(' '),r[6],r[7],r[8],r[9],r[10]];
+      return '<tr>'+fields.map((text,i)=>{
+        const safe=escapeHtml(text||'—');
+        return '<td data-label="'+labels[i]+'">'+(i===5&&text?'<span>'+safe+'</span>':safe)+'</td>';
+      }).join('')+'</tr>';
+    }).join('')+'</tbody></table>'+
+    (!people.length?'<p class="hfc-empty">ไม่พบลูกเรือที่ตรงกับตัวกรอง</p>':'');
+}
+
+
 function mount(container, load) {
+  let query='',rankFilter='';
+  function refreshDirectory(){
+    const grid=container.querySelector('[data-hfc-directory]');
+    if(!grid)return;
+    const needle=query.trim().toLowerCase();
+    const people=directoryRows(state.roster.rows).filter(({row,rank})=>
+      (!rankFilter||rank===rankFilter)&&(!needle||[row[1],rank,...row.slice(7)].some(v=>v.toLowerCase().includes(needle))));
+    grid.innerHTML=directoryTable(people);
+    container.querySelector('[data-hfc-total]').textContent=(needle||rankFilter?people.length+' / ':'')+state.roster.rows.length+' คน';
+  }
   let state = {};
   let busy = false;
   let printFrame;
   let draft = null;
+  let preview = null;
+  const today = () => new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Bangkok'}).format(new Date());
   let history = [];
   let editedCell;
   const settings = { ...initialPrint };
@@ -133,24 +179,103 @@ function mount(container, load) {
   };
   function render() {
     const { editable, roster } = state;
+    if (preview) {
+      const fresh = preview.changes.filter(c => c.index === undefined).length;
+      container.innerHTML = '<section class="panel hfc-roster"><header class="hfc-toolbar"><h2>ตรวจสอบข้อมูลลูกเรือ</h2>' +
+        '<div class="hfc-actions"><button data-hfc-discard type="button">ยกเลิก</button>' +
+        '<button data-hfc-apply class="primary" type="button">บันทึกที่เลือก</button></div></header>' +
+        '<p class="hfc-source">' + escapeHtml(preview.name) + ' · ' + escapeHtml(preview.sheet) + ' · แก้ไข ' +
+        (preview.changes.length-fresh) + ' คน · ชื่อใหม่ ' + fresh + ' คน</p>' +
+        '<p class="hfc-meta">เลือกคนที่ต้องการอัปเดต · ช่องว่างและชื่อที่ไม่ได้อยู่ในไฟล์จะคงข้อมูลเดิม</p>' +
+        '<p class="hfc-message" role="status"></p><div class="hfc-diff"><div class="hfc-compare"><span>ข้อมูล</span><span>ค่าเดิม</span><span>→</span><span>ค่าใหม่จาก Excel</span></div>' +
+        preview.changes.map((change,i) => '<section><label><input type="checkbox" data-hfc-pick="'+i+'" ' +
+          (change.selected?'checked':'')+'><b>'+escapeHtml(change.after[1])+'</b> · '+
+          (change.index===undefined?'เพิ่มใหม่':'แก้ไข '+change.fields.length+' ช่อง')+'</label>' +
+          change.fields.filter(j=>j!==1).map(j=>'<div><strong>'+crewHeaders[j]+'</strong><span>'+
+            escapeHtml(change.before[j]||'—')+'</span><b>→</b><span>'+escapeHtml(change.after[j])+'</span></div>').join('') +
+          '</section>').join('')+'</div></section>';
+      updateCount();
+      return;
+    }
     const setupOpen = Boolean(container.querySelector('.hfc-print-settings')?.open);
     const rows = draft ?? roster?.rows;
-    container.innerHTML = '<div class="panel hfc-roster"><header class="hfc-toolbar"><h2>Crew’s details</h2><div class="hfc-actions">' +
-      (editable && !draft ? '<label class="hfc-import">Import crew details<input type="file" accept=".json,application/json"></label>' : '') +
-      (roster && !draft ? (editable ? '<button type="button" data-hfc-edit>Edit table</button>' : '') +
-        '<button type="button" class="primary" data-hfc-print>Print</button>' : '') +
+    const people=directoryRows(rows||[]);
+    const ranks=[...new Set(people.map(p=>p.rank).filter(Boolean))].sort();
+    if(!ranks.includes(rankFilter))rankFilter='';
+    container.innerHTML = '<div class="panel hfc-roster"><header class="hfc-toolbar"><div><h2>Crew’s details</h2>'+
+      (roster?'<div class="hfc-meta">'+escapeHtml(roster.title)+' · '+escapeHtml(roster.year)+' · อัปเดต '+dateLabel(roster.updated)+'</div>':'')+
+      '</div><div class="hfc-actions">' +
+      (editable && !draft ? '<button type="button" data-hfc-export>'+icon('download')+'ดาวน์โหลด Excel</button>' +
+        '<label class="hfc-import hfc-xlsx">'+icon('upload')+'อัปโหลด Excel<input type="file" accept=".xlsx" data-hfc-excel></label>' : '') +
       '</div></header>' +
+      (!draft?'<div class="hfc-tools">'+(roster?
+        '<label class="hfc-find">'+icon('search')+'<input type="search" data-hfc-search aria-label="ค้นหาลูกเรือ" placeholder="ค้นหาชื่อ สนามบิน หรืออีเมล" value="'+escapeHtml(query)+'"></label>'+
+        '<select data-hfc-rank aria-label="ตำแหน่ง"><option value="">ทุกตำแหน่ง</option>'+options(ranks,rankFilter)+'</select>'+
+        '<span data-hfc-total aria-live="polite"></span>':'')+
+        '<div class="hfc-actions">'+(roster&&editable?'<button type="button" data-hfc-edit aria-label="แก้ไขตาราง">'+icon('edit')+'แก้ไขตาราง</button>':'')+
+        (roster?'<button type="button" data-hfc-print aria-label="พิมพ์">'+icon('print')+'พิมพ์</button>':'')+
+        '</div></div>':'')+
+      (!draft&&editable?'<div class="hfc-hint">'+icon('sheet')+'ลากไฟล์ .xlsx มาวางบนตารางเพื่อตรวจสอบก่อนบันทึก'+
+        '<label class="hfc-import hfc-json">นำเข้า JSON<input type="file" accept=".json,application/json"></label></div>':'')+
       (roster && !draft ? settingsForm(settings, rows.length, setupOpen) : '') +
+
       (draft ? '<div class="hfc-editbar"><button type="button" data-hfc-add>Add row</button>' +
         '<button type="button" data-hfc-undo' + (history.length ? '' : ' disabled') + '>Undo</button>' +
         '<button type="button" data-hfc-cancel>Cancel</button><button type="button" class="primary" data-hfc-save>Save changes</button>' +
         '<small>แก้ไขทีละช่อง หรือวางช่วงเซลล์จาก Excel โดยเริ่มที่ช่องที่เลือก</small></div>' : '') +
       '<p class="hfc-message" role="status"></p>' +
-      (roster ? rosterHeading(roster, 'h3') +
+      (roster && !draft ? '<div data-hfc-directory></div>' : roster ? rosterHeading(roster, 'h3') +
         '<div class="hfc-grid" role="region" aria-label="Crew spreadsheet" tabindex="0">' +
         rosterTable(rows, true, Boolean(draft)) + '</div>' : '<p>' + (editable ? emptyMessage : 'ไม่มีข้อมูลลูกเรือในบัญชีนี้') + '</p>') +
       '</div>';
+    refreshDirectory();
   }
+
+  function updateCount() {
+    const n=preview.changes.filter(c=>c.selected).length;
+    const save=container.querySelector('[data-hfc-apply]');
+    save.disabled=!n;
+    save.textContent='บันทึกที่เลือก ('+n+')';
+  }
+  async function uploadExcel(file) {
+    if (!state.editable || busy || draft || preview) return;
+    if (!/\.xlsx$/i.test(file.name)) return message('กรุณาเลือกไฟล์ .xlsx',true);
+    busy=true;
+    message('กำลังตรวจข้อมูล Excel…');
+    try {
+      const data=await readCrewExcel(file);
+      const changes=compareCrew(state.roster?.rows||[],data.rows);
+      if (!changes.length) return message('ตรวจแล้ว '+data.rows.length+' คน ข้อมูลตรงกับตารางเดิม');
+      preview={changes,name:file.name,sheet:data.sheet};
+      render();
+    } catch(error) { message(error.message,true); }
+    finally {busy=false;}
+  }
+  for (const name of ['dragenter','dragover','drop','dragleave']) container.addEventListener(name,event=>{
+    const zone=container.querySelector('.hfc-roster');
+    if(!zone)return;
+    if(name==='dragleave'){
+      if(!container.contains(event.relatedTarget))zone.classList.remove('hfc-over');
+      return;
+    }
+    const transfer=event.dataTransfer;
+    if(!transfer||(!Array.from(transfer.types).includes('Files')&&!transfer.files.length))return;
+    event.preventDefault();
+    event.stopPropagation();
+    const ready=state.editable&&!busy&&!draft&&!preview;
+    if(ready&&!zone.classList.contains('hfc-over')&&container.querySelector('.hfc-message.hfc-error'))message('');
+    zone.classList.toggle('hfc-over',ready&&name!=='drop');
+    if(!ready){
+      transfer.dropEffect='none';
+      if(name==='drop'&&!busy)message(state.editable?'กรุณาบันทึกหรือยกเลิกการแก้ไขก่อนนำเข้าไฟล์ใหม่':'ไม่มีสิทธิ์แก้ไขข้อมูลลูกเรือ',true);
+      return;
+    }
+    if(name==='drop'){
+      const files=transfer.files;
+      if(files.length===1)void uploadExcel(files[0]);
+      else message('กรุณาเลือกครั้งละหนึ่งไฟล์',true);
+    }else transfer.dropEffect='copy';
+  },true);
 
   function remember() {
     history.push(draft.map(row => [...row]));
@@ -164,6 +289,7 @@ function mount(container, load) {
 
   container.addEventListener('input', event => {
     const input = event.target;
+    if(input.hasAttribute('data-hfc-search')){query=input.value;refreshDirectory();return;}
     if (draft && input.matches('textarea[data-row]')) {
       if (editedCell !== input) remember();
       editedCell = input;
@@ -209,6 +335,12 @@ function mount(container, load) {
 
   container.addEventListener('change', async event => {
     const input = event.target;
+    if(input.hasAttribute('data-hfc-rank')){rankFilter=input.value;refreshDirectory();return;}
+    if (preview && input.hasAttribute('data-hfc-pick')) {
+      preview.changes[Number(input.dataset.hfcPick)].selected=input.checked;
+      updateCount();
+      return;
+    }
     if (input.closest('.hfc-page-options')) {
       if (input.name === 'size' && sizes.includes(input.value) ||
           input.name === 'orientation' && orientations.includes(input.value)) settings[input.name] = input.value;
@@ -221,6 +353,7 @@ function mount(container, load) {
     const file = input.files?.[0];
     if (!file || !state.editable || busy) return;
     input.value = '';
+    if (input.hasAttribute('data-hfc-excel')) return uploadExcel(file);
     if (file.size > 250_000) { message('ไฟล์ต้องมีขนาดไม่เกิน 250 KB', true); return; }
     busy = true;
     input.disabled = true;
@@ -236,7 +369,33 @@ function mount(container, load) {
 
   container.addEventListener('click', async event => {
     const button = event.target.closest('button');
-    if (!button || busy || !state.roster) return;
+    if (!button || busy) return;
+    if (state.editable && button.hasAttribute('data-hfc-export')) {
+      window.HarborFlowSummaryReport.downloadCrewDetails([crewHeaders,...(state.roster?.rows||[])]);
+      return;
+    }
+    if (preview && state.editable) {
+      if (button.hasAttribute('data-hfc-discard')) {preview=null;render();return;}
+      if (!button.hasAttribute('data-hfc-apply')) return;
+      busy=true;
+      container.querySelectorAll('button,input').forEach(el=>el.disabled=true);
+      message('กำลังบันทึก…');
+      try {
+        const updated=today();
+        const rows=mergeCrew(state.roster?.rows||[],preview.changes);
+        const roster={version:1,title:'Crew Details',year:updated.slice(0,4),...state.roster,rows,updated};
+        const payload={roster,revision:state.revision};
+        if(new Blob([JSON.stringify({action:'saveCrewDetails',...payload})]).size>250000)throw Error('ข้อมูลเกิน 250 KB กรุณาตรวจสอบความยาวของข้อมูล');
+        const count=preview.changes.filter(c=>c.selected).length;
+        state=await load('saveCrewDetails',payload);
+        preview=null;
+        render();
+        message('อัปเดตข้อมูลลูกเรือแล้ว '+count+' คน');
+      } catch(error) {render();message(error.message,true);}
+      finally {busy=false;}
+      return;
+    }
+    if (!state.roster) return;
     if (button.hasAttribute('data-hfc-edit') && state.editable) {
       draft = state.roster.rows.map(row => [...row]);
       history = [];
@@ -306,7 +465,7 @@ function mount(container, load) {
   });
 
   return async () => {
-    if (busy || draft) return;
+    if (busy || draft || preview) return;
     busy = true;
     container.innerHTML = '<div class="panel" role="status">กำลังโหลดข้อมูลลูกเรือ…</div>';
     try { state = await load('crewDetails'); render(); }
