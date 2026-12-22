@@ -51,3 +51,90 @@
   .hfc-table td.hfc-number:has(button){display:flex;justify-content:space-between;align-items:center;grid-column:1/-1;padding:3px 7px}
   .hfc-table [data-hfc-remove]{margin:0}
 }
+.hfc-import.hfc-xlsx{background:#087970;color:#fff;border-color:#087970;font-weight:600}
+.hfc-roster.hfc-over{outline:3px dashed #087970;outline-offset:-3px;background:#effcf8}
+.hfc-roster.hfc-over::after{content:"วางไฟล์ Excel (.xlsx) เพื่อตรวจสอบข้อมูล";position:fixed;top:45%;left:50%;transform:translate(-50%,-50%);z-index:1500;pointer-events:none;padding:16px 24px;border:2px dashed #087970;border-radius:12px;background:#fff;color:#076c63;box-shadow:0 6px 24px #1234;font-size:16px;font-weight:600;text-align:center;width:max-content;max-width:80vw}
+.hfc-source{color:#49657b;overflow-wrap:anywhere}
+.hfc-diff{display:grid;gap:12px;max-height:64vh;overflow:auto}
+.hfc-diff section{border:1px solid #d3e2ea;border-radius:10px;overflow:hidden}
+.hfc-diff label{display:flex;align-items:center;gap:8px;background:#f1f7fa;cursor:pointer;color:#24435a;font-size:14px}
+.hfc-diff label:has(:checked){background:#e5f6f2;color:#00695f}
+.hfc-diff input{width:17px;height:17px;accent-color:#087970}
+.hfc-diff section>div,.hfc-diff label{padding:9px 14px;overflow-wrap:anywhere}
+.hfc-diff section>div{display:grid;grid-template-columns:minmax(130px,20%) 1fr auto 1fr;gap:12px;font-size:14px;border-top:1px solid #edf2f5}
+.hfc-diff span:first-of-type{color:#586a80}
+.hfc-diff span:last-child{color:#087970;font-weight:600}
+@container (max-width:640px){
+ .hfc-diff section>div{grid-template-columns:1fr auto 1fr}
+ .hfc-diff section>div strong{grid-column:1/-1}
+}
+.hfc-roster .hfc-toolbar{gap:14px;margin-bottom:18px}
+.hfc-roster .hfc-toolbar h2{font-size:21px;line-height:1.25;letter-spacing:-.4px;color:#102844}
+.hfc-roster .hfc-meta,.hfc-roster .hfc-source{margin:5px 0 0;color:#586e83;font-size:13px}
+.hfc-roster .hfc-actions{gap:7px}
+.hfc-roster .hfc-actions :is(button,label),.hfc-tools select,.hfc-roster .hfc-find input{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:7px 11px;margin:0;font-weight:500;font-family:inherit;font-size:13px;line-height:1.45;border:1px solid #d5e1ea;background:white;color:#19324d;border-radius:8px;cursor:pointer;width:auto}
+.hfc-roster .hfc-actions :is(.hfc-xlsx,.primary){background:#097b72;border-color:#097b72;color:white;font-weight:600}
+.hfc-roster .hfc-actions button:disabled{opacity:.55;cursor:default}
+.hfc-tools,.hfc-hint,.hfc-compare{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.hfc-tools{border-top:1px solid #e2e9ef;padding-top:14px}
+.hfc-tools .hfc-actions{margin-left:auto}
+.hfc-tools .hfc-find{position:relative;flex:0 1 310px;margin:0}
+.hfc-tools .hfc-find svg{position:absolute;left:10px;top:10px;color:#60788b}
+.hfc-roster .hfc-find input{width:100%;padding-left:33px;cursor:text}
+.hfc-tools select{max-width:190px}
+.hfc-tools [data-hfc-total]{font-size:12px;font-weight:600;color:#06675f;background:#e3f5f1;padding:4px 9px;border-radius:12px}
+.hfc-hint{font-size:12px;color:#526d80;gap:6px;margin:10px 0;float:left}
+.hfc-hint svg{color:#087970}
+.hfc-roster .hfc-import.hfc-json,.hfc-roster .hfc-print-settings summary{padding:2px 6px;font-weight:500;color:#335777;font-size:12px;border:none;min-height:0;background:transparent}
+.hfc-roster .hfc-import.hfc-json{border-left:1px solid #cfdeeb;border-radius:0;padding-left:11px}
+.hfc-roster .hfc-print-settings{margin:10px 0}
+.hfc-roster .hfc-print-settings summary{margin-left:auto}
+.hfc-page-options,.hfc-message,[data-hfc-directory]{clear:both}
+.hfc-roster .hfc-directory{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;color:#203950;font-size:clamp(11px,1.05cqi,13px)}
+.hfc-directory :is(th,td){text-align:left;vertical-align:middle;border:0;border-bottom:1px solid #e1eaf0;padding:10px 7px;overflow-wrap:anywhere;white-space:normal;line-height:1.45}
+.hfc-directory th{background:#ebf4f5;color:#325468;font-size:12px;font-weight:600;position:sticky;top:0;z-index:1}
+.hfc-directory th:first-child{border-radius:8px 0 0 0}
+.hfc-directory th:last-child{border-radius:0 8px 0 0}
+.hfc-directory th svg{vertical-align:middle;margin-right:5px;color:#067b71;transform:rotate(35deg)}
+.hfc-directory :is(td,th):nth-child(1){width:4%;text-align:center;color:#607589}
+.hfc-directory :is(td,th):nth-child(2){width:16%;color:#102844;font-weight:650}
+.hfc-directory :is(td,th):nth-child(3){width:13%}
+.hfc-directory :is(td,th):nth-child(4){width:10%}
+.hfc-directory :is(td,th):nth-child(5){width:5%;text-align:center}
+.hfc-directory :is(td,th):nth-child(6){width:16%}
+.hfc-directory :is(td,th):nth-child(7){width:10%}
+.hfc-directory :is(td,th):nth-child(8){width:10%}
+.hfc-directory td span{display:inline-block;background:#eaf7f5;color:#006f68;font-weight:600;border-radius:5px;padding:3px 6px}
+.hfc-roster .hfc-empty{padding:24px;text-align:center}
+.hfc-roster .hfc-diff{margin-top:15px}
+.hfc-roster .hfc-compare{display:grid;grid-template-columns:minmax(130px,20%) 1fr auto 1fr;gap:12px;position:sticky;top:0;z-index:1;padding:9px 14px;font-weight:600;font-size:13px;background:#eef3f7;color:#49657b;border-radius:7px}
+@container (max-width:930px){
+ .hfc-tools .hfc-find{flex:1 1 210px}
+ .hfc-directory,.hfc-directory tbody{display:block}
+ .hfc-directory thead{display:none}
+ .hfc-directory tbody{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:10px}
+ .hfc-directory tr{display:grid;grid-template-columns:1fr 1fr;gap:8px;border:1px solid #dae6ed;border-radius:10px;padding:14px;align-content:start}
+ .hfc-roster .hfc-directory tr td:nth-child(n){display:block;width:auto;text-align:left;font-size:13px;border:none;padding:0}
+ .hfc-roster .hfc-directory tr td:first-child{display:none}
+ .hfc-directory td:nth-child(2),.hfc-directory td:nth-child(3),.hfc-directory td:last-child{grid-column:1/-1}
+ .hfc-roster .hfc-directory tr td:nth-child(2){font-size:16px}
+ .hfc-roster .hfc-directory tr td:nth-child(3){color:#4b6479;margin-top:-6px;border-bottom:1px solid #e1eaf0;padding-bottom:7px}
+ .hfc-directory td:nth-child(n+4)::before{display:block;content:attr(data-label);font-size:11px;color:#607589;margin-bottom:2px}
+}
+@container (max-width:640px){
+ .hfc-roster .hfc-compare{display:none}
+ .hfc-roster .hfc-diff section>div span:before{content:"เดิม";display:block;color:#597187;font-size:11px}
+ .hfc-roster .hfc-diff section>div span:last-child:before{content:"ใหม่";color:#007368}
+ .hfc-tools .hfc-find{flex-basis:100%}
+ .hfc-hint{float:none}
+ .hfc-roster .hfc-actions{flex-wrap:wrap}
+ .hfc-roster .hfc-actions :is(button,label){padding:7px 9px;gap:5px}
+ .hfc-tools select{max-width:60%}
+}
+
+.hfc-roster .hfc-directory :is(th,td){box-sizing:border-box}
+@media screen and (max-width:640px){
+ .hfc-roster .hfc-tools .hfc-actions{margin-left:auto;gap:5px}
+ .hfc-roster .hfc-tools .hfc-actions button[aria-label]{font-size:0;gap:0;min-width:36px}
+ .hfc-tools select{max-width:42%}
+}
