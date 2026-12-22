@@ -14,6 +14,15 @@ test('user-selected HO days and two days starting at HI include both Bangkok air
 });
 import assert from 'node:assert/strict';
 import {parseFlightLine,checkProgress,individualServices,routeText,passengerTicket,transportDefaults} from '../lib/fvsb-service-flow.mjs';
+test('HI transfers leave U-Tapao with a required choice of destination',()=>{
+ const hotel={type:'Hotel',vendor:'Park Nine'};
+ const hi=skip=>transportDefaults([hotel,{type:'Hotel',vendor:'Old',status:'Cancelled'}],'2027-01-05',skip,'HI');
+ assert.equal(hi(false).pickup,'U-Tapao');
+ assert.equal(hi(false).destination,'');
+ assert.deepEqual(Object.keys(hi(false).destinations),['BKK','DMK','Park Nine','Phyathai 2 Hospital']);
+ assert.deepEqual(Object.keys(hi(true).destinations),['BKK','DMK','โรงแรม','Phyathai 2 Hospital']);
+ assert.equal(transportDefaults([hotel],'2027-01-05',false,'HO').destination,'U-Tapao');
+});
 test('new transfers default to the selected hotel and U-Tapao without guessing ambiguous stays',()=>{
  const date='2027-01-05';
  const hotel={type:'Hotel',vendor:'Kantary',details:{checkOut:date}};
