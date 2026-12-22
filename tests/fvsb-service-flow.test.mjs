@@ -13,7 +13,19 @@ test('user-selected HO days and two days starting at HI include both Bangkok air
  assert.ok(!hi.matches({date:hi.days[1],line:'FD123 BKK KKC 1200 1300'}));
 });
 import assert from 'node:assert/strict';
-import {parseFlightLine,checkProgress,individualServices,routeText,passengerTicket} from '../lib/fvsb-service-flow.mjs';
+import {parseFlightLine,checkProgress,individualServices,routeText,passengerTicket,transportDefaults} from '../lib/fvsb-service-flow.mjs';
+test('new transfers default to the selected hotel and U-Tapao without guessing ambiguous stays',()=>{
+ const date='2027-01-05';
+ const hotel={type:'Hotel',vendor:'Kantary',details:{checkOut:date}};
+ const other={type:'Hotel',vendor:'Other'};
+ const blank={pickup:'',destination:'U-Tapao'};
+ assert.deepEqual(transportDefaults([hotel],date),{pickup:'Kantary',destination:'U-Tapao'});
+ assert.equal(transportDefaults([other,hotel],date).pickup,'Kantary');
+ assert.deepEqual(transportDefaults([hotel,other],'2027-01-06'),blank);
+ assert.deepEqual(transportDefaults([hotel],date,true),blank);
+ assert.deepEqual(transportDefaults([{...hotel,status:'Cancelled'}],date),blank);
+ assert.deepEqual(transportDefaults([],date),blank);
+});
 import {crewAirport,composeRotationEmail,emailTemplatesByStep} from '../lib/fvsb-mail.mjs';
 
 test('nearest airport uses the unique crew details row and only fills the home leg',()=>{
