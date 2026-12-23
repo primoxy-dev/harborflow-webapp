@@ -370,7 +370,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     if(!plannerUploadDue(state().revisions,today))return '';
     const day=new Date(today).getUTCDay()===1?'จันทร์':'พฤหัสบดี';
     return '<div class="fv-upload-due" role="status"><div><strong>ถึงเวลาอัปโหลด Excel ฉบับใหม่</strong><small>Monthly Crew Planner · วัน'+day+'ที่ '+esc(ticketDate(today))+'</small></div>'+
-      (editable()?button('อัปโหลด Excel · ลากวางได้','planner-upload','',true):'<small>รอผู้รับผิดชอบอัปโหลดไฟล์</small>')+'</div>';
+      (editable()?'':'<small>รอผู้รับผิดชอบอัปโหลดไฟล์</small>')+'</div>';
   }
   function refreshPlannerDay(){
     const on=thaiDay.format(new Date());
@@ -560,7 +560,10 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     }).join('');
     const period=showDate(range[0])+(range[0].slice(0,4)!==range.at(-1).slice(0,4)?' '+range[0].slice(0,4):'')+' – '+showDate(range.at(-1))+' '+range.at(-1).slice(0,4);
     return `<section class="panel fv-planner ${rolling?'fv-planner-compact':'fv-planner-month'} ${widePlanner?'fv-planner-wide':''} ${bills?'fv-with-bills':''}">
-      <div class="fv-bar"><div class="fv-planner-title"><div><details class="fv-planner-menu"><summary aria-label="Monthly crew planner · เปิดเมนู FPSO Ventures"><h2>Monthly crew planner</h2></summary></details><small>${period} · ${range.length} วัน · ${slots.reduce((n,slot)=>n+slot.people.length,0)} คน</small></div></div>
+      <div class="fv-bar"><div class="fv-planner-title"><div><details class="fv-planner-menu"><summary aria-label="Monthly crew planner · เปิดเมนู FPSO Ventures"><h2>Monthly crew planner</h2></summary></details><small>${period} · ${range.length} วัน · ${slots.reduce((n,slot)=>n+slot.people.length,0)} คน</small></div>
+      ${editable()?`<button type="button" class="fv-planner-import" data-fv="planner-upload" title="คลิกเลือกไฟล์ หรือลากไฟล์ .xlsx มาวาง">
+        <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>
+        อัปโหลด Excel · ลากวางได้</button>`:''}</div>
       <div class="fv-actions">${columnToggle('company','Company')}${columnToggle('position','Position')}${filter('Find name or position')}${chooseMonth()}${button('วันนี้','planner-range')}<button type="button" data-fv="planner-back" aria-label="ย้อน 7 วัน">‹</button><button type="button" data-fv="planner-forward" aria-label="ถัดไป 7 วัน">›</button>${button(widePlanner?'ย่อหน้าจอ':'เต็มจอ','planner-wide')}</div></div>${uploadReminder()}
       ${canFinance()?`<div class="fv-invoice-key"><label><input type="checkbox" name="plannerInvoices" ${bills?'checked':''}> Invoice</label>
       ${bills?'<span>เที่ยวบิน · โรงแรม · รถรับส่ง</span>'+Object.entries(billLabels).map(([key,name])=>'<span data-bill="'+key+'">'+name+'</span>').join(''):''}</div>`:''}
