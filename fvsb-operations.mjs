@@ -1,6 +1,6 @@
 import {programs,hospital,reportStatus,medicalDate,expiryWarning} from './lib/fvsb-medical.mjs';
 import {plannerWindow,plannerUploadDue,candidates,rosterDiff,plannerNumbers,ordinal} from './lib/fvsb-planning.mjs';
-import {kantaryMonths,kantaryRows,hotelDraft,formattedBody,isHotel,hotelKey,hotelLabels} from './lib/fvsb-hotel.mjs';
+import {kantaryMonths,kantaryRows,hotelDraft,formattedBody,isHotel,hotelKey,hotelLabels,placeSuggestions} from './lib/fvsb-hotel.mjs';
 import {applyFvsb,mealPolicy,invoiceBookingTypes} from './lib/fvsb-model.mjs';
 import {flightOptionsFromText,flightOptionText,flightWindow} from './lib/fvsb-service-flow.mjs';
 import {parseFlightLine,checkProgress,individualServices,airportLeg,routeDiffers,routeText,passengerTicket,transportDefaults} from './lib/fvsb-service-flow.mjs';
@@ -686,18 +686,30 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         if(!input.isConnected||document.activeElement!==input)return;
         const seen=new Set();
         const options=[];
-        for(const name of [...places.filter(n=>n.toLowerCase().includes(q)),...extra]){
+        for(const name of [...placeSuggestions(places,q),...extra]){
           const id=name.trim().toLowerCase();
           if(!id||seen.has(id))continue;
           seen.add(id);options.push(name.trim());
         }
-        active=-1;input.removeAttribute('aria-activedescendant');
+        const previous=box.children[active]?.textContent;
+        active=previous?options.indexOf(previous):-1;
+        input.removeAttribute('aria-activedescendant');
         box.replaceChildren();
         for(const name of options){
           const option=document.createElement('div');
           option.setAttribute('role','option');
           option.id=box.id+'-'+box.childElementCount;
           option.textContent=name;
+          if(active===box.childElementCount){
+            option.setAttribute('aria-selected','true');
+            input.setAttribute('aria-activedescendant',option.id);
+          }
+          const start=q?name.toLowerCase().indexOf(q):-1;
+          if(start>=0){
+            const match=document.createElement('b');
+            match.textContent=name.slice(start,start+q.length);
+            option.replaceChildren(name.slice(0,start),match,name.slice(start+q.length));
+          }
           option.onmousedown=e=>e.preventDefault();
           option.onclick=()=>choose(name);
           box.append(option);
@@ -718,6 +730,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       };
       const search=()=>{
         clearTimeout(timer);controller?.abort();
+        active=-1;
         const q=input.value.trim().toLowerCase();
         if(q.length<3||q.length>100||places.some(p=>p.toLowerCase()===q)||/@|\d{6}/.test(q))return draw(q);
         draw(q,[],'กำลังค้นหาโรงแรม…');
@@ -742,10 +755,14 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       listen(input,'input',search);
       listen(input,'blur',close);
       listen(input,'keydown',e=>{
+        if(e.isComposing)return;
         if(e.key==='Escape'&&!box.hidden){e.preventDefault();e.stopPropagation();close();return;}
         if(box.hidden&&e.key==='ArrowDown')draw('');
         if(box.hidden)return;
         const items=box.querySelectorAll('[role=option]');
+        if(e.key==='Enter'&&active<0&&items.length&&input.value.trim()){
+          e.preventDefault();choose(items[0].textContent);return;
+        }
         if(e.key==='Enter'&&active>=0){e.preventDefault();choose(items[active].textContent);return;}
         if(!items.length||!['ArrowDown','ArrowUp'].includes(e.key))return;
         e.preventDefault();
