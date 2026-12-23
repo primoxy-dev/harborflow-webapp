@@ -735,6 +735,8 @@
 .fvsb-app .fv-planner-title {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .fvsb-app .fv-planner-title .fv-planner-import {display:inline-flex;align-items:center;gap:6px;padding:6px 10px;min-height:34px;border:1px dashed #12867e;border-radius:7px;background:#eefbf8;color:#06675f;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer}
 .fvsb-app .fv-planner-import svg {pointer-events:none}
+.fvsb-app [data-planner-drop].fv-dragging {outline:3px dashed var(--teal);outline-offset:-2px}
+.fvsb-app [data-planner-drop].fv-dragging :is(td,th) {box-shadow:inset 0 0 0 100px rgb(13 148 136 / 9%)}
 .fvsb-app .fv-planner-title .fv-planner-import:is(.fv-dragging,:focus-visible) {background:#cefaef;outline:2px solid var(--teal);outline-offset:2px}
 .fvsb-app .fv-planner .fv-bar small {color:var(--teal);font-size:13px}
 .fvsb-app .fv-planner .fv-actions {align-items:end}
