@@ -498,7 +498,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   });
   function planner() {
     const workbook=state().schedule;
-    if (!workbook) return '<section class="panel">'+heading('Monthly crew planner')+uploadReminder()+'<p>Import the <b>MEDCO &amp; FVSB</b> sheet to create rotations and link movements.</p></section>';
+    if (!workbook) return '<section class="panel" data-planner-drop>'+heading('Monthly crew planner')+uploadReminder()+'<p>Import the <b>MEDCO &amp; FVSB</b> sheet to create rotations and link movements.</p></section>';
     const {range,people,changes,missing,rolling}=plannerWindow(workbook,month,today,true,true);
     const days=new Set(range);
     const archived=workbook.archivedMonths?.[month];
@@ -561,7 +561,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const period=showDate(range[0])+(range[0].slice(0,4)!==range.at(-1).slice(0,4)?' '+range[0].slice(0,4):'')+' – '+showDate(range.at(-1))+' '+range.at(-1).slice(0,4);
     return `<section class="panel fv-planner ${rolling?'fv-planner-compact':'fv-planner-month'} ${widePlanner?'fv-planner-wide':''} ${bills?'fv-with-bills':''}">
       <div class="fv-bar"><div class="fv-planner-title"><div><details class="fv-planner-menu"><summary aria-label="Monthly crew planner · เปิดเมนู FPSO Ventures"><h2>Monthly crew planner</h2></summary></details><small>${period} · ${range.length} วัน · ${slots.reduce((n,slot)=>n+slot.people.length,0)} คน</small></div>
-      ${editable()?`<button type="button" class="fv-planner-import" data-fv="planner-upload" title="คลิกเลือกไฟล์ หรือลากไฟล์ .xlsx มาวาง">
+      ${editable()?`<button type="button" class="fv-planner-import" data-fv="planner-upload" title="คลิกเลือกไฟล์ หรือลากไฟล์ .xlsx มาวางตรงไหนก็ได้ในตาราง">
         <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>
         อัปโหลด Excel · ลากวางได้</button>`:''}</div>
       <div class="fv-actions">${columnToggle('company','Company')}${columnToggle('position','Position')}${filter('Find name or position')}${chooseMonth()}${button('วันนี้','planner-range')}<button type="button" data-fv="planner-back" aria-label="ย้อน 7 วัน">‹</button><button type="button" data-fv="planner-forward" aria-label="ถัดไป 7 วัน">›</button>${button(widePlanner?'ย่อหน้าจอ':'เต็มจอ','planner-wide')}</div></div>${uploadReminder()}
@@ -571,8 +571,8 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       <p class="fv-sub fv-gate-key">${Object.keys(plannerStates).map(key=>`<span>${plannerIcon(key)}${plannerStates[key][0]}</span>`).join('')} <span class="fv-change-key">*</span> เปลี่ยนจาก Excel ครั้งก่อน · <span class="fv-today-key">วันนี้</span></p>
       <p class="fv-sub">Revision ${esc(schedule.revision)} · ${esc(schedule.source)}${archived?' · Previous workbook':''}</p></div>
       ${missing.length&&people.length?'<small>ยังไม่มีข้อมูล Excel เดือน '+esc(missing.join(', '))+'</small>':''}
-      ${missing.length&&!people.length&&!visibleRows.some(row=>Object.keys(row.entries).some(on=>days.has(on)))?'<p class="fv-empty">ไม่มีข้อมูลในช่วงวันที่เลือก กรุณาเลือกเดือนที่มีข้อมูลหรืออัปโหลด Excel</p>':
-        `<div class="fv-scroll fv-month-scroll" data-start="${range[0]}" tabindex="0" role="region" aria-label="Scrollable month">
+      ${missing.length&&!people.length&&!visibleRows.some(row=>Object.keys(row.entries).some(on=>days.has(on)))?'<p class="fv-empty" data-planner-drop>ไม่มีข้อมูลในช่วงวันที่เลือก กรุณาเลือกเดือนที่มีข้อมูลหรืออัปโหลด Excel</p>':
+        `<div class="fv-scroll fv-month-scroll" data-planner-drop data-start="${range[0]}" tabindex="0" role="region" aria-label="Scrollable month">
           <table style="--days:${range.length}" aria-label="Monthly crew planner from Excel">
           <thead><tr><th class="fv-number">No.</th><th class="fv-name">Name</th><th class="fv-company">Company</th><th class="fv-position">Position</th>
             ${range.map(on=>{
@@ -2739,7 +2739,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     if(files.length!==1||!file.size||!/[.](msg|eml|pdf|png|jpe?g)$/i.test(file.name))return say('เลือกเมลหรือไฟล์ตั๋วครั้งละ 1 ไฟล์',true);
     return importTicketMail(zone,file,task,m,/[.](msg|eml)$/i.test(file.name));
   }
-  const uploadTarget='[data-ticket],.fv-file,[data-fv="planner-upload"]';
+  const uploadTarget='[data-ticket],.fv-file,[data-fv="planner-upload"],[data-planner-drop]';
   let readingWorkbook=false;
   async function previewWorkbook(files){
     if(!editable()||saving||readingWorkbook||dialog.open)return;
@@ -2764,6 +2764,10 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const zone=event.target.closest(uploadTarget);
     if(zone&&event.dataTransfer.types.includes('Files')){
       event.preventDefault();
+      if(zone.hasAttribute('data-planner-drop')&&!editable()){
+        event.dataTransfer.dropEffect='none';
+        return;
+      }
       event.dataTransfer.dropEffect='copy';
       zone.classList.add('fv-dragging');
       return;
