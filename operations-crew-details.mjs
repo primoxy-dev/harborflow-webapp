@@ -132,7 +132,7 @@ const icon=key=>'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" str
 function directoryRows(rows){
   let rank='';
   return rows.map((row,index)=>{
-    if(row[2].trim())rank=row[2].trim();
+    if(row[2].trim()||row.slice(2).every(cell=>!cell.trim()))rank=row[2].trim();
     return {row,rank,index};
   });
 }
@@ -179,6 +179,9 @@ function mount(container, load) {
       const result=await load('fvsb.command',{command:{action:'medical-reports',input:{rosterRevision:snapshot.revision??null}}});
       if(state!==snapshot||!Array.isArray(result?.dates)||result.dates.length!==snapshot.roster.rows.length||
         !snapshot.roster.rows.every((r,i)=>r[1]===result.names?.[i]))return;
+      snapshot.canImport=result.canImport;
+      const upload=container.querySelector('[data-med-label]');
+      if(upload)upload.style.display=result.canImport?'':'none';
       snapshot.medicalDates=result.dates;
       snapshot.certs=result.certs;
       snapshot.reportNotice=result.message;
@@ -249,7 +252,7 @@ function mount(container, load) {
         (roster?'<button type="button" data-hfc-print aria-label="พิมพ์">'+icon('print')+'พิมพ์</button>':'')+
         '</div></div>':'')+
       (!draft&&editable?'<div class="hfc-hint">'+icon('sheet')+'ลากไฟล์ .xlsx มาวางบนตารางเพื่อตรวจสอบก่อนบันทึก'+
-        '<label class="hfc-import hfc-json">นำเข้า JSON<input type="file" accept=".json,application/json"></label></div>':'')+
+        '<label class="hfc-import hfc-json">นำเข้า JSON<input type="file" accept=".json,application/json"></label><label data-med-label style="display:'+(state.canImport?'inline-flex':'none')+'" class="hfc-import hfc-json">นำเข้า Medical จาก Drive<input data-med-import type="file" accept=".json,application/json"></label></div>':'')+
       (roster && !draft ? settingsForm(settings, rows.length, setupOpen) : '') +
 
       (draft ? '<div class="hfc-editbar"><button type="button" data-hfc-add>Add row</button>' +
@@ -369,6 +372,41 @@ function mount(container, load) {
 
   container.addEventListener('change', async event => {
     const input = event.target;
+    if(input.hasAttribute('data-med-import')){
+      const file=input.files?.[0],snapshot=state;
+      if(!file)return;
+      input.value='';
+      try{
+        if(file.size>60000)throw Error('ไฟล์ใหญ่เกิน 60 KB');
+        const batch=JSON.parse(await file.text());
+        if(batch?.format!=='fv-medical-1'||!Array.isArray(batch.files))throw Error('รูปแบบไฟล์ Medical ไม่ถูกต้อง');
+        const names=batch.files.filter(v=>v?.addCrew===true).map(v=>v.name);
+        if(names.some(n=>typeof n!=='string'||!/^\p{L}[\p{L}\p{M} .'-]{2,99}$/u.test(n)))throw Error('ตรวจสอบชื่อที่จะเพิ่ม');
+        const key=n=>n.toLowerCase().trim().split(/\s+/).sort().join(' ');
+        const rows=snapshot.roster.rows.slice(),added=[];
+        for(const name of names){
+          if(rows.some(row=>key(row[1])===key(name)))continue;
+          rows.push([String(rows.length+1),name,...Array(9).fill('')]);
+          added.push(name);
+        }
+        if(state!==snapshot||!window.confirm('นำเข้าวันหมดอายุจาก '+batch.files.length+' ไฟล์ใน Google Drive ไปยัง FPSO Ventures?'+(added.length?'\nเพิ่มลูกเรือ '+added.join(', '):'')))return;
+        if(added.length){
+          const saved=await load('saveCrewDetails',{roster:{...snapshot.roster,rows,updated:today()},revision:snapshot.revision});
+          if(state!==snapshot)return;
+          Object.assign(snapshot,saved);
+        }
+        input.disabled=true;
+        const result=await load('fvsb.command',{command:{action:'medical-reports',input:{rosterRevision:snapshot.revision??null,batch}}});
+        if(state!==snapshot)return;
+        state.medicalDates=result.dates;
+        state.certs=result.certs;
+        state.reportNotice='';
+        render();
+        message(result.message);
+      }catch(e){message(e.message,true);}
+      finally{input.disabled=false;}
+      return;
+    }
     if(input.hasAttribute('data-hfc-rank')){rankFilter=input.value;refreshDirectory();return;}
     if (preview && input.hasAttribute('data-hfc-pick')) {
       preview.changes[Number(input.dataset.hfcPick)].selected=input.checked;

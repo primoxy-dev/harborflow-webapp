@@ -71,3 +71,17 @@ test('annual and optional certificate deadlines are independent and capped',()=>
  assert.equal(file.kor5,false);
  assert.equal(namedReport('Kor5_Test Alex_Exp.22.03.2028.pdf',matches).kor5,true);
 });
+
+import {reviewedBatch} from '../lib/fvsb-report-import.mjs';
+test('reviewed report batch requires valid dates, preserves identities and deduplicates imports',()=>{
+ const file={id:'demo_source_0001',name:'Test Alex',annual:'2027-01-24',certificate:'2028-01-24'};
+ const batch={format:'fv-medical-1',files:[file]};
+ const {reports}=reviewedBatch(state,{rows},batch);
+ assert.equal(reports.length,2);
+ assert.equal(reports[0].personId,'a');
+ const documents=reports.map(r=>({...r,reportSource:r.source,reportName:r.name}));
+ assert.equal(reviewedBatch({...state,documents},{rows},batch).reports.length,0);
+ for(const bad of [{name:'Lee Demo'},{annual:'2027-02-29'},{id:'bad'}]){
+  assert.throws(()=>reviewedBatch({...state,documents},{rows},{...batch,files:[{...file,...bad}]}));
+ }
+});
