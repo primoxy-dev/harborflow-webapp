@@ -8,7 +8,7 @@ import { handoverByteLimit } from '../lib/handover-catalog.mjs';
 import { crewDetailsByteLimit, crewDetailsRoute } from '../lib/operation-crew-details-store.mjs';
 import { cashVoucherTypes } from '../lib/cash-voucher.mjs';
 import { mailRecipientAddresses } from '../lib/mail-recipients.mjs';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { nodeHandler, gh, json, readJson, safeName, sameOrigin, sessionLogin } from '../lib/harborflow.mjs';
 import { documentsFolder, moveJobFolder } from '../lib/job-folders.mjs';
 import { OWNER, TRIP_KINDS, canEditJob, canEditService, canPeople, db, fieldConflicts, permission, publicJob, publicService, textField, uuid, validateJob, validateService } from '../lib/operations.mjs';
@@ -147,6 +147,21 @@ export function createOperationsRoute({ database = db, loginFromRequest = sessio
 return async function route(request) {
   if (!process.env.DATABASE_URL) return error('Operations database is not configured', 503);
   const url = new URL(request.url);
+  // The scheduler can only run this fixed import. Never forward a caller's payload.
+  if(request.method==='GET'&&!url.search&&request.headers.has('authorization')){
+    const secret=process.env.CRON_SECRET;
+    const got=Buffer.from(request.headers.get('authorization'));
+    const expected=Buffer.from('Bearer '+secret);
+    if(!secret||secret.length<32||got.length!==expected.length||!timingSafeEqual(got,expected))return error('Unauthorized',401);
+    try{
+      const sql=database(),grant=await readPermission(OWNER,sql);
+      if(grant?.role!=='owner')return error('Owner unavailable',403);
+      const response=await fvsbRoute({sql,login:OWNER,grant,scheduled:true,input:{action:'fvsb.command',command:{action:'medical-reports',input:{}}}});
+      if(!response.ok)return error('Medical sync failed',503);
+      const result=await response.json();
+      return json({ok:result.ok===true,pending:result.pending||0,review:!!result.review},result.ok?200:503);
+    }catch{return error('Medical sync failed',503);}
+  }
   if (request.method === 'GET' && url.searchParams.get('action') === 'publicState') {
     const sql = database();
     const [jobs, services] = await Promise.all([
