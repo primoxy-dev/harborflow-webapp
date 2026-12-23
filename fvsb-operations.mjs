@@ -252,6 +252,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         for(const [k,v] of Object.entries(draft))f.elements.namedItem(k).value=v;
       }
       mountStayDates(f,f.dataset.stay);
+      mountStayPlaces(f,f.dataset.stay);
       f.oninput=()=>stayDrafts.set(key,Object.fromEntries(new FormData(f)));
     }
     const training=find('[data-training-summary]');
@@ -639,6 +640,122 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   const mailStage=d=>isCrewManifest(d.template)?notifyCrew:compactStep(d.step);
   const ticketDate=date=>date?showDate(date)+' '+date.slice(0,4):'—';
   const stayDate=(date,time)=>[ticketDate(date),time].filter(Boolean).join(' · ');
+  const placePickers=new WeakMap();
+  function mountStayPlaces(f,type){
+    placePickers.get(f)?.abort();
+    if(!['Hotel','Transportation'].includes(type))return;
+    const lifecycle=new AbortController();
+    placePickers.set(f,lifecycle);
+    const listen=(target,event,handler)=>target.addEventListener(event,handler,{signal:lifecycle.signal});
+    const rooms=state().bookings.filter(b=>b.type==='Hotel'&&b.status!=='Cancelled'&&b.vendor);
+    const mid=f.elements.namedItem('movementId')?.value||timeline.person;
+    const hotels=[...rooms.filter(b=>b.movementId===mid).map(b=>b.vendor),
+      ...Object.values(hotelLabels).map(v=>v.split(' · ')[1]),...rooms.map(b=>b.vendor)];
+    const places=type==='Hotel'?hotels:['U-Tapao','BKK','DMK',hospital,...hotels];
+    for(const key of type==='Hotel'?['vendor']:['pickup','destination']){
+      const input=f.elements.namedItem(key);
+      if(!input||input.disabled||input.dataset.placePicker)continue;
+      input.dataset.placePicker='true';
+      input.placeholder=type==='Hotel'?'ค้นหาโรงแรม':'เลือกหรือค้นหา';
+      const box=document.createElement('div');
+      box.className='fv-place-options';
+      box.id='fv-place-'+(f.dataset.stay?'inline-':'edit-')+key;
+      box.setAttribute('role','listbox');
+      box.hidden=true;
+      input.closest('label').after(box);
+      input.setAttribute('role','combobox');
+      input.setAttribute('aria-autocomplete','list');
+      input.setAttribute('aria-controls',box.id);
+      input.setAttribute('aria-expanded','false');
+      let timer,controller,active=-1;
+      const close=()=>{
+        clearTimeout(timer);controller?.abort();
+        if(box.hidePopover&&box.matches(':popover-open'))box.hidePopover();
+        box.hidden=true;
+        input.setAttribute('aria-expanded','false');
+        input.removeAttribute('aria-activedescendant');
+        active=-1;
+      };
+      const choose=name=>{
+        input.value=name;
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+        input.dispatchEvent(new Event('change',{bubbles:true}));
+        close();
+      };
+      const draw=(q,extra=[],hint='')=>{
+        if(!input.isConnected||document.activeElement!==input)return;
+        const seen=new Set();
+        const options=[];
+        for(const name of [...places.filter(n=>n.toLowerCase().includes(q)),...extra]){
+          const id=name.trim().toLowerCase();
+          if(!id||seen.has(id))continue;
+          seen.add(id);options.push(name.trim());
+        }
+        active=-1;input.removeAttribute('aria-activedescendant');
+        box.replaceChildren();
+        for(const name of options){
+          const option=document.createElement('div');
+          option.setAttribute('role','option');
+          option.id=box.id+'-'+box.childElementCount;
+          option.textContent=name;
+          option.onmousedown=e=>e.preventDefault();
+          option.onclick=()=>choose(name);
+          box.append(option);
+        }
+        if(hint||!options.length){
+          const msg=document.createElement('small');
+          msg.textContent=hint||'ไม่พบชื่อ · พิมพ์เองได้';
+          box.append(msg);
+        }
+        box.hidden=false;
+        if(box.showPopover&&!box.matches(':popover-open')){box.popover='manual';box.showPopover();}
+        const rect=input.getBoundingClientRect(),above=innerHeight-rect.bottom<190&&rect.top>innerHeight-rect.bottom;
+        const width=Math.min(innerWidth-24,Math.max(260,rect.width));
+        Object.assign(box.style,{width:width+'px',left:Math.max(12,Math.min(rect.left,innerWidth-width-12))+'px',
+          top:above?'auto':rect.bottom+4+'px',bottom:above?innerHeight-rect.top+4+'px':'auto',
+          maxHeight:Math.min(245,Math.max(85,(above?rect.top:innerHeight-rect.bottom)-16))+'px'});
+        input.setAttribute('aria-expanded','true');
+      };
+      const search=()=>{
+        clearTimeout(timer);controller?.abort();
+        const q=input.value.trim().toLowerCase();
+        if(q.length<3||q.length>100||places.some(p=>p.toLowerCase()===q)||/@|\d{6}/.test(q))return draw(q);
+        draw(q,[],'กำลังค้นหาโรงแรม…');
+        controller=new AbortController();
+        const {signal}=controller;
+        timer=setTimeout(async()=>{
+          try{
+            if(!input.isConnected)return;
+            const response=await fetch('/api/hotel-search?q='+encodeURIComponent(q),{signal});
+            if(!response.ok)throw Error();
+            const data=await response.json();
+            if(!signal.aborted)draw(q,data.hotels.map(h=>h.name));
+          }catch{if(!signal.aborted)draw(q,[],'ค้นหาออนไลน์ไม่ได้ · พิมพ์ชื่อเองได้');}
+        },450);
+      };
+      lifecycle.signal.addEventListener('abort',()=>{
+        close();box.remove();delete input.dataset.placePicker;
+        for(const attr of ['role','aria-autocomplete','aria-controls','aria-expanded','placeholder'])input.removeAttribute(attr);
+      },{once:true});
+      listen(input,'focus',()=>{input.select();draw('');});
+      listen(input,'click',()=>{if(box.hidden)draw('');});
+      listen(input,'input',search);
+      listen(input,'blur',close);
+      listen(input,'keydown',e=>{
+        if(e.key==='Escape'&&!box.hidden){e.preventDefault();e.stopPropagation();close();return;}
+        if(box.hidden&&e.key==='ArrowDown')draw('');
+        if(box.hidden)return;
+        const items=box.querySelectorAll('[role=option]');
+        if(e.key==='Enter'&&active>=0){e.preventDefault();choose(items[active].textContent);return;}
+        if(!items.length||!['ArrowDown','ArrowUp'].includes(e.key))return;
+        e.preventDefault();
+        active=e.key==='ArrowDown'?(active+1)%items.length:active<=0?items.length-1:active-1;
+        items.forEach((item,i)=>item.setAttribute('aria-selected',String(i===active)));
+        input.setAttribute('aria-activedescendant',items[active].id);
+        items[active].scrollIntoView({block:'nearest'});
+      });
+    }
+  }
   function mountStayDates(f,type){
     const pairs=type==='Hotel'?[['checkIn','inTime','Check-in'],['checkOut','outTime','Check-out']]:
       type==='Transportation'?[['date','time','Date']]:[];
@@ -1068,13 +1185,10 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
           return '<div class="stay-row">'+cells.map((v,i)=>'<span data-title="'+headers[i]+'">'+esc(v||'—')+'</span>').join('')+button(canEdit?'แก้ไข':'ดูข้อมูล','edit-booking',b.id)+'</div>';
         }).join('');
         const start=selected.code==='HO'?plus(r.date,-1):r.date;
-        const names=Object.values(hotelLabels).map(v=>v.split(' · ')[1]);
-        const inputs=hotel?field('vendor','ชื่อโรงแรม','','text','list="stay-hotels" required')+
-          '<datalist id="stay-hotels">'+names.map(v=>'<option value="'+esc(v)+'"></option>').join('')+'</datalist>'+
+        const inputs=hotel?field('vendor','ชื่อโรงแรม','','text','required')+
           field('inTime','เวลาเข้า','','time')+field('outTime','เวลาออก','','time')+field('checkIn','Check-in',start,'date','required')+field('checkOut','Check-out',plus(start,1),'date','required'):
           field('time','เวลารับ','','time')+field('date','Date',r.date,'date','required')+field('pickup','From',ride.pickup,'text','required')+
-          (hi?'<label>To<select name="destination" required>'+opts({'':'เลือกปลายทาง',...ride.destinations},'')+'</select></label>':
-            field('destination','To',ride.destination,'text','required'))+
+          field('destination','To',ride.destination,'text','required')+
           select('provider','Provided by',['GAC','Sub'],'GAC');
         return '<div class="stay-list '+(hotel?'stay-hotel':'stay-car')+'">'+
           (saved?'<div class="stay-row stay-head">'+headers.map(h=>'<span>'+h+'</span>').join('')+'</div>'+saved:'')+
@@ -1183,22 +1297,24 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       if(selected.code!=='HI')return '<div class="ft-panel ft-compact">'+report+'</div>';
       const form=(b={})=>{
         const d=b.details||{};
-        const pick=(name,title,values,v)=>'<label>'+title+'<select name="'+name+'" required>'+opts({'':'เลือก',...Object.fromEntries(values.map(x=>[x,x]))},v||'')+'</select></label>';
+        const pick=(name,title,values,v)=>'<fieldset><legend>'+title+'</legend><div class="fv-med-options">'+
+          values.map(([value,label])=>'<label><input type="radio" name="'+name+'" value="'+esc(value)+'" required '+(v===value?'checked':'')+'><span>'+label+'</span></label>').join('')+'</div></fieldset>';
         const title=b.id?esc([ticketDate(b.date),b.time,d.program,d.kor5&&'คร 5 · '+d.kor5,b.status].filter(Boolean).join(' · ')):'นัดตรวจสุขภาพ';
         if(!canEdit)return '<p>'+title+'</p>';
-        return '<details class="fv-med-block" '+(!b.id&&!s.records.length?'open':'')+'><summary>'+title+'</summary>'+
+        return '<details class="fv-med-block" '+(!b.id&&!s.records.length?'open':'')+'><summary>'+title+'<small>'+esc(b.vendor||hospital)+'</small></summary>'+
           '<form class="fv-med-form" data-medical="visit" data-id="'+esc(b.id||'')+'" data-mid="'+esc(mid)+'">'+
-          field('date','วันนัดตรวจ',b.date||'','date','required')+field('time','เวลา',b.time||'','time')+
-          pick('program','Program ตามอายุ',programs,d.program)+pick('kor5','คร 5',['yes','no'],d.kor5)+
-          '<small class="fv-med-age" role="status">'+(b.id?'เปลี่ยนวันนัดแล้วกรุณายืนยัน Program และ คร 5 อีกครั้ง':'เลือกวันนัดเพื่อดูโปรแกรมตามอายุ · ยืนยันทั้งสองช่องทุกครั้ง')+'</small>'+
-          field('remarks','Remark สำหรับตารางบริการ',b.remarks||'','text','maxlength="1200"')+
+          '<div class="fv-med-when">'+field('date','วันนัดตรวจ',b.date||'','date','required')+field('time','เวลา',b.time||'','time')+
           select('status','สถานะ',['Planned','Requested','Confirmed','Completed',...(b.id?['Cancelled']:[])],b.status||'Planned')+
-          '<button class="primary" type="submit">บันทึกนัด</button></form></details>';
+          '</div><small class="fv-med-age" role="status">'+(b.id?'หากเปลี่ยนวันนัด กรุณายืนยันโปรแกรมและ คร.5 ใหม่':'เลือกวันนัดเพื่อดูโปรแกรมที่แนะนำตามอายุ')+'</small>'+
+          pick('program','โปรแกรมตรวจ',[[programs[0],'Medco 1'],[programs[1],'Medco 2']],d.program)+
+          pick('kor5','ขอใบรับรอง คร.5',[['yes','ขอ'],['no','ไม่ขอ']],d.kor5)+
+          '<div class="fv-med-save">'+field('remarks','หมายเหตุ',b.remarks||'','text','maxlength="1200" placeholder="ระบุเพิ่มเติมถ้ามี"')+
+          '<button class="primary" type="submit">บันทึกนัด</button></div></form></details>';
       };
       return '<div class="ft-panel ft-compact fv-med">'+report+
-        '<strong>'+hospital+'</strong>'+s.records.map(form).join('')+(canEdit?form():'')+
+        (canEdit?'':'<strong>'+hospital+'</strong>')+s.records.map(form).join('')+(canEdit?form():'')+
         s.checks.map(t=>line(t,t.service?'ยืนยันนัดตรวจ':t.key.endsWith('-notify')?'แจ้งวันนัดลูกเรือ':'รับคำขอตรวจสุขภาพ')).join('')+
-        '<div class="fv-actions">'+actions+(canEdit?button('ซิงค์ Google Sheet','medical-sync',mid):'')+'</div></div>';
+        '<div class="fv-actions">'+actions+'</div></div>';
     }
     function panel(s,i){
       const opened=index===i;
@@ -2108,6 +2224,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       }
     }
     mountStayDates(f,type);
+    mountStayPlaces(f,type);
   }
   function bookingRoute(f){
     const c=f.elements;
@@ -2223,14 +2340,13 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     if(!f||event.target.name!=='date')return;
     const label=f.querySelector('.fv-med-age');
     const on=f.elements.date.value;
-    f.elements.program.value='';
-    f.elements.kor5.value='';
-    label.textContent='กรุณายืนยัน Program และ คร 5';
+    for(const option of f.querySelectorAll('input[type=radio]'))option.checked=false;
+    label.textContent=on?'กำลังตรวจสอบโปรแกรม…':'เลือกวันนัดเพื่อดูโปรแกรมที่แนะนำตามอายุ';
     if(!on)return;
     let program='';
     try{({program}=await api('fvsb.medicalProgram',{id:f.dataset.mid,entityId:on}));}catch{}
     if(f.isConnected&&on===f.elements.date.value)
-      label.textContent=program?'ตามอายุวันนัด · '+program+' · กรุณายืนยัน Program และ คร 5':"ตรวจอายุจาก Crew’s details ไม่ได้ · โปรดเลือก Program และ คร 5";
+      label.textContent=program?'แนะนำตามอายุวันนัด · '+program+' · ยืนยันโปรแกรมและ คร.5':"ตรวจอายุจาก Crew’s details ไม่ได้ · โปรดเลือกโปรแกรมและ คร.5";
   });
   async function command(action,input) {
     if (saving) return false;
@@ -2257,7 +2373,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       render();
       if(value.medicalSync){
         const sync=value.medicalSync;
-        say(sync.ok?'ซิงค์ Google Sheet แล้ว':(action==='medical-sync'?'':'บันทึกใน HarborFlow แล้ว · ')+sync.message,!sync.ok);
+        say(sync.ok?'ซิงก์ Google Sheets แล้ว':'บันทึกใน HarborFlow แล้ว · '+sync.message,!sync.ok);
       }else say(action==='email-draft'?'':'Saved');
       if (view==='activity'||view==='access') await loadAux();
       return true;
@@ -2409,7 +2525,6 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         break;
       }
       case 'fs-back':composer=null;renderBody();break;
-      case 'medical-sync':if(id===timeline.person)void command('medical-sync',{movementId:id});break;
       case 'fs-person':case 'fs-service':{
         const active=rotationTimeline(state(),rotation()).rows;
         const row=active.find(x=>x.m.id===(action==='fs-person'?id:timeline.person))||active[0];
