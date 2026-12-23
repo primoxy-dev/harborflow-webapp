@@ -1,4 +1,4 @@
-import {programs,hospital,reportStatus} from './lib/fvsb-medical.mjs';
+import {programs,hospital,reportStatus,medicalDate,expiryWarning} from './lib/fvsb-medical.mjs';
 import {plannerWindow,plannerUploadDue,candidates,rosterDiff,plannerNumbers,ordinal} from './lib/fvsb-planning.mjs';
 import {kantaryMonths,kantaryRows,hotelDraft,formattedBody,isHotel,hotelKey,hotelLabels} from './lib/fvsb-hotel.mjs';
 import {applyFvsb,mealPolicy,invoiceBookingTypes} from './lib/fvsb-model.mjs';
@@ -1173,8 +1173,10 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         '</div>';
     }
     const medical=record.grant.medical&&selected?reportStatus(state().documents,selected.m.personId,today,r.date):{};
+    const certificate=record.grant.medical&&selected?reportStatus(state().documents,selected.m.personId,today,r.date,true):{};
+    const medLine=(name,status)=>'<div class="ft-route fv-bar"><strong>'+name+' · วันหมดอายุ</strong><span>'+esc([medicalDate(status.expiry),expiryWarning(status)].filter(Boolean).join(' · '))+'</span></div>';
     function medicalPanel(s,actions){
-      const report='<div class="ft-route fv-bar"><strong>Medical report</strong><span>'+esc(medical.label)+(medical.expiry?' · '+esc(ticketDate(medical.expiry)):'')+'</span></div>';
+      const report=medLine('Medical report',medical)+(certificate.expiry?medLine('คร.5',certificate):'');
       if(selected.code!=='HI')return '<div class="ft-panel ft-compact">'+report+'</div>';
       const form=(b={})=>{
         const d=b.details||{};
@@ -1191,16 +1193,14 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
           '<button class="primary" type="submit">บันทึกนัด</button></form></details>';
       };
       return '<div class="ft-panel ft-compact fv-med">'+report+
-        (canEdit?'<details class="fv-med-block"><summary>บันทึกวันที่ออก Medical report</summary><form class="fv-med-form" data-medical="report" data-mid="'+esc(mid)+'">'+
-        field('issuedOn','วันที่ออก · อายุ 1 ปี','','date','required max="'+esc(today)+'"')+'<button type="submit" class="secondary">บันทึกวันที่</button></form></details>':'')+
         '<strong>'+hospital+'</strong>'+s.records.map(form).join('')+(canEdit?form():'')+
         s.checks.map(t=>line(t,t.service?'ยืนยันนัดตรวจ':t.key.endsWith('-notify')?'แจ้งวันนัดลูกเรือ':'รับคำขอตรวจสุขภาพ')).join('')+
         '<div class="fv-actions">'+actions+(canEdit?button('ซิงค์ Google Sheet','medical-sync',mid):'')+'</div></div>';
     }
     function panel(s,i){
       const opened=index===i;
-      const summary=i===2&&!s.restricted?medical.label:s.mode==='home'?'✓ เดินทางกลับบ้านเอง':s.mode?(s.mode==='agent'?'✓ เอเจนต์จองแล้ว'+(meeting?' · '+(meeting==='hotel'?'ไปโรงแรมเอง':meeting):''):s.mode==='hotel'?'✓ ไปโรงแรมเอง':'✓ พบรถที่ '+s.mode):s.restricted?'จำกัดสิทธิ์':!s.applicable?(i===3?'ไม่มีงานจอง':'ไม่เกี่ยวข้อง'):s.finished?'✓ ครบแล้ว':s.total?s.complete+'/'+s.total+' · ค้าง':'ไม่มีรายการ';
-      const header=`<button type="button" class="fs-head" data-fv="fs-service" data-id="${s.types[0]}" aria-expanded="${opened}"><span class="fs-icon">${flowIcon(i)}</span><strong>${s.title}${i===3?'<small class="fs-cert-alert" data-training-summary="'+esc(mid)+'" aria-live="polite">กำลังตรวจใบรับรอง…</small>':''}</strong>${chip(summary,i===2&&!s.restricted?(medical.valid?'ready':'wait'):s.finished?'ready':s.total?'wait':'')}<span class="fs-chevron"></span></button>`;
+      const summary=i===2&&!s.restricted?(opened?'':[medicalDate(medical.expiry),expiryWarning(medical),certificate.expiry&&expiryWarning(certificate)&&'คร.5 '+expiryWarning(certificate)].filter(Boolean).join(' · ')):s.mode==='home'?'✓ เดินทางกลับบ้านเอง':s.mode?(s.mode==='agent'?'✓ เอเจนต์จองแล้ว'+(meeting?' · '+(meeting==='hotel'?'ไปโรงแรมเอง':meeting):''):s.mode==='hotel'?'✓ ไปโรงแรมเอง':'✓ พบรถที่ '+s.mode):s.restricted?'จำกัดสิทธิ์':!s.applicable?(i===3?'ไม่มีงานจอง':'ไม่เกี่ยวข้อง'):s.finished?'✓ ครบแล้ว':s.total?s.complete+'/'+s.total+' · ค้าง':'ไม่มีรายการ';
+      const header=`<button type="button" class="fs-head" data-fv="fs-service" data-id="${s.types[0]}" aria-expanded="${opened}"><span class="fs-icon">${flowIcon(i)}</span><strong>${s.title}${i===3?'<small class="fs-cert-alert" data-training-summary="'+esc(mid)+'" aria-live="polite">กำลังตรวจใบรับรอง…</small>':''}</strong>${summary?chip(summary,i===2&&!s.restricted?(expiryWarning(medical)||expiryWarning(certificate)?'wait':''):s.finished?'ready':s.total?'wait':''):''}<span class="fs-chevron"></span></button>`;
       if(!opened)return header;
       if(i===2&&!record.grant.medical)return header+'<p class="fs-box">ต้องมีสิทธิ์ Medical เพื่อดูรายละเอียด</p>';
       let actions=mail('Compose Email',serviceTemplate(s.types[0]));
@@ -1491,9 +1491,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       const m=movement(f.dataset.mid);
       if(!m||m.id!==timeline.person||m.rotationId!==rotationId||!editable()||!record.grant.medical||saving||m.direction!==state().policy.hiDirection)return;
       const v=Object.fromEntries(new FormData(f));
-      if(f.dataset.medical==='report'){
-        await command('document',{kind:'Medical',personId:m.personId,issuedOn:v.issuedOn,label:'Medical report · '+v.issuedOn});
-      }else{
+      if(f.dataset.medical==='visit'){
         const old=state().bookings.find(b=>b.id===f.dataset.id&&b.movementId===m.id&&b.type==='Medical');
         if(f.dataset.id&&!old)return;
         await command('booking',{id:old?.id,rotationId,movementId:m.id,type:'Medical',vendor:old?.vendor||hospital,

@@ -1,4 +1,5 @@
 import {crewHeaders,readCrewExcel,compareCrew,mergeCrew} from './lib/crew-details-excel.mjs';
+import {reportStatus,expiryWarning,medicalDate} from './lib/fvsb-medical.mjs';
 const escapeHtml = value => String(value).replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -130,18 +131,26 @@ const icon=key=>'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" str
 
 function directoryRows(rows){
   let rank='';
-  return rows.map(row=>{
+  return rows.map((row,index)=>{
     if(row[2].trim())rank=row[2].trim();
-    return {row,rank};
+    return {row,rank,index};
   });
 }
-function directoryTable(people){
+function directoryTable(people,dates,today,certs){
   const labels=['No.','Name','Rank','DOB','Age','Nearest Airport','Residence','Contact No.','Email'];
-  return '<table class="hfc-directory" aria-label="Crew details"><thead><tr>'+
+  if(dates)labels.push('Medical expiry','คร.5 expiry');
+  return '<table class="hfc-directory'+(dates?' hfc-medical':'')+'" aria-label="Crew details"><thead><tr>'+
     labels.map((v,i)=>'<th scope="col">'+(i===5?icon('plane'):'')+v+'</th>').join('')+
-    '</tr></thead><tbody>'+people.map(({row:r,rank})=>{
+    '</tr></thead><tbody>'+people.map(({row:r,rank,index})=>{
       const fields=[r[0],r[1],rank,r.slice(3,6).filter(Boolean).join(' '),r[6],r[7],r[8],r[9],r[10]];
+      if(dates)fields.push(dates[index],certs?.[index]);
       return '<tr>'+fields.map((text,i)=>{
+        if(i>=9){
+          const status=reportStatus([{kind:'Medical',personId:index,expiry:text}],index,today,today);
+          const warning=expiryWarning(status);
+          return '<td data-label="'+labels[i]+'">'+escapeHtml(medicalDate(text))+
+            (warning?'<small class="hfc-expiry '+(status.valid?'soon':'expired')+'">'+escapeHtml(warning)+'</small>':'')+'</td>';
+        }
         const safe=escapeHtml(text||'—');
         return '<td data-label="'+labels[i]+'">'+(i===5&&text?'<span>'+safe+'</span>':safe)+'</td>';
       }).join('')+'</tr>';
@@ -158,10 +167,34 @@ function mount(container, load) {
     const needle=query.trim().toLowerCase();
     const people=directoryRows(state.roster.rows).filter(({row,rank})=>
       (!rankFilter||rank===rankFilter)&&(!needle||[row[1],rank,...row.slice(7)].some(v=>v.toLowerCase().includes(needle))));
-    grid.innerHTML=directoryTable(people);
+    grid.innerHTML=directoryTable(people,state.medicalDates,today(),state.certs);
     container.querySelector('[data-hfc-total]').textContent=(needle||rankFilter?people.length+' / ':'')+state.roster.rows.length+' คน';
   }
   let state = {};
+  const requested=new WeakSet();
+  async function readReports(snapshot,previous=Infinity){
+    if(!snapshot.roster||requested.has(snapshot))return;
+    requested.add(snapshot);
+    try{
+      const result=await load('fvsb.command',{command:{action:'medical-reports',input:{rosterRevision:snapshot.revision??null}}});
+      if(state!==snapshot||!Array.isArray(result?.dates)||result.dates.length!==snapshot.roster.rows.length||
+        !snapshot.roster.rows.every((r,i)=>r[1]===result.names?.[i]))return;
+      snapshot.medicalDates=result.dates;
+      snapshot.certs=result.certs;
+      snapshot.reportNotice=result.message;
+      if(!draft&&!preview){
+        refreshDirectory();
+        const notice=container.querySelector('[data-report-notice]');
+        if(notice)notice.textContent=result.message||'';
+        if(result.pending>0&&result.pending<previous&&container.isConnected){
+          requested.delete(snapshot);
+          await readReports(snapshot,result.pending);
+        }
+      }
+    }catch(error){
+      if(state===snapshot&&error.status!==403&&load===request)message('ตรวจวันหมดอายุ Medical report ไม่สำเร็จ',true);
+    }
+  }
   let busy = false;
   let printFrame;
   let draft = null;
@@ -224,11 +257,12 @@ function mount(container, load) {
         '<button type="button" data-hfc-cancel>Cancel</button><button type="button" class="primary" data-hfc-save>Save changes</button>' +
         '<small>แก้ไขทีละช่อง หรือวางช่วงเซลล์จาก Excel โดยเริ่มที่ช่องที่เลือก</small></div>' : '') +
       '<p class="hfc-message" role="status"></p>' +
-      (roster && !draft ? '<div data-hfc-directory></div>' : roster ? rosterHeading(roster, 'h3') +
+      (roster && !draft ? '<div data-hfc-directory></div><small data-report-notice role="status">'+escapeHtml(state.reportNotice||'')+'</small>' : roster ? rosterHeading(roster, 'h3') +
         '<div class="hfc-grid" role="region" aria-label="Crew spreadsheet" tabindex="0">' +
         rosterTable(rows, true, Boolean(draft)) + '</div>' : '<p>' + (editable ? emptyMessage : 'ไม่มีข้อมูลลูกเรือในบัญชีนี้') + '</p>') +
       '</div>';
     refreshDirectory();
+    if(roster&&!draft)void readReports(state);
   }
 
   function updateCount() {

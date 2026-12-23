@@ -17,6 +17,9 @@ importers:
       postal-mime:
         specifier: 4.2.1
         version: 4.2.1
+      unpdf:
+        specifier: 3.1.0
+        version: 3.1.0
 
 packages:
 
@@ -42,6 +45,17 @@ packages:
   safer-buffer@2.1.2:
     resolution: {integrity: sha512-YZo3K82SD7Riyi0E1EQPojLz7kpepnSQI9IyPbHHg1XXXevb5dJI7tpyN2ADxGcQbHG7vcyRHk0cbwqcQriUtg==}
 
+  unpdf@3.1.0:
+    resolution: {integrity: sha512-QR8UEfSvfKoj6dJ94p9Ao91ozcyGQlUHwYs3/ev0fYXW++WMBo7KFQYQ9VAvnDzbx+WHeaf/ZsacUaUqnWfhYg==}
+    peerDependencies:
+      '@napi-rs/canvas': ^0.1.69 || ^1.0.0
+      pdfjs-dist: '*'
+    peerDependenciesMeta:
+      '@napi-rs/canvas':
+        optional: true
+      pdfjs-dist:
+        optional: true
+
 snapshots:
 
   '@kenjiuno/decompressrtf@0.1.4': {}
@@ -60,3 +74,5 @@ snapshots:
   postal-mime@4.2.1: {}
 
   safer-buffer@2.1.2: {}
+
+  unpdf@3.1.0: {}
