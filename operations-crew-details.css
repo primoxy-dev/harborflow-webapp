@@ -138,3 +138,13 @@
  .hfc-roster .hfc-tools .hfc-actions button[aria-label]{font-size:0;gap:0;min-width:36px}
  .hfc-tools select{max-width:42%}
 }
+.hfc-directory.hfc-medical :is(td,th):nth-child(2){width:12%}
+.hfc-directory.hfc-medical :is(td,th):nth-child(3){width:10%}
+.hfc-directory.hfc-medical :is(td,th):nth-child(6){width:12%}
+.hfc-directory.hfc-medical :is(td,th):nth-child(7){width:8%}
+.hfc-directory.hfc-medical :is(td,th):nth-child(n+10){width:9%;font-weight:600}
+.hfc-directory .hfc-expiry{display:block;line-height:1.4;font-size:11px;margin-top:3px}
+.hfc-directory .hfc-expiry.soon{color:#915000}
+.hfc-directory .hfc-expiry.expired{color:#b42318}
+.hfc-roster [data-report-notice]:not(:empty){display:block;color:#84510e;margin-top:10px}
+@container (max-width:930px){.hfc-directory.hfc-medical td:nth-child(9){grid-column:1/-1}}
