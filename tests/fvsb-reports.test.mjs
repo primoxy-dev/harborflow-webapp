@@ -69,6 +69,12 @@ test('annual and optional certificate deadlines are independent and capped',()=>
  const file=namedReport('FVSB-TH0001 Med Report_MR.Alex Test - Exp. 22.03.2027.pdf',matches);
  assert.equal(file.expiry,'2027-03-22');
  assert.equal(file.kor5,false);
+ for(const prefix of ['','01. ','40. ']){
+   assert.deepEqual(namedReport(prefix+'MR. ALEX TEST - MEDICAL REPORT - EXP. 22.MAR.2027.pdf',matches),file);
+ }
+ for(const date of ['31.FEB.2027','22.XXX.2027','00.MAR.2027']){
+   assert.equal(namedReport('01. MR. ALEX TEST - MEDICAL REPORT - EXP. '+date+'.pdf',matches),undefined);
+ }
  assert.equal(namedReport('Kor5_Test Alex_Exp.22.03.2028.pdf',matches).kor5,true);
 });
 
