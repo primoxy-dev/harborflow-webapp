@@ -428,7 +428,7 @@
 .fvsb-app .fs-track{height:7px;margin-top:11px;background:#dce6f0;border-radius:6px;overflow:hidden}
 .fvsb-app .fs-track div{height:100%;background:#087c74}
 .fvsb-app .fs-layout .fs-head{padding:16px;min-height:77px;gap:12px;font-size:15px}
-.fvsb-app .fs-head strong{font-weight:550}
+.fvsb-app .fs-head strong{font-weight:550;flex:1;min-width:0;text-align:left}
 .fvsb-app .fs-head .fs-cert-alert{display:block;margin-top:4px;font-size:12px;line-height:1.5;color:#60718b}
 .fvsb-app .fs-certs{margin:0 0 12px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font-size:13px}
 .fvsb-app .fs-certs .fv-bar{margin-bottom:8px}
@@ -687,6 +687,13 @@
 .fvsb-app .stay-choices{display:grid;gap:9px;margin-top:10px}
 .fvsb-app .stay-panel .fv-actions{border-top:1px solid #dfebf4;padding-top:10px}
 .fvsb-app .stay-panel .fv-actions button.primary{margin-right:auto}
+.fvsb-app .stay-panel .ft-check{font:inherit;color:inherit;line-height:1.5}
+.fvsb-app .fv-place-options{position:fixed;inset:auto;margin:0;box-sizing:border-box;padding:4px;overflow:auto;background:white;color:#162f49;border:1px solid #cfdde7;border-radius:10px;box-shadow:0 6px 18px #15283c22;z-index:1100;font-size:14px;text-align:left}
+.fvsb-app .fv-place-options[hidden]{display:none}
+.fvsb-app .fv-place-options :is([role=option],small){display:block;padding:9px 10px;white-space:normal;overflow-wrap:anywhere}
+.fvsb-app .fv-place-options [role=option]:is(:hover,[aria-selected=true]){cursor:pointer;background:#e2f6f2;color:#00665f;border-radius:6px}
+.fvsb-app .fv-place-options small{color:#576e83}
+.fvsb-app input[data-place-picker]{background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 16 16'%3E%3Cpath d='M3 6l5 5 5-5' fill='none' stroke='%2309746f' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 7px center;padding-right:24px}
 @container (max-width:680px){
  .fvsb-app .stay-panel .stay-list{margin-left:0}
  .fvsb-app .stay-list form.stay-row{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -948,11 +955,28 @@
 .fvsb-app .fv-mail-list [data-fv="copy-web-mail"]:not([data-id="body"]) {font-size:12px;padding:4px 8px}
 .fvsb-app .fv-med{display:grid;gap:10px}
 .fvsb-app .fv-med-block{border:1px solid #dbe6ef;border-radius:9px;background:white}
-.fvsb-app .fv-med-block summary{cursor:pointer;color:#076e6a;font-weight:600;padding:10px 12px}
-.fvsb-app .fv-med-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;align-items:end;padding:0 12px 12px}
+.fvsb-app .fv-med-block summary{cursor:pointer;color:#076e6a;font-weight:600;padding:10px 12px;background:#f2f9f9;border-radius:9px}
+.fvsb-app .fv-med-block summary small{display:inline-block;font-size:12px;color:#456278;margin-left:10px;font-weight:500}
+.fvsb-app .fv-med-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end;padding:12px}
 .fvsb-app .fv-med-form label{min-width:0;display:grid;gap:4px}
-.fvsb-app .fv-med-form :is(input,select){width:100%;min-width:0;box-sizing:border-box;font:inherit;font-size:14px;background:#fff;color:#102a43;border:1px solid #cadbe9;border-radius:8px;padding:6px 9px;min-height:38px}
+.fvsb-app .fv-med-form :is(input:not([type=radio]),select){width:100%;min-width:0;box-sizing:border-box;font:inherit;font-size:14px;background:#fff;color:#102a43;border:1px solid #cadbe9;border-radius:8px;padding:6px 9px;min-height:38px}
 .fvsb-app .fv-med-form :is(input,select):focus{outline:2px solid #12827c;outline-offset:1px}
-.fvsb-app .fv-med-form[data-medical=visit] button{grid-column:1/-1;justify-self:end;min-width:110px}
-@media(max-width:560px){.fvsb-app .fv-med-form{grid-template-columns:minmax(0,1fr)}}
-.fvsb-app .fv-med-age{grid-column:1/-1;color:#425f78}
+.fvsb-app .fv-med-when,.fvsb-app .fv-med-save{grid-column:1/-1;display:grid;grid-template-columns:1.25fr 1fr 1.15fr;gap:10px;align-items:end}
+.fvsb-app .fv-med-save{grid-template-columns:1fr auto}
+.fvsb-app .fv-med-form fieldset{min-width:0;margin:0;padding:0;border:0}
+.fvsb-app .fv-med-form :is(legend,label){color:#425f78;font-size:13px}
+.fvsb-app .fv-med-form legend{padding:0 0 5px}
+.fvsb-app .fv-med-options{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.fvsb-app .fv-med-options label{position:relative;cursor:pointer}
+.fvsb-app .fv-med-options input[type=radio]{position:absolute;opacity:0;width:1px;height:1px;min-height:0;margin:0;padding:0}
+.fvsb-app .fv-med-options span{border:1px solid #cadbe9;border-radius:7px;padding:8px 2px;text-align:center}
+.fvsb-app .fv-med-options input:checked+span{background:#ddf5ef;color:#00665f;border-color:#097c74;font-weight:600}
+.fvsb-app .fv-med-options input:focus-visible+span{outline:2px solid var(--teal)}
+.fvsb-app .fv-med-age{grid-column:1/-1;color:#425f78;font-size:12px}
+@container(max-width:510px){
+ .fvsb-app .fv-med-form{grid-template-columns:minmax(0,1fr)}
+ .fvsb-app .fv-med-when{grid-template-columns:1.2fr 1fr}
+ .fvsb-app .fv-med-when label:last-child{grid-column:1/-1}
+ .fvsb-app .fv-med-save{grid-template-columns:1fr}
+ .fvsb-app .fv-med-block summary small{display:block;margin:3px 0 0 16px}
+}
