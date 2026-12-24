@@ -391,6 +391,16 @@ test('saving an imported ticket links the booking and personal file to the same 
  assert.equal(w.state.financial[0].cue.flightDetails,'FD3523');
  assert.equal(file.file,true);
  assert.equal(file.personId,personId);
+ const removed=applyFvsb(w.state,{action:'remove-invoice',input:{id:file.invoiceId}},{now:new Date().toISOString()}).state;
+ assert.equal(removed.financial.length,0);
+ assert.deepEqual(removed.bookings,w.state.bookings);
+ assert.equal(removed.documents[0].id,id);
+ assert.equal(removed.documents[0].file,true);
+ assert.equal(removed.documents[0].invoiceId,undefined);
+ const bills=structuredClone(w.state.financial);
+ w.save('remove-ticket',{id});
+ assert.deepEqual(w.state.financial,bills);
+ assert.equal(w.state.bookings[0].id,file.bookingId);
 });
 
 test('hotel and transport invoices follow individual rows and preserve the provider',()=>{
@@ -522,4 +532,55 @@ test('medical report expiry and HI appointment require separate inputs',()=>{
  w.save('document',{kind:'Medical',personId,issuedOn:'2024-02-29',label:'test'});
  assert.equal(w.state.documents[0].expiry,'2025-02-28');
  assert.equal(w.state.tasks.filter(t=>t.key.startsWith('expiry:')&&!t.withdrawn).length,3);
+});
+
+import {ticketBooking,flightTickets} from '../lib/fvsb-service-flow.mjs';
+test('one active ticket per passenger, replacement and removal preserve bookings and invoices',()=>{
+ const w=workspace(),rotationId=w.round(),personId=w.person('Sample Crew');
+ const movementId=w.save('movement',{rotationId,personId,direction:'Inbound',services:['Flight']});
+ w.save('generate',{rotationId});
+ const taskId=w.state.tasks.find(t=>t.movementId===movementId&&t.workflow==='Flight'&&/-ticket$/.test(t.key)).id;
+ const ticketFields={flightNo:'FD3523',origin:'BFV',destination:'DMK',time:'08:30',arrivalTime:'09:25',date:'2026-12-14',pnr:'ABC123',travelCue:'12345'};
+ const input={taskId,personId,kind:'Personal',file:{name:'demo.pdf'},label:'demo.pdf',ticketFields,attachTicket:true};
+ const id=w.save('document',input);
+ const current=()=>flightTickets(w.state.documents,taskId);
+ assert.equal(current().length,1);
+ const b=w.state.bookings[0];
+ assert.equal(current()[0].bookingId,b.id);
+ const filled=ticketBooking({...b,date:travel},current()[0].ticketFields);
+ assert.equal(filled.date,ticketFields.date);
+ assert.equal(filled.details.flightNo,'FD3523');
+ assert.equal(filled.details.pnr,'ABC123');
+ assert.equal(filled.details.travelCue,'12345');
+ assert.equal(ticketBooking({...b,details:{pnr:'MANUAL'}},ticketFields).details.pnr,'MANUAL');
+ w.state.documents.push({...current()[0],id:'legacy'});
+ assert.equal(current().at(-1).id,'legacy');
+ assert.throws(()=>w.save('remove-ticket',{id}));
+ const other=w.save('document',{kind:'Personal',personId,file:{name:'other.pdf'},label:'other.pdf'});
+ assert.throws(()=>w.save('remove-ticket',{id:other}));
+ const next=w.save('document',input);
+ assert.equal(current().length,1);
+ assert.equal(w.state.bookings.length,1);
+ w.save('remove-ticket',{id:next});
+ assert.equal(current().length,0);
+ assert.equal(w.state.documents[0].id,other);
+ assert.deepEqual(w.state.bookings,[b]);
+});
+
+for(const type of ['Hotel','Transportation'])test(type+' invoice deletion only applies to pending invoices in open rotations',()=>{
+ const w=workspace(),rotationId=w.round();
+ const movementId=w.save('movement',{rotationId,personId:w.person('Demo'),direction:'Inbound',services:[type]});
+ const bookingId=w.save('booking',{rotationId,movementId,type,date:travel,status:'Planned',details:type==='Hotel'?{}:{pickup:'A',destination:'B',seats:1,provider:'GAC'}});
+ const id=w.save('financial',{rotationId,bookingId,vendor:'Demo',serviceInvoice:true,documentDate:travel,reference:'TEST',status:'Pending',amount:40000,serviceTaxes:1450});
+ const r=w.state.rotations[0],phase=r.phase;
+ r.phase='Closed';
+ assert.throws(()=>w.save('remove-invoice',{id}));
+ r.phase=phase;
+ w.state.financial[0].status='Reconciled';
+ assert.throws(()=>w.save('remove-invoice',{id}));
+ w.state.financial[0].status='Pending';
+ w.save('remove-invoice',{id});
+ assert.equal(w.state.financial.length,0);
+ assert.equal(w.state.bookings[0].id,bookingId);
+ assert.throws(()=>w.save('remove-invoice',{id}));
 });
