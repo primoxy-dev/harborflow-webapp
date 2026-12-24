@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {reportStatus,ageProgram,programs,medicalRows,headers} from '../lib/fvsb-medical.mjs';
 import {affectedYears,planSheet,syncMedical} from '../lib/fvsb-medical-drive.mjs';
 import {sections} from '../lib/fvsb-service-flow.mjs';
+import {medicalClient,syncYear,drainMedical} from '../lib/fvsb-medical-sync.mjs';
+import {months as monthTabs,monthHeaders as columns} from '../lib/fvsb-medical-sheet.mjs';
 
 test('Medical precedes Training and age is evaluated on the appointment day',()=>{
  assert.deepEqual(sections.slice(2,4).map(x=>x[0]),['Medical','Training']);
@@ -10,6 +12,33 @@ test('Medical precedes Training and age is evaluated on the appointment day',()=
  assert.equal(ageProgram(dob,'2027-01-04'),programs[0]);
  assert.equal(ageProgram(dob,'2027-01-05'),programs[1]);
  assert.equal(ageProgram([],'2027-01-05'),'');
+});
+test('medical sync refuses the hotel identity, hotel file and unapproved years',()=>{
+ const env={FVSB_KANTARY_SYNC:JSON.stringify({account:'hotel',sheet:'hotelFile'})};
+ for(const [account,sheet] of [['hotel','medicalFile'],['medical','hotelFile']]){
+   env.FVSB_MEDICAL_SHEETS=JSON.stringify({account,files:{2027:sheet}});
+   assert.throws(()=>medicalClient('2027',env),/separate medical/);
+   assert.throws(()=>medicalClient('2028',env),/unconfigured year/);
+ }
+});
+test('sync routes HI to monthly tab, never exports PDF reports, rejects partial workbook',async()=>{
+ const tabs=monthTabs.map((title,i)=>({...grid([[],[],columns]),properties:{title,sheetId:i,gridProperties:{rowCount:1000}}}));
+ let writes=[];
+ const connect=async()=>({read:async()=>tabs,write:async requests=>writes.push(requests)});
+ await syncYear({...s,documents:[{kind:'Medical',label:'secret.pdf'}]},'2027',connect);
+ assert.equal(writes[0][0].updateCells.start.sheetId,0);
+ assert.doesNotMatch(JSON.stringify(writes),/secret.pdf/);
+ tabs.pop();
+ await assert.rejects(syncYear(s,'2027',connect),/unexpected tabs/);
+ assert.equal(writes.length,1);
+});
+test('failed sync keeps pending year available for retry',async()=>{
+ const calls=[];
+ const sql={query:async q=>{calls.push(q);return [{year:'2027',state:s,revision:'r'}]}};
+ const outcome=await drainMedical(sql,async()=>{throw Error('offline')});
+ assert.equal(outcome.ok,false);
+ assert.match(calls.at(-1),/lease_until=NULL/);
+ assert.ok(!calls.some(q=>q.startsWith('DELETE')));
 });
 test('report status distinguishes missing, expired and expires before boarding',()=>{
  const docs=[{kind:'Medical',personId:'p',expiry:'2027-01-04'}];
