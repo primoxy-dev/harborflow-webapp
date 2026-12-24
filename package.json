@@ -3,9 +3,10 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@vercel/oidc": "6.0.8",
     "@kenjiuno/msgreader": "1.28.0",
     "@neondatabase/serverless": "1.1.0",
+    "@vercel/functions": "^4.0.8",
+    "@vercel/oidc": "6.0.8",
     "postal-mime": "4.2.1",
     "unpdf": "3.1.0"
   },
