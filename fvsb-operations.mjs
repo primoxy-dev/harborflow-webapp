@@ -3,7 +3,7 @@ import {plannerWindow,plannerUploadDue,candidates,rosterDiff,plannerNumbers,ordi
 import {kantaryMonths,kantaryRows,hotelDraft,formattedBody,isHotel,hotelKey,hotelLabels,placeSuggestions} from './lib/fvsb-hotel.mjs';
 import {applyFvsb,mealPolicy,invoiceBookingTypes} from './lib/fvsb-model.mjs';
 import {flightOptionsFromText,flightOptionText,flightWindow} from './lib/fvsb-service-flow.mjs';
-import {parseFlightLine,checkProgress,individualServices,airportLeg,routeDiffers,routeText,passengerTicket,transportDefaults,flightTickets,ticketBooking} from './lib/fvsb-service-flow.mjs';
+import {parseFlightLine,checkProgress,individualServices,airportLeg,routeDiffers,routeText,passengerTicket,transportDefaults,flightTickets,ticketBooking,invoiceFlight,invoiceFlightText} from './lib/fvsb-service-flow.mjs';
 import {courses as certCourses,rotationTraining} from './lib/fv-certificates.mjs';
 import {rotationTimeline} from './lib/fvsb-timeline.mjs';
 import {readFvsbSchedule} from './fpso-schedule.mjs';
@@ -1509,9 +1509,10 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     }),'ยังไม่มีค่าใช้จ่าย');
   }
   let invoiceMonth='',invoiceType='',invoiceEdit=null;
-  function invoiceFlight(b){
-    const d=b.details||{};
-    return [d.airline,d.flightNo,[d.origin,d.destination].filter(Boolean).join(' → '),b.date,[b.time,d.arrivalTime].filter(Boolean).join('–')].filter(Boolean).join(' · ');
+  function invoiceTicket(b){
+    if(!b.id||!record.grant.personal)return;
+    const docs=state().documents.filter(d=>d.bookingId===b.id&&d.file&&d.kind==='Personal');
+    if(new Set(docs.map(d=>d.taskId)).size===1)return docs.at(-1);
   }
   const invoiceLabels={missing:'รอ Invoice',pending:'รอตรวจ',variance:'ยอดต่าง',matched:'กระทบยอดแล้ว',cancelled:'ยกเลิก'};
   const writableInvoice=row=>canFinance()&&(editable()||financeEditor())&&row.round?.phase!=='Closed'&&row.status!=='cancelled';
@@ -1524,7 +1525,9 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     if(!row&&(!m||!editable()||m.rotationId!==rotation()?.id))return;
     const {b={},line,passengers=[]}=row||{},c=line?.cue;
     const names=passengers.map(p=>p.name).join(', ')||person(m?.personId)?.name||'';
-    const flight=imported.flightDetails||invoiceFlight(b);
+    const doc=invoiceTicket(b);
+    const flight=invoiceFlight(b,c?.flightDetails,imported.ticket?imported:doc?.ticketFields);
+    const example='Thai Vietjet Air · VZ214 · BKK → KKC · 05.JAN.2027 · 17:25–18:30';
     const moneyField=(key,label,n,attrs='')=>field(key,label,n==null?'':currencyInput(n/100),'number','min="0" step="0.01" '+attrs);
     form={kind:'cue',ticket:imported.ticket,item:{id:line?.id,rotationId:b.rotationId||m.rotationId,bookingId,movementId:mid,remarks:line?.remarks}};
     dialog.innerHTML='<form class="fc-invoice"><div class="fv-bar"><h2 id="fv-dialog-title">Travel Cue · Invoice</h2>'+button('ปิด','close-dialog')+'</div>'+
@@ -1532,13 +1535,20 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       field('passenger','Passenger name',c?.passenger||names,'text','required maxlength="500"')+
       field('reference','Document No.',line?.reference||imported.reference||'','text','required maxlength="180"')+
       field('documentDate','Document Date',c?.documentDate||imported.documentDate||'','date','required')+
-      field('flightDetails','Flight details',c?.flightDetails||flight,'text','required maxlength="1000"')+
+      '<label>Flight details<textarea autocomplete="off" name="flightDetails" rows="2" required maxlength="1000" placeholder="'+example+'">'+esc(flight)+'</textarea></label>'+
       select('currency','Currency',['THB','USD','SGD','EUR','GBP'],line?.currency||imported.currency||b.currency||'THB')+
       moneyField('fare','Amount',c?.fare??line?.amount??imported.fare??(b.cost||null),'required')+
       moneyField('taxes','Taxes',c?.taxes??imported.taxes??0)+moneyField('total','Total',null,'readonly')+
       moneyField('credit','Credit Note',c?.credit??imported.credit??0)+'</fieldset>'+
       '<div class="fv-notice fv-error" role="alert"></div><div class="fv-bar"><strong data-net></strong>'+(imported.ticket?button('แนบตั๋วอย่างเดียว','attach-ticket'):'')+'<button type="submit" class="primary">บันทึก Invoice</button></div></form>';
     const f=dialog.querySelector('form'),el=f.elements;
+    const details=el.flightDetails;
+    details.onblur=()=>{details.value=invoiceFlightText(details.value);};
+    if(!imported.ticket&&doc&&!doc.ticketFields&&/\.pdf$/i.test(doc.label)){
+      ticketData(doc).then(values=>{
+        if(details.isConnected&&details.value===flight)details.value=invoiceFlight(b,c?.flightDetails,values);
+      }).catch(()=>{}); // Keep manual entry available for unreadable legacy tickets.
+    }
     function update(){
       try{
         const gross=minorUnits(el.fare.value)+minorUnits(el.taxes.value);
@@ -1699,7 +1709,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const variance=line&&delta===null?'ต่างสกุล':invoiceNumber(delta);
     const reference=line?.reference||'ลง Invoice';
     const passenger=c?.passenger||passengers.map(p=>p.name).join(', ')||'—';
-    const flight=c?.flightDetails||invoiceFlight(b)||'—';
+    const flight=invoiceFlight(b,c?.flightDetails,invoiceTicket(b)?.ticketFields)||'—';
     const statusLabel=chip(invoiceLabels[status],status==='matched'?'ready':status==='variance'?'wait':'');
     const detail=edit?`<tr class="fi-review"><td colspan="12"><div>
         <span>ยอดจอง <b>${esc(b.currency)} ${invoiceNumber(b.cost)}</b></span>
@@ -2456,7 +2466,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         const fare=minorUnits(input.fare),taxes=minorUnits(input.taxes),credit=minorUnits(input.credit);
         if(credit>fare+taxes)throw Error('Credit Note ต้องไม่เกิน Total');
         const invoice={...item,reference:input.reference,vendor:'Travel Cue',currency:input.currency,
-          amount:fare+taxes-credit,status:'Pending',cue:{bookingType,passenger,flightDetails,documentDate,fare,taxes,credit}};
+          amount:fare+taxes-credit,status:'Pending',cue:{bookingType,passenger,flightDetails:invoiceFlightText(flightDetails),documentDate,fare,taxes,credit}};
         return form.ticket?await command('document',{...form.ticket,ticketInvoice:invoice}):await command('financial',invoice);
       }
       if(kind==='import'){
@@ -2868,8 +2878,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       if(window.confirm('แนบตั๋วโดยไม่แก้ Invoice · '+file.name+' ให้ '+person(m.personId)?.name+' หรือไม่?'))return command('document',doc);
       return;
     }
-    const flightDetails=invoiceFlight({details:values,date:values.date,time:values.time});
-    showCue(bookingId,m.id,{...values,flightDetails,ticket:doc});
+    showCue(bookingId,m.id,{...values,ticket:doc});
   }
   function ticketBlob(file){
     const bytes=Uint8Array.from(atob(file.data),v=>v.charCodeAt(0));
