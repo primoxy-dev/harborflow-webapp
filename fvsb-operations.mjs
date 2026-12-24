@@ -1,4 +1,5 @@
 import {programs,hospital,reportStatus,medicalDate,expiryWarning} from './lib/fvsb-medical.mjs';
+import {adaptiveSync,batchMs,recentReads} from './lib/adaptive-sync.mjs';
 import {mergeChanges} from './lib/fvsb-sync.mjs';
 import {plannerWindow,plannerUploadDue,candidates,rosterDiff,plannerNumbers,ordinal} from './lib/fvsb-planning.mjs';
 import {kantaryMonths,kantaryRows,hotelDraft,formattedBody,isHotel,hotelKey,hotelLabels,placeSuggestions} from './lib/fvsb-hotel.mjs';
@@ -6,7 +7,7 @@ import {applyFvsb,mealPolicy,invoiceBookingTypes} from './lib/fvsb-model.mjs';
 import {flightOptionsFromText,flightOptionText,flightWindow} from './lib/fvsb-service-flow.mjs';
 import {parseFlightLine,checkProgress,individualServices,airportLeg,routeDiffers,routeText,passengerTicket,transportDefaults,flightTickets,ticketBooking,invoiceFlight,invoiceFlightText} from './lib/fvsb-service-flow.mjs';
 import {courses as certCourses,rotationTraining} from './lib/fv-certificates.mjs';
-import {rotationTimeline} from './lib/fvsb-timeline.mjs';
+import {rotationTimeline,calendarRows} from './lib/fvsb-timeline.mjs';
 import {readFvsbSchedule} from './fpso-schedule.mjs';
 import {actionsRequired,flightPlan,flightWarnings,hotelPolicy,defaultPolicy,readiness,statuses,movementTypes,personnelTypes,serviceTypes,phases,flowForRotation,customChecklist} from './lib/fvsb-model.mjs';
 import {workflowContacts} from './lib/fvsb-workflows.mjs';
@@ -83,7 +84,8 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   const body=find('[data-fv-body]');
   const thaiDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Bangkok'});
   let today=thaiDay.format(new Date());
-  let trainingRequest=null;
+  const lookups=recentReads();
+  function clearLookups(){lookups.clear();ticketReads.clear();}
   let record=null, loading=false, saving=false, requestId=0;
   const hiddenColumns=new Set();
   function columnToggle(key,label){
@@ -116,7 +118,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   function heading(title,actions='') {return `<div class="panel-head fv-section"><h2>${esc(title)}</h2><div class="fv-actions">${actions}</div></div>`;}
   const showError=error=>{
     if ([401,403].includes(error.status)) {
-      record=null;
+      clearLookups();record=null;
       emailEdits.clear();mailFiles.clear();lastSelection.clear();composer=null;
       root.insertBefore(find('[data-fv-nav]'),body);
       find('.fv-header').append(find('[data-fv-actions]'));
@@ -139,7 +141,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     hydrating=api('fvsb.state').then(next=>{
       if(record!==start)return false;
       record=next;
-      if(next.scope!==start.scope){emailEdits.clear();mailFiles.clear();lastSelection.clear();render();return false;}
+      if(next.scope!==start.scope){clearLookups();emailEdits.clear();mailFiles.clear();lastSelection.clear();render();return false;}
       return true;
     }).catch(error=>{showError(error);return false;}).finally(()=>{hydrating=null;});
     return hydrating;
@@ -157,7 +159,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       const next=await api('fvsb.state',{base:start.revision,scope:start.scope,...(start.state.summary?plannerParams():{})});
       if(next.unchanged||record!==start||view!==page||period!==month||!idle())return;
       if(next.scope!==start.scope){
-        emailEdits.clear();mailFiles.clear();lastSelection.clear();
+        clearLookups();emailEdits.clear();mailFiles.clear();lastSelection.clear();
         view='planner';rotationId='';
       }
       record=mergeChanges(start,next);
@@ -187,8 +189,18 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     loading=true;
     try {
       const calendar=!on&&(resume?.view||view)==='planner';
-      record=await api('fvsb.state',calendar?{month:resume?.month||month,today}:{});
-      trainingRequest=null;
+      const params=calendar?{month:resume?.month||month,today}:{};
+      // Only reuse an identical projection. Never patch a calendar into a full workspace.
+      const cached=record?.state;
+      const compatible=calendar?cached?.summary&&cached.month===params.month&&cached.today===today:
+        cached&&!cached.summary;
+      if(compatible&&record.scope&&record.revision&&!dialog.open&&!composer&&!invoiceEdit&&!stayDrafts.size){
+        params.scope=record.scope;
+        params.base=record.revision;
+      }
+      const next=await api('fvsb.state',params);
+      if(!next.unchanged)record=mergeChanges(record,next);
+      clearLookups();
       if(invoiceEdit&&(!canFinance()||record.revision!==invoiceEdit.revision)){
         invoiceEdit=null;say('ข้อมูลเปลี่ยนแล้ว กรุณาตรวจรายการก่อนแก้ไขอีกครั้ง',true);
       }
@@ -309,7 +321,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     }
     const training=find('[data-training-summary]');
     if(training)void fillTraining(training,find('[data-training-items]'));
-    else trainingRequest=null;
+    else lookups.clear();
     const airport=find('[data-fv-airport]');if(airport)void fillRoute(airport);
     root.querySelectorAll('[data-ticket-card]').forEach(fillTicketCard);
     // Keep identifiers only. Resolve them against the freshly authorized workspace on reload.
@@ -452,7 +464,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     },day-(Date.now()+7*3600000)%day+100);
   }
   scheduleMidnight();
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPlannerDay();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)lookups.clear();else refreshPlannerDay();});
   const plannerStates={
     pending:['รอจัด / กำลังดำเนินการ','<circle cx="8" cy="8" r="6.3"/><path d="M8 4v4l2.8 1.6"/>'],
     ready:['พร้อมเดินทาง','<path d="m2.4 8.2 3.7 3.7L13.6 4"/>'],
@@ -558,6 +570,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const schedule=archived||workbook;
     const bills=canFinance()&&showPlannerInvoices?(state().summary?m=>state().summary[m.id]?.bills:plannerInvoices(state())):null;
     const cells=new Map();
+    const calendar=state().summary?null:calendarRows(state());
     const manualById=new Map();
     for(const m of state().movements.filter(m=>m.active&&m.source==='manual')){
       const on=state().rotations.find(r=>r.id===m.rotationId)?.date;
@@ -567,7 +580,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       manualById.get(p.id).entries[on]=m.direction===state().policy.hoDirection?'HO':'HI';
     }
     for(const r of state().rotations.filter(r=>days.has(r.date))){
-      const rows=state().summary?state().movements.filter(m=>m.rotationId===r.id).map(m=>({m,ready:state().summary[m.id]?.ready})):rotationTimeline(state(),r).rows;
+      const rows=state().summary?state().movements.filter(m=>m.rotationId===r.id).map(m=>({m,ready:state().summary[m.id]?.ready})):calendar(r);
       for(const {m,ready} of rows)
         cells.set(r.date+m.personId+m.direction,{id:m.id,bills:bills?.(m),ready,executed:m.executed||['Executed','Reconciliation','Closed'].includes(r.phase)});
     }
@@ -1146,7 +1159,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const code=m.direction===state().policy.hoDirection?'HO':'HI';
     let nearest='',notice='',suggestedName='';
     if(record.grant.personal&&editable()){
-      try{({airport:nearest,suggestedName=''}=await api('fvsb.airport',{id:m.id}));}
+      try{({airport:nearest,suggestedName=''}=await lookups.read(JSON.stringify([record.scope,m.id,m.personId,person(m.personId)?.name]),()=>api('fvsb.airport',{id:m.id})));}
       catch(e){notice=e.message;}
     }
     if(!el.isConnected)return;
@@ -1177,8 +1190,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     };
     if(!crew||!round)return displayMessage('ไม่พบข้อมูลลูกเรือ');
     try{
-      trainingRequest??=api('fvTraining');
-      const data=await trainingRequest;
+      const data=await lookups.read('training:'+record.scope,()=>api('fvTraining'));
       if(!root.contains(summary))return;
       const on=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Bangkok'}).format(new Date());
       const result=rotationTraining(data,crew.name,on,round.date);
@@ -1193,7 +1205,6 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         result.alerts.map(row).join('')+(others.length?'<details><summary>อายุเกิน 90 วัน ('+others.length+')</summary>'+others.map(row).join('')+'</details>':'');
     }catch(error){
       if(!root.contains(summary))return;
-      trainingRequest=null;
       displayMessage(error.status===403?'ไม่มีสิทธิ์ดู Training Record':'โหลด Training Record ไม่สำเร็จ');
     }
   }
@@ -2472,8 +2483,14 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     try{
       say(pendingStays.size?'กำลังบันทึกรายการ…':'กำลังบันทึก Checklist…');
       // Collect adjacent taps without waiting again for clicks queued during a request.
-      if(!pendingStays.size)await new Promise(resolve=>setTimeout(resolve,110));
+      if(!pendingStays.size)await new Promise(resolve=>setTimeout(resolve,batchMs));
       while(checksPending.size){
+        if(navigator.onLine===false){
+          say('ออฟไลน์ · รอส่งรายการเมื่อเชื่อมต่ออีกครั้ง กรุณาอย่าปิดหน้านี้');
+          await new Promise(resolve=>window.addEventListener('online',resolve,{once:true}));
+          say('กำลังตรวจสอบและบันทึกรายการ…');
+          continue;
+        }
         const changes=[];
         let change;
         for(const [key,build] of checksPending){
@@ -2968,6 +2985,28 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       case 'close-dialog':dialog.close();break;
     }
   });
+  let searchTimer;
+  function filterTable(input){
+    clearTimeout(searchTimer);
+    query=input.value;
+    const update=()=>{
+      if(!body.contains(input)||!record)return;
+      const focused=document.activeElement===input;
+      const caret=input.selectionStart;
+      renderBody();
+      if(focused){
+        const search=find('[name="fv-search"]');
+        search?.focus({preventScroll:true});
+        search?.setSelectionRange(caret,caret);
+      }
+    };
+    if(query&&['planner','invoices','hotelInvoices','transportInvoices'].includes(view))
+      searchTimer=setTimeout(update,120);
+    else update();
+  }
+  root.addEventListener('compositionend',event=>{
+    if(event.target.name==='fv-search')filterTable(event.target);
+  });
   root.addEventListener('input',event=>{
     if (form?.kind==='booking' && event.target.closest('dialog') && ['date','time','vendor','payer','contactId','checkIn','checkOut','origin','destination','arrivalTime'].includes(event.target.name)) {
       event.target.dataset.edited='true';
@@ -2979,9 +3018,8 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       return;
     }
     if (event.target.name!=='fv-search') return;
-    const caret=event.target.selectionStart;
-    query=event.target.value;renderBody();
-    const search=find('[name="fv-search"]');search?.focus();search?.setSelectionRange(caret,caret);
+    if(event.isComposing){clearTimeout(searchTimer);return;}
+    filterTable(event.target);
   });
   root.addEventListener('dragstart',event=>{
     const row=event.target.closest('[data-passenger]');
@@ -3274,8 +3312,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   root.addEventListener('input',event=>{
     if(event.target.form&&event.target.name!=='fv-search')event.target.form.dataset.dirty='true';
   });
-  const timer=setInterval(()=>{if(!root.isConnected)clearInterval(timer);else void pollWorkspace();},30000);
-  document.addEventListener('visibilitychange',pollWorkspace);
+  adaptiveSync(section,pollWorkspace);
   booted.set(section,load);
   void load(targetDate);
 }

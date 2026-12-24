@@ -1626,10 +1626,10 @@ if(b.dataset.openService){state.editingJobId=null;state.openServiceId=b.dataset.
     if(form.id==='hfoGrantForm'){const data=Object.fromEntries(d.entries());for(const key of ['crewView','crewEdit','visitorView','visitorEdit'])data[key]=d.has(key);await perform('grant',data,()=>renderGrants());}
   });
   refresh();
-  const poll=()=>{if(root.getClientRects().length)void refresh();};
-  setInterval(poll,15000);
-  document.addEventListener('visibilitychange',poll);
-  new MutationObserver(poll).observe(root,{attributes:true,attributeFilter:['class','hidden','style']});
+  import('./lib/adaptive-sync.mjs').then(({adaptiveSync})=>adaptiveSync(root,refresh))
+    .catch(()=>{ // A stale browser can still refresh when the tab returns.
+      document.addEventListener('visibilitychange',()=>{if(root.getClientRects().length)void refresh();});
+    });
 })();
 
 
