@@ -981,3 +981,11 @@
  .fvsb-app .fv-med-save{grid-template-columns:1fr}
  .fvsb-app .fv-med-block summary small{display:block;margin:3px 0 0 16px}
 }
+
+.fvsb-app .ft-check label.ft-tap{display:flex;align-items:center;justify-content:center;flex:none;padding:6px 8px;margin:0 -8px;cursor:pointer;touch-action:manipulation}
+.fvsb-app .ft-check input[type=checkbox]:enabled{cursor:pointer;touch-action:manipulation}
+@media(pointer:coarse){
+  .fvsb-app .ft-compact .ft-check{min-height:38px}
+  .fvsb-app .ft-check label.ft-tap{min-height:38px;box-sizing:border-box}
+  .fvsb-app .ft-compact .ft-check input[type=checkbox]{width:21px;height:21px}
+}
