@@ -2388,7 +2388,12 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       }
       if (dialog.open) dialog.close();
       render();
-      if(value.medicalSync){
+      if(value.kantarySync){
+        const k=value.kantarySync;
+        say(!k.ok?'บันทึก Planner แล้ว · รอซิงก์ Kantary อัตโนมัติ':k.review?
+          'บันทึกแล้ว · ตรวจรายการ Kantary เพิ่มเติม '+k.review+' รายการ':
+          k.count?'บันทึก Planner และซิงก์ Kantary แล้ว':'บันทึกแล้ว · ไม่มีรอบ HO เปลี่ยนแปลง',!k.ok||!!k.review);
+      }else if(value.medicalSync){
         const sync=value.medicalSync;
         say(sync.ok?'ซิงก์ Google Sheets แล้ว':'บันทึกใน HarborFlow แล้ว · '+sync.message,!sync.ok);
       }else say(action==='email-draft'?'':'Saved');
