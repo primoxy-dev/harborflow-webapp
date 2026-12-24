@@ -61,3 +61,20 @@ test('flight subjects follow planner order, published numbers and January reset'
  mailSettings.movements[1].active=false;
  assert.match(subject(rotations[2]),/1st crew change on 8 Jan'27$/);
 });
+
+import {invoiceFlight,invoiceFlightText} from '../lib/fvsb-service-flow.mjs';
+test('invoice flight text uses the actual ticket day and formats old dates without changing notes',()=>{
+ const ticket={flightNo:'VZ214',airline:'Thai Vietjet Air',origin:'BKK',destination:'KKC',date:'2027-01-05',time:'17:25',arrivalTime:'18:30'};
+ const expected='Thai Vietjet Air · VZ214 · BKK → KKC · 05.JAN.2027 · 17:25–18:30';
+ const booking={date:'2027-01-06',details:{}};
+ assert.equal(invoiceFlight(booking,'ADD → ONS',ticket),expected);
+ assert.equal(invoiceFlight({...ticket,details:ticket}),expected);
+ assert.equal(invoiceFlight(booking,'2027-01-06',ticket),expected);
+ assert.equal(invoiceFlight(booking,'VZ207 · 2027-01-04 · note',ticket),'VZ207 · 04.JAN.2027 · note');
+ assert.equal(invoiceFlightText('2028-02-29 / 2027-02-29'),'29.FEB.2028 / 2027-02-29');
+});
+test('ticket add-ons heading is not an airport pair',async()=>{
+ const {itineraryFields}=await import('../lib/fvsb-ticket.mjs');
+ assert.equal(itineraryFields('ADD-ONS').origin,undefined);
+ assert.equal(itineraryFields('ADD-ONS BKK-KKC').destination,'KKC');
+});

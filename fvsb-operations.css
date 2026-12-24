@@ -583,7 +583,8 @@
 .fvsb-app .fc-invoice .fv-form{gap:14px 16px;margin:18px 0}
 .fvsb-app .fc-invoice label{display:grid;gap:5px;font-size:13px;color:#425c75;min-width:0}
 .fvsb-app .fc-invoice label:has([name=flightDetails]){grid-column:1/-1}
-.fvsb-app .fc-invoice :is(input,select){box-sizing:border-box;width:100%;min-width:0;border:1px solid #d5e1ec;background:white;padding:9px 10px;color:#102c4d;border-radius:8px;font:inherit}
+.fvsb-app .fc-invoice textarea[name=flightDetails]{resize:vertical;min-height:62px;line-height:1.5}
+.fvsb-app .fc-invoice :is(input,select,textarea){box-sizing:border-box;width:100%;min-width:0;border:1px solid #d5e1ec;background:white;padding:9px 10px;color:#102c4d;border-radius:8px;font:inherit}
 .fvsb-app .fc-invoice input[readonly]{color:teal;background:#ebf8f6;font-weight:700}
 .fvsb-app .fc-invoice [data-net]{color:#007972}
 .fvsb-app .fc-invoice .fv-bar:last-child{border-top:1px solid #dce6ef;padding-top:15px}
