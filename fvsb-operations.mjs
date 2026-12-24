@@ -1032,7 +1032,15 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       if(!await save()){options.splice(0,options.length,...before);pickerText.set(m.id,input.value);}
     };
   }
-  const stayDrafts=new Map();
+  const stayDrafts=new Map(),pendingStays=new Map();
+  function stayRow(b,canEdit,pending=false){
+    const d=b.details||{},hotel=b.type==='Hotel';
+    const headers=hotel?['ชื่อโรงแรม','Check-in','Check-out']:['Date','From','To','Provided by'];
+    const cells=hotel?[b.vendor,stayDate(d.checkIn||b.date,d.inTime),stayDate(d.checkOut,d.outTime)]:
+      [stayDate(b.date,b.time),d.pickup,d.destination,d.provider];
+    const action=pending?'<small role="status">กำลังบันทึก…</small>':button(canEdit?'แก้ไข':'ดูข้อมูล','edit-booking',b.id);
+    return '<div class="stay-row">'+cells.map((v,i)=>'<span data-title="'+headers[i]+'">'+esc(v||'—')+'</span>').join('')+action+'</div>';
+  }
   const ticketReads=new Map();
   async function ticketData(doc){
     if(doc.ticketFields)return doc.ticketFields;
@@ -1205,12 +1213,8 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       const group=type=>{
         const hotel=type==='Hotel';
         const headers=hotel?['ชื่อโรงแรม','Check-in','Check-out']:['Date','From','To','Provided by'];
-        const saved=rows(type).map(b=>{
-          const d=b.details||{};
-          const cells=hotel?[b.vendor,stayDate(d.checkIn||b.date,d.inTime),stayDate(d.checkOut,d.outTime)]:
-            [stayDate(b.date,b.time),d.pickup,d.destination,d.provider];
-          return '<div class="stay-row">'+cells.map((v,i)=>'<span data-title="'+headers[i]+'">'+esc(v||'—')+'</span>').join('')+button(canEdit?'แก้ไข':'ดูข้อมูล','edit-booking',b.id)+'</div>';
-        }).join('');
+        const pending=pendingStays.get(selected.m.id+':'+type);
+        const saved=rows(type).map(b=>stayRow(b,canEdit)).join('')+(pending?stayRow(pending.input,false,true):'');
         const start=selected.code==='HO'?plus(r.date,-1):r.date;
         const inputs=hotel?field('vendor','ชื่อโรงแรม','','text','required')+
           field('inTime','เวลาเข้า','','time')+field('outTime','เวลาออก','','time')+field('checkIn','Check-in',start,'date','required')+field('checkOut','Check-out',plus(start,1),'date','required'):
@@ -1219,7 +1223,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
           select('provider','Provided by',['GAC','Sub'],'GAC');
         return '<div class="stay-list '+(hotel?'stay-hotel':'stay-car')+'">'+
           (saved?'<div class="stay-row stay-head">'+headers.map(h=>'<span>'+h+'</span>').join('')+'</div>'+saved:'')+
-          (canEdit&&!(hotel&&skip)?'<details><summary>+ เพิ่มบรรทัด</summary><form class="stay-row" data-stay="'+type+'">'+inputs+'<button type="submit" class="secondary">บันทึก</button></form></details>':'')+'</div>';
+          (canEdit&&!pending&&!(hotel&&skip)?'<details><summary>+ เพิ่มบรรทัด</summary><form class="stay-row" data-stay="'+type+'">'+inputs+'<button type="submit" class="secondary">บันทึก</button></form></details>':'')+'</div>';
       };
       const hotel=hotelKey(rows('Hotel')[0]?.vendor);
       const key=selected.code==='HO'?(selected.person.classification==='Crew'?'kantary':''):hotel&&hotel!=='kantary'?hotel:'';
@@ -1666,19 +1670,26 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     }
     if(!f.dataset.stay)return;
     event.preventDefault();
-    if(!editable()||saving)return;
+    if(!editable()||!f.isConnected)return;
     const type=f.dataset.stay,hotel=type==='Hotel';
     const v=Object.fromEntries(new FormData(f));
     const details=hotel?{checkIn:v.checkIn,checkOut:v.checkOut,inTime:v.inTime,outTime:v.outTime,dayUse:v.checkIn===v.checkOut}:{pickup:v.pickup.trim(),destination:v.destination.trim(),provider:v.provider};
     if(hotel&&v.checkIn===v.checkOut&&(!v.inTime||!v.outTime||v.outTime<=v.inTime))return say('กรุณาเลือกเวลา Check-out หลัง Check-in',true);
     if(hotel?!v.vendor.trim():!details.pickup||!details.destination)return say('กรุณากรอกข้อมูลให้ครบ',true);
-    f.inert=true;
+    if(hotel&&v.checkOut<v.checkIn)return say('กรุณาตรวจสอบวัน Check-out',true);
     const key=timeline.person+':'+type;
+    if(pendingStays.has(key))return;
+    const input={rotationId,movementId:timeline.person,type,status:'Planned',pic:record.login,date:hotel?v.checkIn:v.date,time:hotel?'':v.time,vendor:hotel?v.vendor.trim():'',details};
+    pendingStays.set(key,{input,draft:v});
     stayDrafts.delete(key);
-    try{
-      if(!await command('booking',{rotationId,movementId:timeline.person,type,status:'Planned',pic:record.login,date:hotel?v.checkIn:v.date,time:hotel?'':v.time,vendor:hotel?v.vendor.trim():'',details}))stayDrafts.set(key,v);
+    const editor=f.closest('details');
+    editor.insertAdjacentHTML('beforebegin',stayRow(input,false,true));
+    editor.hidden=true;
+    if(hotel){
+      const pickup=body.querySelector('form[data-stay="Transportation"] [name=pickup]');
+      if(pickup&&!pickup.value&&movement(timeline.person)?.direction==='Inbound')pickup.value=input.vendor;
     }
-    finally{f.inert=false;}
+    queueCheck(key,()=>({action:'booking',input}));
   });
   function invoicePage(){
     if(!canFinance())return '<section class="panel">ต้องมีสิทธิ์ Finance เพื่อดูตารางนี้</section>';
@@ -2404,11 +2415,11 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
   async function flushChecks(){
     if(saving||!checksPending.size)return;
     saving=true;
-    let failure='';
+    let failure='',savedStay=false,sheetMessage='';
     try{
-      say('กำลังบันทึก Checklist…');
+      say(pendingStays.size?'กำลังบันทึกรายการ…':'กำลังบันทึก Checklist…');
       // Collect adjacent taps without waiting again for clicks queued during a request.
-      await new Promise(resolve=>setTimeout(resolve,110));
+      if(!pendingStays.size)await new Promise(resolve=>setTimeout(resolve,110));
       while(checksPending.size){
         const changes=[];
         let change;
@@ -2427,9 +2438,16 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         const value=await api('fvsb.command',{}, {action:'fvsb.command',revision:record.revision,command:change});
         if(!value.state)throw Error('ไม่พบผลการบันทึก');
         record=value;
+        if(change.action==='booking'){
+          savedStay=true;
+          pendingStays.delete(change.input.movementId+':'+change.input.type);
+          if(value.medicalSync?.message)sheetMessage=' · '+value.medicalSync.message;
+        }
       }
     }catch(error){
-      failure='บันทึก Checklist ไม่ครบ · '+error.message;
+      failure=(pendingStays.size?'บันทึกรายการไม่ครบ · ':'บันทึก Checklist ไม่ครบ · ')+error.message;
+      for(const [key,item] of pendingStays)stayDrafts.set(key,item.draft);
+      pendingStays.clear();
       checksPending.clear();
     }finally{
       window.removeEventListener('beforeunload',guardChecks);
@@ -2437,7 +2455,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       const focus=document.activeElement?.dataset.fvCheck;
       render();
       if(focus)find('[data-fv-check="'+CSS.escape(focus)+'"]')?.focus({preventScroll:true});
-      say(failure||'บันทึก Checklist แล้ว',!!failure);
+      say(failure||(savedStay?'บันทึกรายการแล้ว'+sheetMessage:'บันทึก Checklist แล้ว'),!!failure);
     }
   }
   async function command(action,input) {
