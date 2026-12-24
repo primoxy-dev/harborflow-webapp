@@ -118,3 +118,53 @@ test('operations skips full data only for unchanged version and same access',asy
   assert.equal((await request(guest.version,'publicState')).unchanged,true);
   assert.equal(reads,8);
 });
+
+test('compact calendar preserves all timeline gates including grounding and assigned flights',async()=>{
+  const {calendarRows,rotationTimeline}=await import('../lib/fvsb-timeline.mjs');
+  const {state}=fixture();
+  const r=state.rotations[0],m=state.movements[0];
+  const verify=()=>{
+    const expected=rotationTimeline(state,r).rows.map(({m,ready})=>({m,ready}));
+    assert.deepEqual(calendarRows(state)(r),expected);
+    return expected[0]?.ready;
+  };
+  verify();
+  state.tasks=[];
+  assert.equal(verify(),true);
+  for(const outcome of ['Standby','No-show']){m.outcome=outcome;assert.equal(verify(),false)}
+  m.outcome='';
+  r.flights=[{id:'flight'}];
+  assert.equal(verify(),false);
+  m.flightId='flight';
+  assert.equal(verify(),true);
+  m.active=false;
+  assert.equal(verify(),undefined);
+});
+
+test('movement lookups use one scoped query and return only the requested result',async()=>{
+  for(const medical of [false,true]){
+    const calls=[];
+    const sql={query:async(query,args)=>{
+      calls.push(args);
+      return [{name:'Demo Crew',others:[],entries:[medical?['Demo Crew','5','Jan','1987']:['Demo Crew','UTH']]}];
+    }};
+    const input={action:medical?'fvsb.medicalProgram':'fvsb.airport',id:'abc',entityId:'2027-01-05'};
+    const call=crewView=>fvsbRoute({sql,login:'demo',grant:{role:'owner',crewView},input});
+    assert.equal((await call(false)).status,403);
+    assert.equal(calls.length,0);
+    const res=await call(true);
+    assert.equal(res.status,200);
+    assert.deepEqual(calls,[['bualuang','abc','demo']]);
+    const body=await res.json();
+    if(medical){
+      assert.deepEqual(Object.keys(body),['program']);
+      assert.match(body.program,/^Medco 2/i);
+    }else assert.deepEqual(body,{airport:'UTH'});
+  }
+});
+
+test('airport lookup refuses ambiguous roster rows',async()=>{
+  const sql={query:async()=>[{name:'Demo Crew',others:[],entries:[['Demo Crew','UTH'],['Demo Crew','KBV']]}]};
+  const res=await fvsbRoute({sql,login:'demo',grant:{role:'owner',crewView:true},input:{action:'fvsb.airport',id:'abc'}});
+  assert.equal(res.status,400);
+});
