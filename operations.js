@@ -109,13 +109,14 @@
   const announce = message => { state.error = message; const el = document.querySelector('.hfo-overlay #hfoNotice') || document.querySelector('#operations #hfoNotice'); if (el) { el.textContent = message; el.hidden = !message; } };
   async function api(action, payload, method = 'POST') {
     const url = method === 'GET' ? '/api/operations?' + new URLSearchParams({ action, ...payload }) : '/api/operations';
+    if(method==='POST') version='';
     const response = await fetch(url, { method, credentials: 'same-origin', cache: 'no-store',
       headers: method === 'POST' ? { 'Content-Type': 'application/json' } : {},
       body: method === 'POST' ? JSON.stringify({ action, ...payload }) : undefined });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) {
       if (action !== 'state' && response.status === 401) {
-        state.jobs = []; state.services = []; state.people = []; state.trips = []; state.openJobId = null; state.openServiceId = null;
+        version='';state.jobs = []; state.services = []; state.people = []; state.trips = []; state.openJobId = null; state.openServiceId = null;
         render();
       }
       const err = new Error(body.error || 'Request failed');
@@ -123,16 +124,19 @@
     }
     return body;
   }
+  let version='',refreshing=false;
   async function refresh() {
-    if (state.busy) return;
+    if (state.busy || refreshing || document.hidden) return;
+    refreshing=true;
     const editing = Boolean(state.modal || state.openJobId || state.openServiceId || state.personDraft || state.tripDraft);
     try {
       let next;
-      try { next = await api('state', {}, 'GET'); }
+      try { next = await api('state', {version}, 'GET'); }
       catch (authError) {
         if (![401,403,503].includes(authError.code)) throw authError;
-        next = await api('publicState', {}, 'GET');
+        next = await api('publicState', {version}, 'GET');
       }
+      if(next.unchanged){state.sync='Synced '+new Date().toLocaleTimeString();return;}
       const scopeChanged = Boolean(next.public) !== state.public || (next.login||'') !== state.login || JSON.stringify(next.grant||null) !== JSON.stringify(state.grant);
       if (scopeChanged) { window.HarborFlowDocuments?.clear(); state.people=[]; state.peopleLoadedFor=null; state.trips=[]; state.personDraft=null; }
       state.public = Boolean(next.public);
@@ -141,11 +145,13 @@
       if (state.public) { state.people = []; state.trips = []; state.history = []; state.personDraft = null; state.tripDraft = null; state.modal = null; }
       // Keep the original field values in an open editor so a concurrent write
       // is compared against the user's true base, not silently replaced by polling.
-      if (editing && !scopeChanged) return;
+      if ((editing || state.busy || state.modal || state.openJobId || state.openServiceId || state.personDraft || state.tripDraft) && !scopeChanged) return;
+      version=next.version||'';
       state.jobs = next.jobs; state.services = next.services;
       if (state.openJobId && !job()) { state.openJobId = null; state.openServiceId = null; state.people = []; state.trips = []; }
       render();
-    } catch (e) { window.HarborFlowDocuments?.clear(); state.grant = null; state.public = false; state.jobs = []; state.services = []; state.people = []; state.trips = []; state.openJobId = null; state.openServiceId = null; state.modal = null; state.sync = ''; state.error = e.message; render(); }
+    } catch (e) { version='';window.HarborFlowDocuments?.clear(); state.grant = null; state.public = false; state.jobs = []; state.services = []; state.people = []; state.trips = []; state.openJobId = null; state.openServiceId = null; state.modal = null; state.sync = ''; state.error = e.message; render(); }
+    finally {refreshing=false;}
   }
   function metrics() {
     const [start, end] = period();
@@ -1620,7 +1626,10 @@ if(b.dataset.openService){state.editingJobId=null;state.openServiceId=b.dataset.
     if(form.id==='hfoGrantForm'){const data=Object.fromEntries(d.entries());for(const key of ['crewView','crewEdit','visitorView','visitorEdit'])data[key]=d.has(key);await perform('grant',data,()=>renderGrants());}
   });
   refresh();
-  setInterval(refresh,15000);
+  const poll=()=>{if(root.getClientRects().length)void refresh();};
+  setInterval(poll,15000);
+  document.addEventListener('visibilitychange',poll);
+  new MutationObserver(poll).observe(root,{attributes:true,attributeFilter:['class','hidden','style']});
 })();
 
 

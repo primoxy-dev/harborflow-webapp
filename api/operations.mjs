@@ -10,7 +10,7 @@ import { handoverByteLimit } from '../lib/handover-catalog.mjs';
 import { crewDetailsByteLimit, crewDetailsRoute } from '../lib/operation-crew-details-store.mjs';
 import { cashVoucherTypes } from '../lib/cash-voucher.mjs';
 import { mailRecipientAddresses } from '../lib/mail-recipients.mjs';
-import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { nodeHandler, gh, json, readJson, safeName, sameOrigin, sessionLogin } from '../lib/harborflow.mjs';
 import { documentsFolder, moveJobFolder } from '../lib/job-folders.mjs';
 import { OWNER, TRIP_KINDS, canEditJob, canEditService, canPeople, db, fieldConflicts, permission, publicJob, publicService, textField, uuid, validateJob, validateService } from '../lib/operations.mjs';
@@ -39,6 +39,14 @@ const parse = async request => {
 const clean = (value, keys) => Object.fromEntries(Object.entries(value || {}).filter(([key]) => keys.includes(key)));
 const error = (message, code = 400, extra = {}) => json({ error: message, ...extra }, code);
 const personScope = kind => kind === 'crew' ? 'crew' : 'visitor';
+// xmin changes on every row write, including soft deletes and updates with identical timestamps.
+// Read the token before the full snapshot so a racing write always forces another refresh.
+async function operationsVersion(sql,scope){
+  const [row]=await sql.query(`SELECT
+    (SELECT md5(string_agg(id::text || ':' || xmin::text, ',' ORDER BY id)) FROM operation_jobs) jobs,
+    (SELECT md5(string_agg(id::text || ':' || xmin::text, ',' ORDER BY id)) FROM operation_services) services`);
+  return createHash('sha256').update(JSON.stringify([scope,row])).digest('hex');
+}
 const rows = (sql, query, params = []) => sql.query(query, params);
 const isEditor = grant => grant?.role === 'owner' || grant?.role === 'editor';
 async function canEditPersonLinks(sql, grant, login, jobId, serviceIds) {
@@ -174,11 +182,13 @@ return async function route(request) {
   }
   if (request.method === 'GET' && url.searchParams.get('action') === 'publicState') {
     const sql = database();
+    const version=url.searchParams.has('version')?await operationsVersion(sql,'public'):undefined;
+    if(version && version===url.searchParams.get('version'))return json({unchanged:true,version,public:true});
     const [jobs, services] = await Promise.all([
       rows(sql, 'SELECT id,data FROM operation_jobs ORDER BY updated_at DESC LIMIT 80'),
       rows(sql, 'SELECT id,job_id,seq,data FROM operation_services WHERE removed_at IS NULL ORDER BY job_id,seq')
     ]);
-    return json({ jobs: jobs.map(publicJob), services: services.map(publicService), public: true, trial: true });
+    return json({ version, jobs: jobs.map(publicJob), services: services.map(publicService), public: true, trial: true });
   }
   const login = loginFromRequest(request);
   if (!login) return error('Sign in required', 401);
@@ -195,7 +205,7 @@ return async function route(request) {
   const jobFiles = async input => jobFilesRoute({job:await loadJob(sql,input.jobId),grant,login,input});
   if (request.method === 'GET') {
     const action = url.searchParams.get('action') || 'state';
-    if (action.startsWith('fvsb.') && action !== 'fvsb.command') return fvsbRoute({sql,login,grant,input:{action,id:url.searchParams.get('id'),entityId:url.searchParams.get('entityId'),template:url.searchParams.get('template')??undefined}});
+    if (action.startsWith('fvsb.') && action !== 'fvsb.command') return fvsbRoute({sql,login,grant,input:{action,...(action==='fvsb.state'?{base:url.searchParams.get('base'),scope:url.searchParams.get('scope'),month:url.searchParams.get('month'),today:url.searchParams.get('today')}:{}),id:url.searchParams.get('id'),entityId:url.searchParams.get('entityId'),template:url.searchParams.get('template')??undefined}});
     if (action === 'handover') return handoverRoute({ sql, login, input: { action } });
     if (action === 'fvTraining') return trainingRecords({sql,login,grant,input:{action}});
     if (action === 'crewDetails') return crewDetailsRoute({ sql, login, grant, input: { action } });
@@ -217,11 +227,13 @@ return async function route(request) {
     if (['provisionItems','provisionEmail','provisionEmailPreview'].includes(action))return provision({action,serviceId:url.searchParams.get('serviceId'),id:url.searchParams.get('id')});
     if (['jobFiles','downloadJobFile','previewJobEmail'].includes(action))return jobFiles({action,jobId:url.searchParams.get('jobId'),path:url.searchParams.get('path')??''});
     if (action === 'state') {
+      const version=url.searchParams.has('version')?await operationsVersion(sql,{login,grant}):undefined;
+      if(version && version===url.searchParams.get('version'))return json({unchanged:true,version,login,grant});
       const [jobs, services] = await Promise.all([
         rows(sql, 'SELECT * FROM operation_jobs ORDER BY updated_at DESC LIMIT 100'),
         rows(sql, 'SELECT * FROM operation_services ORDER BY job_id, seq')
       ]);
-      return json({ login, grant, jobs, services, trial: true });
+      return json({ version, login, grant, jobs, services, trial: true });
     }
     if (action === 'people') {
       const jobId = url.searchParams.get('jobId');
