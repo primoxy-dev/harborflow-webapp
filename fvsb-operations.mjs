@@ -1188,7 +1188,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       const line=(t,label,manual=false)=>{
         const locked=!canEdit||!t||t.restricted||t.compliance||(t.requiresAttachment&&!(t.workflow==='Flight'&&record.grant.personal&&state().documents.some(d=>d.taskId===t.id&&d.file)))||(!manual&&t.bookingConfirmed)||t.nationalityReview;
         const control='<input type="checkbox" aria-label="'+esc(label)+'" '+(t?'data-fv-check="'+esc(t.id)+'" ':'')+(t&&done(t)?'checked ':'')+(locked?'disabled':'')+'>';
-        return '<div class="ft-check">'+control+(t?button(label,'edit-task',t.id):'<span>'+label+'</span>')+'</div>';
+        return '<div class="ft-check"><label class="ft-tap">'+control+'</label>'+(t?button(label,'edit-task',t.id):'<span>'+label+'</span>')+'</div>';
       };
     const arrivals=selected?.code==='HI'?{home:'เดินทางกลับบ้านเอง'}:{BKK:'พบคนรถที่ BKK (สุวรรณภูมิ)',DMK:'พบคนรถที่ DMK (ดอนเมือง)',hotel:'เดินทางไปโรงแรมเอง'};
     const meeting=selected?.m.flightMode==='agent'?selected.m.agentMeeting||'':selected?.m.flightMode||'';
@@ -2393,6 +2393,53 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     if(f.isConnected&&on===f.elements.date.value)
       label.textContent=program?'แนะนำตามอายุวันนัด · '+program+' · ยืนยันโปรแกรมและ คร.5':"ตรวจอายุจาก Crew’s details ไม่ได้ · โปรดเลือกโปรแกรมและ คร.5";
   });
+  // Keep native checkbox feedback while writes share a single workspace revision.
+  const checksPending=new Map();
+  const guardChecks=e=>{e.preventDefault();e.returnValue='';};
+  function queueCheck(key,build){
+    checksPending.set(key,build);
+    window.addEventListener('beforeunload',guardChecks);
+    if(!saving)void flushChecks();
+  }
+  async function flushChecks(){
+    if(saving||!checksPending.size)return;
+    saving=true;
+    let failure='';
+    try{
+      say('กำลังบันทึก Checklist…');
+      // Collect adjacent taps without waiting again for clicks queued during a request.
+      await new Promise(resolve=>setTimeout(resolve,110));
+      while(checksPending.size){
+        const changes=[];
+        let change;
+        for(const [key,build] of checksPending){
+          const next=build();
+          if(next&&next.action!=='task'&&changes.length)break;
+          checksPending.delete(key);
+          if(!next)continue;
+          if(next.action!=='task'){change=next;break;}
+          const {id,status,rotationId,movementId,title,serviceCheck}=next.input;
+          changes.push(id?{id,status}:{rotationId,movementId,title,serviceCheck,status});
+          if(changes.length===32)break;
+        }
+        if(changes.length)change={action:'checklist-save',input:{changes}};
+        if(!change)continue;
+        const value=await api('fvsb.command',{}, {action:'fvsb.command',revision:record.revision,command:change});
+        if(!value.state)throw Error('ไม่พบผลการบันทึก');
+        record=value;
+      }
+    }catch(error){
+      failure='บันทึก Checklist ไม่ครบ · '+error.message;
+      checksPending.clear();
+    }finally{
+      window.removeEventListener('beforeunload',guardChecks);
+      saving=false;
+      const focus=document.activeElement?.dataset.fvCheck;
+      render();
+      if(focus)find('[data-fv-check="'+CSS.escape(focus)+'"]')?.focus({preventScroll:true});
+      say(failure||'บันทึก Checklist แล้ว',!!failure);
+    }
+  }
   async function command(action,input) {
     if (saving) return false;
     saving=true;
@@ -2432,7 +2479,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       if (notice) notice.textContent=error.message;
       else say(error.message,true);
       return false;
-    } finally {saving=false;if(letter)letter.inert=false;if (submit?.isConnected) submit.disabled=false;}
+    } finally {saving=false;if(letter)letter.inert=false;if (submit?.isConnected) submit.disabled=false;void flushChecks();}
   }
   dialog.addEventListener('invalid',event=>{
     if(form?.kind!=='booking')return;
@@ -2989,6 +3036,15 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const passengers=state().movements.filter(m=>m.flightId===flight&&m.active).map(m=>m.id);
     if(await command('heli',{...f,rotationId,passengers:[...passengers,mid]}))find('.fv-flights').open=true;
   });
+  function queueTravel(mid,kind,fields){
+    const rid=rotationId;
+    queueCheck([rid,mid,kind].join(':'),()=>{
+      const m=movement(mid);
+      if(!m||m.rotationId!==rid)throw Error('ไม่พบรายชื่อในรอบงาน');
+      const {id,personId,direction,services,exceptions}=m;
+      return {action:'movement',input:{id,rotationId:rid,personId,direction,services,exceptions,...fields}};
+    });
+  }
   async function saveArrival(mid,flightMode,agentFlight,agentMeeting){
     const m=movement(mid);
     if(!m||saving||!editable()||m.rotationId!==rotation()?.id||m.id!==timeline.person)return;
@@ -3001,10 +3057,8 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       const m=movement(element.dataset.noHotel);
       if(!m)return;
       const noHotel=element.checked;
-      element.checked=!!m.noHotel;
-      if(saving||!editable()||m.rotationId!==rotation()?.id||m.id!==timeline.person)return;
-      const {id,rotationId,personId,direction,services,exceptions}=m;
-      await command('movement',{id,rotationId,personId,direction,services,exceptions,noHotel});
+      if(!editable()||m.rotationId!==rotation()?.id||m.id!==timeline.person){element.checked=!!m.noHotel;return;}
+      queueTravel(m.id,'hotel',{noHotel});
       return;
     }
     if(element.dataset.arrival){
@@ -3012,8 +3066,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       if(!m)return;
       if(element.value==='home'){
         const mode=element.checked?'home':'';
-        element.checked=m.flightMode==='home';
-        await saveArrival(m.id,mode);
+        if(editable()&&m.id===timeline.person)queueTravel(m.id,'arrival',{flightMode:mode});
         return;
       }
       const panel=element.closest('.ft-arrival');
@@ -3022,9 +3075,8 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       const meeting=point.value;
       const booked=agent.checked;
       const details=panel.querySelector('[data-agent-flight]')?.value;
-      agent.checked=m.flightMode==='agent';
-      point.value=agent.checked?m.agentMeeting||'':m.flightMode||'';
-      await saveArrival(m.id,booked?'agent':meeting,booked?details:undefined,booked?meeting:undefined);
+      if(editable()&&m.id===timeline.person)queueTravel(m.id,'arrival',{flightMode:booked?'agent':meeting,
+        agentFlight:booked?details:undefined,agentMeeting:booked?meeting:undefined});
       return;
     }
     if(element.name==='plannerInvoices'&&canFinance()){
@@ -3101,24 +3153,20 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       }
       return;
     }
-    if(element.dataset.stayCheck){
-      if(!editable()||!element.checked)return;
-      element.disabled=true;
-      const title=element.closest('label').textContent;
-      if(!await command('task',{rotationId,movementId:timeline.person,title,serviceCheck:element.dataset.stayCheck,priority:'Normal',status:'Completed',pic:record.login})){
-        element.disabled=false;element.checked=false;
-      }
-      return;
-    }
-    if (element.hasAttribute('data-fv-check')) {
-      const task=state().tasks.find(entry=>entry.rotationId===rotationId && entry.id===element.dataset.fvCheck);
-      const checked=element.checked;
-      if (!task || !editable()) {element.checked=!checked;return;}
-      element.disabled=true;
-      if (!await command('task',{...task,status:checked?'Completed':'Not Started'})) {
-        element.checked=!checked;
-        element.disabled=false;
-      }
+    if(element.dataset.stayCheck||element.hasAttribute('data-fv-check')){
+      const {stayCheck:serviceCheck,fvCheck:id}=element.dataset;
+      const mid=timeline.person,rid=rotationId,checked=element.checked;
+      const title=element.closest('label')?.textContent;
+      if(!editable()||element.disabled){element.checked=!checked;return;}
+      queueCheck(id||[rid,mid,serviceCheck].join(':'),()=>{
+        const task=state().tasks.find(t=>t.rotationId===rid&&(id?t.id===id:
+          t.movementId===mid&&t.serviceCheck===serviceCheck&&!t.withdrawn&&!['Cancelled','Not Applicable'].includes(t.status)));
+        if(!task&&id)throw Error('ไม่พบงานเดิม กรุณาตรวจสอบอีกครั้ง');
+        if(!task&&!checked)return;
+        const input=task||{rotationId:rid,movementId:mid,title,serviceCheck,priority:'Normal',pic:record.login};
+        const status=checked?'Completed':'Not Started';
+        if(task?.status!==status)return {action:'task',input:{...input,status}};
+      });
       return;
     }
     if(element.hasAttribute('data-ticket-input')){

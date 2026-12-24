@@ -584,3 +584,22 @@ for(const type of ['Hotel','Transportation'])test(type+' invoice deletion only a
  assert.equal(w.state.bookings[0].id,bookingId);
  assert.throws(()=>w.save('remove-invoice',{id}));
 });
+
+test('checklist batches preserve dependencies and apply all changes or none',()=>{
+ const w=workspace(),rotationId=w.round();
+ const add=(title,dependencies=[])=>w.save('task',{rotationId,title,dependencies,priority:'Normal',status:'Not Started',pic:'Demo'});
+ const a=add('First'),b=add('Second',[a]);
+ const done=id=>({id,status:'Completed',pic:'ignored',dependencies:[]});
+ const batch=changes=>w.save('checklist-save',{changes});
+ const original=structuredClone(w.state.tasks);
+ assert.throws(()=>batch([done(b),done(a)]));
+ assert.throws(()=>batch([done(a),done('missing')]));
+ assert.throws(()=>batch([done(a),done(a)]));
+ assert.deepEqual(w.state.tasks,original);
+ batch([done(a),done(b)]);
+ const task=w.state.tasks.find(t=>t.id===b);
+ assert.equal(task.status,'Completed');
+ assert.equal(task.pic,'Demo');
+ assert.deepEqual(task.dependencies,[a]);
+ assert.ok(task.completion);
+});
