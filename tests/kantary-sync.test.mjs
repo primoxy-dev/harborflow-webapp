@@ -27,19 +27,42 @@ test('move updates dates and retains the original remark, retry is idempotent',(
   const update=requests.find(r=>r.updateCells?.start.columnIndex===1).updateCells;
   assert.deepEqual(update.rows[0].values.slice(-2).map(v=>v.userEnteredValue.numberValue),[day(b)-1,day(b)]);
   assert.match(JSON.stringify(requests),/early check in.*2027-01-05 → 2027-01-12/);
-  assert.equal(requests.at(-1).repeatCell.range.endColumnIndex,9);
+  assert.equal(requests.find(r=>r.repeatCell).repeatCell.range.endColumnIndex,9);
   assert.equal(plan(x,[tab(b)]).requests.length,0);
 });
-test('cross-month move keeps old history and creates the new stay',()=>{
+test('cross-month move clears old stay and carries its remark to the new tab',()=>{
   const {requests}=plan(change([a],[c]),[tab(),tab(null,0,'FEB27')]);
-  assert.deepEqual(requests.filter(r=>r.repeatCell).map(r=>r.repeatCell.range.sheetId),[1,2]);
-  assert.match(JSON.stringify(requests),/Cancelled/);
+  assert.equal(requests[0].repeatCell.range.sheetId,1);
+  assert.deepEqual(requests[0].repeatCell.cell,{});
+  assert.match(JSON.stringify(requests),/early check in.*2027-01-05 → 2027-02-02/);
+  assert.doesNotMatch(JSON.stringify(requests),/Cancelled/);
 });
-test('special stays and ambiguous dates are not overwritten',()=>{
+test('special stays and duplicate source rows are not overwritten',()=>{
   assert.equal(plan(change([a],[b]),[tab(a,day(a)-2)]).review,1);
-  assert.equal(plan(change([a,b],[c])).requests.length,0);
+  const dup=tab();
+  dup.data[0].rowData.push(dup.data[0].rowData[1]);
+  assert.equal(plan(change([a],[]),[dup]).review,1);
   assert.equal(plan(change([],[a])).requests.length,0);
-  assert.match(JSON.stringify(plan(change([a],[]))),/Cancelled/);
+  assert.deepEqual(plan(change([a],[])).requests[0].repeatCell.cell,{});
+  assert.equal(plan(change([a],[]),[tab(null)]).requests.length,0);
+});
+test('only cancel the matching trip, sort whole rows by check-in and renumber',()=>{
+  const sheet=tab();
+  sheet.data[0].rowData.push(row([2,'Example','000','FVSB',day(b)-1,day(b),1,day(b),'keep']));
+  const {requests}=plan(change([a],[]),[sheet]);
+  assert.equal(requests[0].repeatCell.range.startRowIndex,1);
+  assert.equal(requests[0].repeatCell.range.endRowIndex,2);
+  assert.equal(requests[1].sortRange.range.endColumnIndex,9);
+  assert.deepEqual(requests[1].sortRange.sortSpecs,[{dimensionIndex:4,sortOrder:'ASCENDING'}]);
+  assert.equal(requests.at(-1).repeatCell.range.endColumnIndex,1);
+  assert.match(requests.at(-1).repeatCell.cell.userEnteredValue.formulaValue,/COUNTA/);
+});
+test('new early stay and two changes in one import are sorted after writing',()=>{
+  const {requests}=plan(change([],[a]),[tab(b)]);
+  assert.ok(requests.at(-2).sortRange);
+  const moved=plan(change([a],[b,c]),[tab(),tab(null,0,'FEB27')]);
+  assert.equal(moved.review,0);
+  assert.deepEqual(moved.requests.filter(r=>r.updateCells?.start.columnIndex===1).map(r=>r.updateCells.start.sheetId),[1,2]);
 });
 test('failed writes release lease and retain pending data',async()=>{
   const calls=[];
