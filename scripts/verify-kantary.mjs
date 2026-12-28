@@ -1,4 +1,5 @@
 import {readFile} from 'node:fs/promises';
+import {tryPlanner} from '../lib/fvsb-planner-sheet.mjs';
 import {neon} from '@neondatabase/serverless';
 import {randomUUID} from 'node:crypto';
 import {kantaryClient} from '../lib/fvsb-kantary-google.mjs';
@@ -53,4 +54,8 @@ if(process.env.VERCEL_ENV==='production'&&process.env.FVSB_KANTARY_SYNC){
     console.error('Kantary setup failed',/^(exchange|iam|write|read) \d+$|^(template|configuration|verification)$/.test(e.message)?e.message:e.name);
     process.exitCode=1;
   }
+}
+
+if(process.env.VERCEL_ENV==='production' && process.env.FVSB_PLANNER_SHEET && !process.exitCode){
+  await tryPlanner(neon(process.env.DATABASE_URL),process.env.VERCEL_OIDC_TOKEN);
 }
