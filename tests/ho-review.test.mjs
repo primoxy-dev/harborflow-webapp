@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {applyFvsb,emptyFvsb} from '../lib/fvsb-model.mjs';
+import {retireHOChecks,applyFvsb,emptyFvsb} from '../lib/fvsb-model.mjs';
 import {mergeRoster,duplicateHO,plannerUploadDue} from '../lib/fvsb-planning.mjs';
 import {kantaryJob} from '../lib/fvsb-kantary-sync.mjs';
 import {planKantary} from '../lib/fvsb-kantary-plan.mjs';
@@ -15,7 +15,7 @@ const prior=save(emptyFvsb(),file,{...ctx,now:'2027-01-03T01:00:00Z'});
 const check={...file,hoReview:true,people:[]};
 const find=(s,f)=>duplicateHO(s,mergeRoster(structuredClone(s),f,m=>{throw Error(m)}),ctx.now);
 const move=(s,f)=>({...f,hoMoves:find(s,f).map(p=>p.key)});
-test('existing duplicate goes to existing movement, preserves historical booking and reviews',()=>{
+test('existing duplicate goes to existing movement, preserves historical booking without extra checks',()=>{
  const s=structuredClone(prior);
  const [id]=s.people.map(p=>p.id);
  const [old,dst]=s.movements.filter(m=>m.personId===id);
@@ -26,7 +26,11 @@ test('existing duplicate goes to existing movement, preserves historical booking
  assert.deepEqual(next.schedule.people[1],s.schedule.people[1]);
  assert.deepEqual(next.bookings,s.bookings);
  assert.deepEqual(next.movements.filter(m=>m.active&&m.personId===id).map(m=>m.id),[dst.id]);
- assert.equal(next.tasks.filter(t=>t.movementId===dst.id&&t.key.startsWith('review:')&&t.mandatory).length,6);
+ assert.equal(next.tasks.filter(t=>t.key.startsWith('review:')).length,0);
+ const legacy={key:'review:'+next.revisions.length+':'+old.id+':Flight',movementId:dst.id,mandatory:true,withdrawn:false};
+ const sample={...next,tasks:[legacy,{...legacy,compliance:true},{...legacy,key:'manual:1'},{...legacy,key:'review:1:other:Hotel'}]};
+ assert.deepEqual(retireHOChecks(sample).tasks.map(t=>t.withdrawn),[true,false,false,false]);
+ assert.equal(legacy.withdrawn,false);
  assert.equal(plannerUploadDue(next.revisions,'2027-01-04'),true);
  assert.throws(()=>save(next,input));
  const job=kantaryJob(s,next,input,'2027-01-04');

@@ -1218,18 +1218,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const maps=new Map(rows.map(x=>[x.m.id,individualServices(state(),x,done,record.grant)]));
     const list=maps.get(mid)||[];
     const index=list.findIndex(x=>x.types.includes(timeline.service));
-    const reviews=new Map();
-    for(const t of state().tasks){
-      if(t.rotationId!==r.id||!t.movementId||!t.key?.startsWith('review:')||t.withdrawn||['Cancelled','Not Applicable'].includes(t.status))continue;
-      if(!reviews.has(t.movementId))reviews.set(t.movementId,[]);
-      reviews.get(t.movementId).push(t);
-    }
-    const progress=row=>{
-      const base=checkProgress(maps.get(row.m.id)),items=reviews.get(row.m.id)||[];
-      if(!items.length)return base;
-      const n=base.n+items.filter(done).length,total=base.total+items.length;
-      return {n,total,complete:n===total};
-    };
+    const progress=row=>checkProgress(maps.get(row.m.id));
     const stats=row=>{
       const {n,total,complete}=progress(row);
       return chip(complete?'✓':total?n+'/'+total:'—',complete?'ready':total?'wait':'');
@@ -1448,13 +1437,10 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         (canFinance()?costSummary(r.id)+grid(['Vendor','Reference','Amount','Status',''],state().financial.filter(f=>f.rotationId===r.id).map(f=>[esc(f.vendor),esc(f.reference),esc(money(f.amount,f.currency)),esc(f.status),button('Open','edit-financial',f.id)]))+(canEdit?button('Add line','new-financial',r.id):''):'')+'</details>';
     }
     const {n,total}=selected?progress(selected):{n:0,total:0};
-    const review=reviews.get(mid)||[];
-    const reviewPanel=review.length?'<details class="fs-ops" '+(review.every(done)?'':'open')+'><summary>ตรวจงานหลังย้ายวัน · '+review.filter(done).length+'/'+review.length+'</summary>'+
-      review.map(t=>line(t,t.key.split(':').at(-1),true)).join('')+'</details>':'';
     const page=()=>current===4&&selected?
       '<div class="fs-split"><section class="panel fs-people"><div class="fs-count"><h2>ลูกเรือ '+rows.length+' คน</h2>'+chip(totalText,tracked?'ready':'')+'</div>'+roster(true)+'</section><section class="panel fs-services">'+
       '<div class="fs-summary"><div class="fv-bar"><div><h2>'+esc(selected.person.name)+' '+chip(selected.code,'ready')+'</h2><small>'+esc(selected.person.position||selected.person.classification)+' · '+(selected.code==='HO'?'On-signer':'Off-signer')+'</small></div><strong>ครบ '+n+' / '+total+' รายการ</strong></div><div class="fs-track"><div style="width:'+(total?n/total*100:0)+'%"></div></div></div>'+
-      reviewPanel+list.map(panel).join('')+'<div class="fv-bar fs-footer"><span>'+(!tracked?'ยังไม่มีรายการ':finished===tracked?'ครบทุกช่องแล้ว':'ยังมีบริการค้าง '+(tracked-finished)+' คน')+'</span>'+button('แจ้งลูกเรือ →','stage',notifyCrew,true)+'</div></section></div>':
+      list.map(panel).join('')+'<div class="fv-bar fs-footer"><span>'+(!tracked?'ยังไม่มีรายการ':finished===tracked?'ครบทุกช่องแล้ว':'ยังมีบริการค้าง '+(tracked-finished)+' คน')+'</span>'+button('แจ้งลูกเรือ →','stage',notifyCrew,true)+'</div></section></div>':
       current===notifyCrew?
       '<section class="panel"><div class="fv-bar"><h2>แจ้งลูกเรือ</h2>'+chip(sentText,rows.length&&sentCount===rows.length?'ready':'')+'</div>'+
       '<p>'+esc(r.date)+' · Chopper Manifest</p>'+(rows.length?roster(false):'<p>ยังไม่มีลูกเรือในรอบนี้</p>')+
@@ -2221,7 +2207,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         (p.blocked?'<small>มีรอบล็อก งานที่แก้เอง หรือข้อมูลขาดช่วง · คงเดิม</small>':
         '<div class="fv-actions"><label class="fv-check"><input type="radio" name="ho'+i+'" value="move" required> ย้ายวันขึ้นเรือ</label>'+
         '<label class="fv-check"><input type="radio" name="ho'+i+'" value="keep" '+(item.payload.hoReview?'checked':'')+'> '+(item.payload.hoReview?'คงทั้งสองรอบ':'เพิ่มรอบใหม่ · คงทั้งสองรอบ')+'</label></div>')+'</div>').join('')+
-        '<small>ย้ายวันจะล้าง HO เดิมและเลขวันบนเรือก่อนวันใหม่ พร้อมปรับ Kantary และสร้างงานตรวจการจองเดิม โดยไม่ยกเลิกกับผู้ให้บริการ</small></div>';
+        '<small>ย้ายวันจะล้าง HO เดิมและเลขวันบนเรือก่อนวันใหม่ พร้อมปรับ Kantary โดยไม่ยกเลิกกับผู้ให้บริการ</small></div>';
       case 'confirmImport':return item.preview+check('confirm',item.payload.hoReview?'ยืนยันย้ายวันตามรายการนี้':'ยืนยันการนำเข้าตามรายการนี้');
       case 'import':return `<p>${esc(item.source)} · ${item.people.length} people · ${item.months.length} months</p>
         <p>HO and HI use the mapping in FVSB internal rules. Existing booking and audit records stay with their rotation.</p>
@@ -2673,7 +2659,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         const preview='<div style="grid-column:1/-1">'+(locked.length?'<p>ข้ามรอบที่ล็อก · '+esc(locked.map(r=>r.date).join(', '))+'</p>':'')+'<p>'+esc(payload.mode+' · '+payload.from+' – '+payload.to)+' · คงเดิม '+diff.unchanged+'</p>'+
           grid(['รายการ','ชื่อ','เดิม','ใหม่'],rows,'ไม่มีการเปลี่ยนรอบ')+'<h3>ตรวจสอบการจองเดิม · '+diff.affected.length+'</h3>'+
           grid(['Service','Reference','Status'],diff.affected.map(b=>[esc(b.type),esc(b.number||b.reference),esc(b.status)]))+
-          (moves.length?'<p>ตรวจ Flight · Hotel · Transportation · ค่าใช้จ่าย · Manifest · Email อีกครั้งในรอบใหม่</p>':'')+'</div>';
+          '</div>';
         return showForm('confirmImport',{payload,preview});
       }
       if(kind==='confirmImport'){
