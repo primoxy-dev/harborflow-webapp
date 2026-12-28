@@ -1,6 +1,7 @@
 import { trainingRecords } from '../lib/fv-training-store.mjs';
 import { jobFilesRoute } from '../lib/job-files.mjs';
 import { fvsbRoute } from '../lib/fvsb-api.mjs';
+import {tryPlanner} from '../lib/fvsb-planner-sheet.mjs';
 import { drainKantary } from '../lib/fvsb-kantary-sync.mjs';
 import { drainMedical } from '../lib/fvsb-medical-sync.mjs';
 import { provisionRoute } from '../lib/provision.mjs';
@@ -166,6 +167,7 @@ return async function route(request) {
     try{
       const sql=database(),grant=await readPermission(OWNER,sql);
       if(grant?.role!=='owner')return error('Owner unavailable',403);
+      await tryPlanner(sql);
         if(process.env.FVSB_MEDICAL_SHEETS){
           const result=await drainMedical(sql).catch(()=>({ok:false}));
           if(!result.ok)console.warn('Medical sheet sync pending');
