@@ -1,0 +1,158 @@
+import {catalog,addDays,conflict} from './lib/fv-plan.mjs';
+import {courses,labels,status,iso,key} from './lib/fv-certificates.mjs';
+import {outlookWebDraft} from './lib/fvsb-mail.mjs';
+
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const btn=(k,text,cl='',attrs='')=>'<button type="button" class="'+cl+'" data-do="'+esc(k)+'" '+attrs+'>'+text+'</button>';
+const opt=(v,label,value)=>'<option value="'+esc(v)+'" '+(v===value?'selected':'')+'>'+esc(label)+'</option>';
+const select=(k,items,value,name)=>'<select aria-label="'+name+'" data-field="'+k+'">'+items.map(([v,t])=>opt(v,t,value)).join('')+'</select>';
+const field=(name,content)=>'<label class="field">'+name+content+'</label>';
+const input=(k,v,type='text',extra='')=>'<input data-field="'+k+'" type="'+type+'" value="'+esc(v)+'" '+extra+'>';
+const fmt=d=>new Date(d).toLocaleDateString('en-GB',{timeZone:'UTC',day:'2-digit',month:'short'});
+const span=t=>fmt(t.start)+(t.start!==t.end?' – '+fmt(t.end):'');
+const ls=s=>key(s.provider)==='engineering ls';
+const minimum=s=>s.special&&ls(s)?key(s.course)===key(catalog[8][0])?3:5:s.minimum;
+const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Bangkok'}).format(new Date());
+async function request(body){
+ const r=await fetch('/api/operations'+(body?'':'?action=fvsb.trainingPlan'),body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
+ const data=await r.json();
+ if(!r.ok)throw Error(data.error||'เปิดตารางไม่ได้');
+ return data;
+}
+export async function openPlanner(host){
+ const token=Symbol();host.tpToken=token;
+ if(!document.getElementById('fv-planner-css')){
+  const link=document.createElement('link');link.id='fv-planner-css';link.rel='stylesheet';link.href='/fv-planner.css';document.head.append(link);
+ }
+ host.innerHTML='<div class="panel">กำลังอ่าน Monthly crew planner และ Training Record…</div>';
+ let data;
+ try{data=await request()}catch(e){if(host.tpToken===token)host.innerHTML='<div class="panel" role="alert">'+esc(e.message)+'</div>';return}
+ if(host.tpToken!==token)return;
+ const root=document.createElement('div');root.className='tp';host.replaceChildren(root);
+ const sorted=()=>data.plans.filter(t=>(!provider||provider===t.provider)&&(!course||course===t.course)).sort((a,b)=>a.start.localeCompare(b.start));
+ let provider='',course='',date=sorted().find(t=>t.start>=today())?.start||today(),s,dirty=false,busy=false,note='',mail=false;
+ const row=id=>data.crew.find(p=>p.id===id);
+ const reset=t=>{s=t?structuredClone(t):null;dirty=false;note='';mail=false};
+ const choose=d=>{date=d;reset(sorted().find(t=>t.start===date))};
+ const leave=()=>!dirty||confirm('ออกโดยไม่บันทึกการแก้ไขรอบนี้?');
+ choose(date);
+ function roster(){
+  return data.crew.map(p=>{
+   const v=p.cells?.[s.code],why=conflict(p,s,data.plans),checked=s.members.includes(p.id);
+   const cert=!s.code?'ไม่ได้ระบุประเภทใบ':!p.cells?'ไม่พบข้อมูลที่ตรงกัน':iso(v)?'หมดอายุ '+v+' · '+labels[status(v,s.start)]:labels[status(v,s.start)];
+   return {p,why,checked,cert,sort:checked?'0':why?'3':iso(v)||v==='required'?'1'+(v==='required'?'':v):'2'};
+  }).sort((a,b)=>a.sort.localeCompare(b.sort));
+ }
+ function panel(){
+  if(!s)return '<h3>'+fmt(date)+'</h3><small>ไม่มีรอบเริ่มวันนี้ตามตัวกรอง</small>'+(data.editable?btn('new','＋ เปิดรอบพิเศษ','go'):'');
+  const custom=!s.id?.startsWith('ls-'),rows=roster(),limit=minimum(s),errors=s.members.filter(id=>conflict(row(id),s,data.plans));
+  let html='<div class="tp-row"><span class="tag '+(s.special?'warn':'regular')+'">'+(s.special?'★ Special Training':'รอบปกติ')+'</span>'+(dirty?btn('cancel','ยกเลิก'):s.confirmed?'<b>ยืนยันแล้ว</b>':'<small>วางแผน</small>')+'</div>';
+  if(custom&&data.editable){
+   html+=field('สถาบัน',input('provider',s.provider,'text','maxlength="100" list="tp-providers"'))+
+    '<datalist id="tp-providers">'+[...new Set(['LS Engineering',...data.plans.map(t=>t.provider)])].map(n=>opt(n,n)).join('')+'</datalist>'+
+    field('หลักสูตร',input('course',s.course,'text','maxlength="160" list="tp-courses"'))+
+    '<datalist id="tp-courses">'+catalog.map(([n])=>opt(n,n)).join('')+'</datalist>'+
+    '<div class="pair">'+field('เริ่มอบรม',input('start',s.start,'date','min="2000-01-01" max="2099-12-31"'))+field('วันสุดท้าย',input('end',s.end,'date','min="'+s.start+'" max="2099-12-31"'))+'</div>';
+   if(s.special&&!ls(s))html+=field('จำนวนขั้นต่ำ',input('minimum',s.minimum,'number','min="0" max="150"'));
+  }else html+='<h3>'+esc(s.course)+'</h3><div>'+esc(s.provider)+' · '+span(s)+' '+s.start.slice(0,4)+'</div>';
+  html+=field('เทียบกับ Training Record',select('code',[['','ไม่ผูกใบรับรอง'],...Object.entries(courses).map(([k,v])=>[k,v[1]])],s.code,'ประเภทใบรับรอง'));
+  html+='<div class="tp-row"><b data-summary>เลือกแล้ว '+s.members.length+(limit?' / ขั้นต่ำ '+limit:'')+' คน</b><small>ว่าง '+rows.filter(r=>!r.why).length+' คน</small></div>';
+  if(errors.length)html+='<div class="tag warn">มี '+errors.length+' คนที่ต้องตรวจตารางใหม่ '+btn('remove','นำออกจากรอบ')+'</div>';
+  html+='<input aria-label="ค้นหาลูกเรือ" placeholder="ค้นหาชื่อหรือตำแหน่ง" data-find><div class="people">'+rows.map(({p,why,checked,cert})=>'<label class="person"><input type="checkbox" data-id="'+esc(p.id)+'" '+(checked?'checked ':'')+(why&&!checked||!data.editable?'disabled':'')+'><span><b>'+esc(p.name)+'</b><small>'+esc(p.position)+'</small><small>'+esc(cert)+'</small></span><i>'+esc(why)+'</i></label>').join('')+'</div>';
+  if(data.editable)html+=field('สถานะรอบ',select('confirmed',[['no','วางแผน / รอสถาบันยืนยัน'],['yes','สถาบันยืนยันแล้ว']],s.confirmed?'yes':'no','สถานะรอบ'));
+  html+='<div role="status" class="tag '+(note==='บันทึกแล้ว'?'regular':'warn')+'" '+(note?'':'hidden')+'>'+esc(note)+'</div><div class="tp-row">'+btn('mail',mail?'ปิดร่าง':'Compose Email','',!s.members.length||errors.length?'disabled':'')+(data.editable?btn('save',busy?'กำลังบันทึก…':'บันทึกแผน','go',busy?'disabled':''):'')+'</div>';
+  if(mail){
+   const body='Dear Training Team,\n\nKindly confirm availability and fees for '+s.course+' on '+s.start+(s.end!==s.start?' to '+s.end:'')+' for the following personnel.\n\n'+s.members.map((pid,i)=>(i+1)+'. '+row(pid)?.name).join('\n')+'\n\nThank you.';
+   html+=field('To','<input type="email" data-to placeholder="อีเมลสถาบัน">')+field('Subject','<input data-sub value="'+esc('FVSB / '+(s.special?'Special training request':'Training booking')+' / '+s.course)+'">')+field('ข้อความ','<textarea rows="9" data-body>'+esc(body)+'</textarea>')+btn('outlook','เปิดร่างใน Outlook Web');
+  }
+  return html;
+ }
+ function draw(){
+  const month=date.slice(0,7),first=month+'-01',sessions=sorted().filter(t=>t.start.startsWith(month)),dayList=sessions.filter(t=>t.start===date);
+  const filter=(k,label,v)=>select(k,[['',label],...[...new Set(data.plans.map(t=>t[k]))].map(x=>[x,x])],v,label);
+  let cal=['จ','อ','พ','พฤ','ศ','ส','อา'].map(x=>'<span>'+x+'</span>').join('')+'<div></div>'.repeat((new Date(first).getUTCDay()+6)%7);
+  for(let d=first;d.startsWith(month);d=addDays(d,1)){
+   const rounds=sessions.filter(t=>t.start===d),star=rounds.some(t=>t.special);
+   cal+=btn('day'+d,Number(d.slice(-2))+(rounds.length?'<em>'+(star?'★ ':'')+rounds.length+' รอบ</em>':''),'tp-day '+(star?'special':rounds.length?'has':''),'aria-pressed="'+(d===date)+'" aria-label="'+fmt(d)+' '+rounds.length+' รอบ"');
+  }
+  root.innerHTML='<div class="tp-top"><div><h2>Training Planner</h2><small>Planner '+esc(data.source||'ไม่มีข้อมูล')+' · '+data.crew.length+' คน · มี Training Record '+data.crew.filter(p=>p.cells).length+' คน</small></div><div class="tp-tools">'+btn('refresh','โหลดใหม่')+(data.editable?btn('standard','＋ รอบปกติ')+btn('new','＋ Special Training','go'):'')+'</div></div><div class="tp-layout"><div class="tp-main"><div class="tp-row"><h3>ปฏิทินหลักสูตร</h3><div class="tp-tools">'+btn('prev','‹','','aria-label="เดือนก่อน"')+input('month',month,'month','class="tp-month" min="2000-01" max="2099-12" aria-label="เดือน"')+btn('next','›','','aria-label="เดือนถัดไป"')+'</div></div><div class="tp-tools">'+filter('provider','ทุกสถาบัน',provider)+filter('course','ทุกหลักสูตร',course)+'</div><div class="legend"><span><i class="dot"></i>รอบปกติ</span><span><i class="dot g"></i>★ รอบพิเศษ</span><span>วันเริ่มอบรม · '+sessions.length+' รอบ</span></div><div class="tp-cal">'+cal+'</div><div class="tp-row"><b>'+fmt(date)+' '+date.slice(0,4)+'</b><small>'+dayList.length+' รอบ</small></div>'+dayList.map(t=>btn('pick'+t.id,'<span>'+(t.special?'★ ':'')+esc(t.course)+'<small>'+esc(t.provider)+' · '+span(t)+' · '+(t.confirmed?'ยืนยันแล้ว':'วางแผน')+'</small></span><span>'+t.members.length+' คน</span>','session','aria-pressed="'+(s?.id===t.id)+'"')).join('')+'</div><div class="tp-side">'+panel()+'</div></div><div class="tp-note">ตรวจวันว่างจาก Monthly crew planner · สถานะใบรับรองเทียบวันเริ่มอบรม · การบันทึกแผนไม่เปลี่ยนวันหมดอายุใบรับรอง</div>';
+  const main=root.querySelector('.tp-main');
+  main.onchange=e=>{
+   const {value,dataset}=e.target;if(!value&&dataset.field==='month'||!e.target.validity.valid||!leave())return draw();
+   if(dataset.field==='provider')provider=value;
+   if(dataset.field==='course')course=value;
+   const m=dataset.field==='month'?value:month;
+   choose(sorted().find(t=>t.start.startsWith(m))?.start||m+'-01');draw();
+  };
+  if(busy)root.querySelectorAll('button,input,select,textarea').forEach(el=>el.disabled=true);
+ }
+ root.oninput=e=>{
+  if(e.target.hasAttribute('data-find'))root.querySelectorAll('.person').forEach(el=>el.style.display=el.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase())?'':'none');
+ };
+ root.onchange=e=>{
+  const el=e.target;if(!el.closest('.tp-side')||!s)return;
+  const k=el.dataset.field,id=el.dataset.id;
+  if(!k&&!id)return;
+  const list=root.querySelector('.people'),scroll=list.scrollTop,search=root.querySelector('[data-find]').value;
+  if(id)s.members=el.checked?[...s.members,id]:s.members.filter(i=>i!==id);
+  if(k){
+   if(!el.validity.valid||(['start','end'].includes(k)&&!iso(el.value)))return draw();
+   s[k]=k==='confirmed'?el.value==='yes':k==='minimum'?Number(el.value):el.value;
+   if(k==='course')s.code=catalog.find(([name])=>name===el.value)?.[1]||'';
+   if(k==='start'){if(s.end<s.start)s.end=s.start;date=s.start}
+  }
+  dirty=true;note='';mail=false;
+  if(['provider','course','minimum'].includes(k)){
+   const side=root.querySelector('.tp-side');
+   const old=side.querySelector('[data-field="minimum"]')?.parentElement;
+   if(s.special&&!ls(s)&&!old)side.querySelector('[data-field="code"]').parentElement.insertAdjacentHTML('beforebegin',field('จำนวนขั้นต่ำ',input('minimum',s.minimum,'number','min="0" max="150"')));
+   if(ls(s)&&old)old.remove();
+   side.querySelector('[data-field="code"]').value=s.code;
+
+   const summary=side.querySelector('[data-summary]');
+   if(summary)summary.textContent='เลือกแล้ว '+s.members.length+(minimum(s)?' / ขั้นต่ำ '+minimum(s):'')+' คน';
+   const temp=document.createElement('div');temp.innerHTML=panel();
+   side.querySelector('.people').replaceChildren(...temp.querySelector('.people').childNodes);
+  }else draw();
+  const find=root.querySelector('[data-find]');find.value=search;find.dispatchEvent(new Event('input',{bubbles:true}));root.querySelector('.people').scrollTop=scroll;
+ };
+ root.onclick=async e=>{
+  const k=e.target.closest('button')?.dataset.do;if(!k||busy)return;
+  if(k==='outlook'){
+   try{
+    const body=root.querySelector('[data-body]').value;
+    const {url,paste}=outlookWebDraft('training',{to:root.querySelector('[data-to]').value,subject:root.querySelector('[data-sub]').value,body});
+    if(paste)alert('ข้อความยาว กรุณาคัดลอกข้อความไปวางใน Outlook');
+    window.open(url,'_blank','noopener,noreferrer');
+   }catch(err){alert(err.message)}return;
+  }
+  if(k==='save'){
+   busy=true;note='';draw();
+   try{
+    const {scope,revision,plannerRevision}=data;
+    data=await request({action:'fvsb.saveTrainingPlan',scope,revision,plannerRevision,session:s});
+    date=s.start;provider='';course='';reset(data.plans.find(t=>t.id===data.selected));note='บันทึกแล้ว';
+   }catch(err){note=err.message}finally{busy=false;draw()}return;
+  }
+  if(k==='mail')mail=!mail;
+  else if(k==='remove'){s.members=s.members.filter(id=>!conflict(row(id),s,data.plans));dirty=true;mail=false}
+  else if(k==='cancel')choose(date);
+  else{
+   if(!leave())return;
+   if(k==='refresh')return openPlanner(host);
+   if(k==='new'||k==='standard'){
+    const courseName=course||s?.course||catalog[5][0];
+    reset({start:date,end:date,provider:provider||s?.provider||'LS Engineering',course:courseName,code:catalog.find(x=>x[0]===courseName)?.[1]||'',minimum:0,special:k==='new',confirmed:false,members:[]});dirty=true;
+   }
+   if(k.startsWith('day'))choose(k.slice(3));
+   if(k.startsWith('pick'))reset(data.plans.find(t=>t.id===k.slice(4)));
+   if(k==='next'||k==='prev'){
+    const m=addDays(date.slice(0,7)+'-01',k==='next'?31:-1).slice(0,7);
+    if(m>='2000-01'&&m<='2099-12')choose(sorted().find(t=>t.start.startsWith(m))?.start||m+'-01');
+   }
+  }
+  draw();
+  if(root.clientWidth<831&&s&&(k==='new'||k==='standard'||k.startsWith('pick')))root.querySelector('.tp-side').scrollIntoView({block:'start'});
+ };
+ draw();
+}
