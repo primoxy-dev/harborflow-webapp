@@ -6,6 +6,25 @@ const row={personId:'a',name:'Test One',position:'Tester',entries:{'2027-01-28':
 const state={schedule:{months:['2027-02'],people:[row],archivedMonths:{'2027-01':{people:[row]}}},people:[],rotations:[],movements:[]};
 const rec={name:'One Test',cells:{rig:'2027-02-01'}};
 const crew=planCrew(state,[rec]);
+test('approved aliases keep planner ID, name and original training data',()=>{
+ const aliases=[['Test One','Test O.']];
+ const records=[{name:'Test One',cells:{}},{name:'Test O.',cells:{height:'2029-08-15'}}];
+ const before=structuredClone(records);
+ const [p]=planCrew(state,records,aliases);
+ assert.equal(p.id,'a');
+ assert.equal(p.name,'Test One');
+ assert.equal(p.cells.height,'2029-08-15');
+ assert.deepEqual(before,records);
+ assert.equal(planCrew(state,records.slice(1),aliases)[0].cells.height,'2029-08-15');
+ assert.equal(planCrew(state,records.slice(1))[0].cells,undefined);
+ records[0].cells.height='2029-01-01';
+ assert.equal(planCrew(state,records,aliases)[0].cells,undefined);
+});
+test('one training record cannot belong to two planner IDs',()=>{
+ const schedule={months:['2027-01'],people:[row,{...row,personId:'b',name:'Test O.'}]};
+ const people=planCrew({...state,schedule},[{name:'Test O.',cells:{}}],[['Test One','Test O.']]);
+ assert.ok(people.every(p=>!p.cells));
+});
 const s={provider:'LS Engineering',course:'Rigging',start:'2027-01-31',end:'2027-02-01',members:['a'],minimum:0,special:true};
 test('unique record and cross-month leave',()=>{
  assert.deepEqual(crew[0].cells,rec.cells);
