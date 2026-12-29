@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {regular,prepare,planCrew,conflict,catalog} from '../lib/fv-plan.mjs';
+import {regular,prepare,planCrew,conflict,catalog,trainingHistory} from '../lib/fv-plan.mjs';
 import {openPlanner} from '../fv-planner.mjs';
 const row={personId:'a',name:'Test One',position:'Tester',entries:{'2027-01-28':'HI','2027-02-03':'HO','2027-02-04':2}};
 const state={schedule:{months:['2027-02'],people:[row],archivedMonths:{'2027-01':{people:[row]}}},people:[],rotations:[],movements:[]};
@@ -63,4 +63,27 @@ test('planner renders schedule and matching certificate',async t=>{
  assert.match(root.innerHTML,/Test One/);
  assert.match(root.innerHTML,/2027-02-01/);
  assert.match(root.innerHTML,/API Qualified Rigger/);
+});
+
+test('completion requires an elapsed session with crew and separates pending outcomes',()=>{
+ const plan={...s,special:false,completed:true};
+ assert.throws(()=>prepare(plan,[],crew,'id',s.start),/ยังไม่ถึง/);
+ assert.throws(()=>prepare({...plan,members:[]},[],crew,'id',s.end),/ขั้นต่ำ/);
+ const done=prepare(plan,[],crew,'id',s.end);
+ assert.equal(done.completed,true);
+ const pending={...done,completed:false,confirmed:true};
+ const older={...done,end:s.start,start:s.start,special:true};
+ const rows=trainingHistory([older,pending,done,{...pending,members:[]}],'2027-02-02');
+ assert.deepEqual(rows.completed,[done,older]);
+ assert.deepEqual(rows.pending,[pending]);
+});
+test('history displays the completed course, institute and participant',async t=>{
+ const root={querySelector:()=>({})};
+ global.document={getElementById:()=>true,createElement:()=>root};
+ t.after(()=>delete global.document);
+ const past={...s,id:'history-test',start:'2020-01-01',end:'2020-01-02',completed:true};
+ t.mock.method(global,'fetch',async()=>Response.json({editable:false,plans:[past],crew}));
+ await openPlanner({replaceChildren(){}});
+ assert.match(root.innerHTML,/หลักสูตรที่ดำเนินการแล้ว · 1 รอบ/);
+ assert.match(root.innerHTML,/historyhistory-test.*Rigging.*LS Engineering.*Test One/);
 });
