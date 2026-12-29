@@ -46,7 +46,7 @@ export function importDialog(root,data,run,done){
    const label=document.createElement('label'),box=document.createElement('input');
    box.type='checkbox';box.disabled=dup||!r.provider;box.checked=!box.disabled;box.value=i;
    if(box.checked)count++;
-   label.append(box,document.createTextNode(' '+r.course+' · '+r.start+' – '+r.end+' · '+(r.provider||'กรอกสถาบัน')+(dup?' · มีรอบนี้แล้ว':'')));
+   label.append(box,document.createTextNode(' '+r.course+' · '+r.start+' – '+r.end+' · '+(r.provider||'กรอกสถาบัน')+(r.availableSeats!=null?' · ว่าง '+r.availableSeats+' ที่ตามอีเมล':'')+(dup?' · มีรอบนี้แล้ว':'')));
    list.append(label);
   });
   msg.textContent=rows.length?'พบ '+rows.length+' รอบ · เพิ่มได้ '+count+' รอบ':'ไม่พบรอบที่อ่านได้ กรุณาตรวจชื่อคอลัมน์และวันที่';
@@ -65,6 +65,7 @@ export function importDialog(root,data,run,done){
    }else throw Error('ตรวจประเภทและขนาดไฟล์');
    if(rows.length>500){rows=[];throw Error('ไฟล์มีมากกว่า 500 รอบ กรุณาแบ่งไฟล์')}
    paint();
+   if(rows.some(r=>r.availableSeats!=null))msg.textContent+=' · เฉพาะรอบที่ระบุวันที่ ไม่รวมตารางรายสัปดาห์และรอบตามคำขอ';
   }catch(e){msg.textContent=e.message}finally{busy=false}
  }
  provider.oninput=()=>{if(rows.length&&!busy)paint()};
