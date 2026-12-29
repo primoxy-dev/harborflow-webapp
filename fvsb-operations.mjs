@@ -2213,7 +2213,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         <p>HO and HI use the mapping in FVSB internal rules. Existing booking and audit records stay with their rotation.</p>
         <p>HarborFlow trial workspaces use fictional or de-identified records.</p>
         ${field('revision','Revision date',item.revision,'date','required')}
-        ${select('mode','Import mode',{partial:'Partial · เฉพาะช่องที่มีข้อมูล',full:'Full · แทนที่ช่วงที่เลือก'})}
+        <p style="grid-column:1/-1">ยึดตาม Excel ในช่วงวันที่เลือก ช่องว่างและรายชื่อที่ไม่มีในไฟล์จะล้างรายการเดิมจาก Excel ยกเว้นรอบที่ล็อกไว้ ตรวจรายการที่ถอนก่อนยืนยัน</p>
         ${field('from','From',item.months[0]+'-01','date','required')}${field('to','To',iso(Date.UTC(...item.months.at(-1).split('-').map(Number),0)),'date','required')}
         ${item.people.map((row,i)=>candidates(state(),row).length===1?'':select('match'+i,esc(row.name),emptyOption(rosterChoices(),'สร้างรายชื่อใหม่'))).join('')}`;
       case 'person':return field('name','Name',item.name,'text','required')+field('company','Company',item.company)+field('position','Position',item.position)+
@@ -2629,11 +2629,9 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         return form.ticket?await command('document',{...form.ticket,ticketInvoice:invoice}):await command('financial',invoice);
       }
       if(kind==='import'||kind==='hoReview'){
-        const payload=kind==='hoReview'?{...item.payload}:{...item,revision:input.revision,from:input.from,to:input.to,mode:input.mode,confirmed:true,
+        const payload=kind==='hoReview'?{...item.payload}:{...item,revision:input.revision,from:input.from,to:input.to,mode:'full',confirmed:true,
           people:item.people.map((row,i)=>({...row,crewId:input['match'+i]||row.crewId}))};
-        if(kind==='import'){
-          if(reviewHO(payload))return;
-        }else{
+        if(kind==='hoReview'){
           const moves=item.pairs.filter((p,i)=>input['ho'+i]==='move');
           if(payload.hoReview&&!moves.length)throw Error('เลือกย้ายวันอย่างน้อย 1 รายการ หรือกดยกเลิก');
           if(moves.length)payload.hoMoves=moves.map(p=>p.key);
@@ -2656,7 +2654,9 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         }
         for(const m of rest)rows.push(['เพิ่ม',esc(after.people.find(p=>p.id===m.personId)?.name),'—',on(m)]);
         const locked=state().rotations.filter(r=>r.date>=payload.from&&r.date<=payload.to&&(r.partial||['Executed','Reconciliation','Closed'].includes(r.phase)));
-        const preview='<div style="grid-column:1/-1">'+(locked.length?'<p>ข้ามรอบที่ล็อก · '+esc(locked.map(r=>r.date).join(', '))+'</p>':'')+'<p>'+esc(payload.mode+' · '+payload.from+' – '+payload.to)+' · คงเดิม '+diff.unchanged+'</p>'+
+        const duplicates=kind==='import'?duplicateHO(after,{...after.schedule,from:payload.from,to:payload.to},Date.now()):[];
+        const warning=duplicates.length?'<p>พบ HO ซ้ำ '+duplicates.length+' รายการ · คงวันที่ตาม Excel หากต้องการย้ายวัน ให้ใช้ “ตรวจ HO ซ้ำ” หลังนำเข้า</p>':'';
+        const preview='<div style="grid-column:1/-1">'+warning+(locked.length?'<p>ข้ามรอบที่ล็อก · '+esc(locked.map(r=>r.date).join(', '))+'</p>':'')+'<p>'+esc(payload.mode+' · '+payload.from+' – '+payload.to)+' · คงเดิม '+diff.unchanged+'</p>'+
           grid(['รายการ','ชื่อ','เดิม','ใหม่'],rows,'ไม่มีการเปลี่ยนรอบ')+'<h3>ตรวจสอบการจองเดิม · '+diff.affected.length+'</h3>'+
           grid(['Service','Reference','Status'],diff.affected.map(b=>[esc(b.type),esc(b.number||b.reference),esc(b.status)]))+
           '</div>';
