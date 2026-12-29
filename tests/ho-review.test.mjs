@@ -70,3 +70,23 @@ test('chain across adjacent months retains last HO and its count',()=>{
  assert.deepEqual(res.schedule.people[0].entries,{'2027-02-01':'HO','2027-02-02':2});
  assert.equal(res.revisions.at(-1).hoMoves.length,2);
 });
+
+test('workbook blanks remove stale HO, HI and day counts only inside the selected range',()=>{
+ const other=row({[first]:'HI'},'Other Crew');
+ const prev=save(emptyFvsb(),{...file,people:[row(both),other]});
+ const input={...file,mode:'full',from:first,to:'2027-01-07',people:[row({}),row({},other.name)]};
+ const next=save(prev,input);
+ const id=prev.people[0].id;
+ assert.deepEqual(next.schedule.people[0].entries,{[second]:'HO','2027-01-09':2});
+ assert.deepEqual(next.schedule.people[1].entries,{});
+ assert.equal(next.schedule.changes['2027-01'][id][first],'HO');
+ assert.deepEqual(next.movements.filter(m=>m.active).map(m=>m.rotationId),[next.rotations.find(r=>r.date===second).id]);
+ const locked=structuredClone(prev);
+ locked.rotations.find(r=>r.date===first).phase='Closed';
+ assert.equal(save(locked,input).schedule.people[0].entries[first],'HO');
+});
+test('duplicate HO explicitly present in full workbook stays unchanged on upload',()=>{
+ const next=save(prior,{...file,mode:'full'});
+ assert.deepEqual(next.schedule.people[0].entries,both);
+ assert.equal(next.movements.filter(m=>m.active).length,3);
+});
