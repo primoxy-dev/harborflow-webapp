@@ -1,3 +1,4 @@
+import {costs,costTypes,recommend} from './lib/fv-training-tools.mjs';
 import {catalog,addDays,conflict,trainingHistory,clashes,outcome,resultLabels} from './lib/fv-plan.mjs';
 import {courses,labels,status,iso,key} from './lib/fv-certificates.mjs';
 import {outlookWebDraft} from './lib/fvsb-mail.mjs';
@@ -36,6 +37,23 @@ export async function openPlanner(host){
  const choose=d=>{date=d;reset(sorted().find(t=>t.start===date))};
  const leave=()=>!dirty||confirm('ออกโดยไม่บันทึกการแก้ไขรอบนี้?');
  choose(date);
+ const run=opts=>request({action:'fvsb.trainingTools',scope:data.scope,revision:data.revision,plannerRevision:data.plannerRevision,...opts});
+ function money(n,c){return (n/100).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+c}
+ function budget(){
+  if(!data.finance)return '';
+  const a=s.cost||{items:[0,0,0,0],currency:'THB',ref:''};
+  const total=costs(a).total;
+  return '<details class="tp-history tp-cost"><summary>ค่าใช้จ่ายทั้งรอบ · '+money(total,a.currency)+(a.ref?' · '+esc(a.ref):'')+'</summary><div class="tp-past"><div class="pair">'+
+   costTypes.map((name,i)=>field(name,'<input type="number" data-money="'+i+'" min="0" max="10000000000" step="0.01" value="'+(a.items[i]/100).toFixed(2)+'">')).join('')+
+   field('Currency',select('currency',['THB','USD','SGD','EUR','MYR'].map(x=>[x,x]),a.currency,'Currency'))+
+   field('Komathi Ref.',input('ref',a.ref,'text','maxlength="100"'))+'</div><small>ยอดรวมทั้งรอบ · บันทึกพร้อมแผน</small></div></details>';
+ }
+ function suggestions(){
+  if(!data.editable||!s.code||s.completed||s.start<today())return '';
+  const list=recommend(data.crew,s,data.plans,today());
+  return '<details class="tp-history"><summary>แนะนำลูกเรือ · '+list.length+' คน</summary><div class="tp-past"><small>ว่างตลอดรอบ และต้องอบรมหรือใบหมดอายุภายใน 90 วันนับจากวันเริ่ม</small>'+
+    list.map(p=>btn('suggest'+p.id,'<span>'+esc(p.name)+'<small>'+esc(p.reason)+'</small></span>＋','session')).join('')+'</div></details>';
+ }
  function roster(){
   return data.crew.map(p=>{
    const v=p.cells?.[s.code],why=conflict(p,s,data.plans),checked=s.members.includes(p.id);
@@ -56,12 +74,13 @@ export async function openPlanner(host){
    if(s.special&&!ls(s))html+=field('จำนวนขั้นต่ำ',input('minimum',s.minimum,'number','min="0" max="150"'));
   }else html+='<h3>'+esc(s.course)+'</h3><div>'+esc(s.provider)+' · '+span(s)+' '+s.start.slice(0,4)+'</div>';
   html+=field('เทียบกับ Training Record',select('code',[['','ไม่ผูกใบรับรอง'],...Object.entries(courses).map(([k,v])=>[k,v[1]])],s.code,'ประเภทใบรับรอง'));
+  html+=suggestions()+budget();
   html+='<div class="tp-row"><b data-summary>เลือกแล้ว '+s.members.length+(limit?' / ขั้นต่ำ '+limit:'')+' คน</b><small>ว่าง '+rows.filter(r=>!r.why).length+' คน</small></div>';
   if(errors.length)html+='<div class="tag warn">มี '+errors.length+' คนที่ต้องตรวจตารางใหม่ '+btn('remove','นำออกจากรอบ')+'</div>';
   if(s.id&&s.members.length&&!dirty)html+='<div class="tp-outcomes"><b>ผลรายบุคคล</b>'+s.members.map((id,i)=>{
    const result=s.results?.[id];
    const label=esc(outcome(s,id));
-   const action=result?.docId?'<a href="/api/operations?action=fvsb.trainingFile&amp;id='+esc(result.docId)+'">ใบรับรอง · '+esc(result.expiry)+'</a>':
+   const action=result?.docId?'<a href="/api/operations?action=fvsb.trainingFile&amp;id='+esc(result.docId)+'">ใบรับรอง · '+esc(result.expiry)+'</a>'+(data.editable&&data.drive?btn('sync'+i,'ซิงก์ Drive'):''):
     data.editable&&s.end<=today()?btn('result'+i,result?.status==='passed'?'แนบใบรับรอง / แก้ไข':'บันทึกผล'):'';
    return '<div class="tp-row"><span>'+esc(row(id)?.name||'ไม่พบชื่อใน Planner')+'<small>'+label+'</small></span>'+action+'</div>';
   }).join('')+'</div>';
@@ -121,7 +140,7 @@ export async function openPlanner(host){
     }
     dialog.querySelectorAll('button,select,input').forEach(el=>el.disabled=true);
     data=await request(body);
-    reset(data.plans.find(t=>t.id===data.selected));note='บันทึกแล้ว';dialog.close();busy=false;draw();
+    reset(data.plans.find(t=>t.id===data.selected));note=data.sync?.pending?'บันทึกแล้ว · รอซิงก์ Drive':data.sync?.fileId?'บันทึกและซิงก์ Drive แล้ว':'บันทึกแล้ว';dialog.close();busy=false;draw();
    }catch(err){q('[role=alert]').textContent=err.message;dialog.querySelectorAll('button,select,input').forEach(el=>el.disabled=false)}
    finally{busy=false}
   };
@@ -146,7 +165,7 @@ export async function openPlanner(host){
    const rounds=sessions.filter(t=>t.start===d),star=rounds.some(t=>t.special);
    cal+=btn('day'+d,Number(d.slice(-2))+(rounds.length?'<em>'+(star?'★ ':'')+rounds.length+' รอบ</em>':''),'tp-day '+(star?'special':rounds.length?'has':''),'aria-pressed="'+(d===date)+'" aria-label="'+fmt(d)+' '+rounds.length+' รอบ"');
   }
-  root.innerHTML='<div class="tp-top"><div><h2>Training Planner</h2><small>Planner '+esc(data.source||'ไม่มีข้อมูล')+' · '+data.crew.length+' คน · Training Record '+data.crew.filter(p=>p.cells).length+'/'+data.crew.length+' คน</small></div><div class="tp-tools">'+btn('refresh','โหลดใหม่')+(data.editable?btn('standard','＋ รอบปกติ')+btn('new','＋ Special Training','go'):'')+'</div></div>'+alerts()+history()+'<div class="tp-layout"><div class="tp-main"><div class="tp-row"><h3>ปฏิทินหลักสูตร</h3><div class="tp-tools">'+btn('prev','‹','','aria-label="เดือนก่อน"')+input('month',month,'month','class="tp-month" min="2000-01" max="2099-12" aria-label="เดือน"')+btn('next','›','','aria-label="เดือนถัดไป"')+'</div></div><div class="tp-tools">'+filter('provider','ทุกสถาบัน',provider)+filter('course','ทุกหลักสูตร',course)+'</div><div class="legend"><span><i class="dot"></i>รอบปกติ</span><span><i class="dot g"></i>★ รอบพิเศษ</span><span>วันเริ่มอบรม · '+sessions.length+' รอบ</span></div><div class="tp-cal">'+cal+'</div><div class="tp-row"><b>'+fmt(date)+' '+date.slice(0,4)+'</b><small>'+dayList.length+' รอบ</small></div>'+dayList.map(t=>btn('pick'+t.id,'<span>'+(t.special?'★ ':'')+esc(t.course)+'<small>'+esc(t.provider)+' · '+span(t)+' · '+(t.completed?'✓ ดำเนินการแล้ว':t.confirmed?'ยืนยันแล้ว':'วางแผน')+'</small></span><span>'+t.members.length+' คน</span>','session','aria-pressed="'+(s?.id===t.id)+'"')).join('')+'</div><div class="tp-side">'+panel()+'</div></div><div class="tp-note">ตรวจวันว่างจาก Monthly crew planner · สถานะใบรับรองเทียบวันเริ่มอบรม · วันหมดอายุจะอัปเดตเมื่อยืนยันใบรับรองรายคน</div>';
+  root.innerHTML='<div class="tp-top"><div><h2>Training Planner</h2><small>Planner '+esc(data.source||'ไม่มีข้อมูล')+' · '+data.crew.length+' คน · Training Record '+data.crew.filter(p=>p.cells).length+'/'+data.crew.length+' คน</small></div><div class="tp-tools">'+(data.drive?'<a target="_blank" rel="noopener" href="https://drive.google.com/drive/folders/'+esc(data.drive)+'">Certificates ↗</a>':'')+(data.editable?btn('upload','นำเข้าตาราง'):'')+btn('refresh','โหลดใหม่')+(data.editable?btn('standard','＋ รอบปกติ')+btn('new','＋ Special Training','go'):'')+'</div></div>'+alerts()+history()+'<div class="tp-layout"><div class="tp-main"><div class="tp-row"><h3>ปฏิทินหลักสูตร</h3><div class="tp-tools">'+btn('prev','‹','','aria-label="เดือนก่อน"')+input('month',month,'month','class="tp-month" min="2000-01" max="2099-12" aria-label="เดือน"')+btn('next','›','','aria-label="เดือนถัดไป"')+'</div></div><div class="tp-tools">'+filter('provider','ทุกสถาบัน',provider)+filter('course','ทุกหลักสูตร',course)+'</div><div class="legend"><span><i class="dot"></i>รอบปกติ</span><span><i class="dot g"></i>★ รอบพิเศษ</span><span>วันเริ่มอบรม · '+sessions.length+' รอบ</span></div><div class="tp-cal">'+cal+'</div><div class="tp-row"><b>'+fmt(date)+' '+date.slice(0,4)+'</b><small>'+dayList.length+' รอบ</small></div>'+dayList.map(t=>btn('pick'+t.id,'<span>'+(t.special?'★ ':'')+esc(t.course)+'<small>'+esc(t.provider)+' · '+span(t)+' · '+(t.completed?'✓ ดำเนินการแล้ว':t.confirmed?'ยืนยันแล้ว':'วางแผน')+'</small></span><span>'+t.members.length+' คน</span>','session','aria-pressed="'+(s?.id===t.id)+'"')).join('')+'</div><div class="tp-side">'+panel()+'</div></div><div class="tp-note">ตรวจวันว่างจาก Monthly crew planner · สถานะใบรับรองเทียบวันเริ่มอบรม · วันหมดอายุจะอัปเดตเมื่อยืนยันใบรับรองรายคน</div>';
   const main=root.querySelector('.tp-main');
   main.onchange=e=>{
    const {value,dataset}=e.target;if(!value&&dataset.field==='month'||!e.target.validity.valid||!leave())return draw();
@@ -158,10 +177,19 @@ export async function openPlanner(host){
   if(busy)root.querySelectorAll('button,input,select,textarea').forEach(el=>el.disabled=true);
  }
  root.oninput=e=>{
+  const el=e.target;
+  if(el.closest('.tp-cost')&&s&&data.finance&&data.editable){
+   const box=el.closest('.tp-cost');
+   const items=[...box.querySelectorAll('[data-money]')].map(x=>x.validity.valid?Math.round(Number(x.value)*100):-1);
+   const currency=box.querySelector('select').value,ref=box.querySelector('[data-field=ref]').value;
+   s.cost={items,currency,ref};dirty=true;
+   box.querySelector('summary').textContent=items.some(x=>x<0)?'ตรวจยอดเงิน':'ค่าใช้จ่ายทั้งรอบ · '+money(costs(s.cost).total,currency);
+   return;
+  }
   if(e.target.hasAttribute('data-find'))root.querySelectorAll('.person').forEach(el=>el.style.display=el.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase())?'':'none');
  };
  root.onchange=e=>{
-  const el=e.target;if(!el.closest('.tp-side')||!s)return;
+  const el=e.target;if(el.closest('.tp-cost'))return;if(!el.closest('.tp-side')||!s)return;
   const k=el.dataset.field,id=el.dataset.id;
   if(!k&&!id)return;
   const list=root.querySelector('.people'),scroll=list.scrollTop,search=root.querySelector('[data-find]').value;
@@ -193,6 +221,23 @@ export async function openPlanner(host){
  };
  root.onclick=async e=>{
   const k=e.target.closest('button')?.dataset.do;if(!k||busy)return;
+  if(k==='upload'&&leave()){
+   const {importDialog}=await import('./fv-session-import.mjs');
+   return importDialog(root,data,run,next=>{data=next;provider=course='';reset(data.plans.find(t=>t.id===data.selected));date=s.start;note='นำเข้ารอบแล้ว';draw()});
+  }
+  if(k==='upload')return;
+  if(k.startsWith('suggest')){
+   const id=k.slice(7);
+   if(recommend(data.crew,s,data.plans,today()).some(p=>p.id===id)){s.members.push(id);dirty=true;mail=false;draw()}
+   return;
+  }
+  if(k.startsWith('sync')){
+   const id=s.results?.[s.members[Number(k.slice(4))]]?.docId;
+   if(!id)return;
+   busy=true;
+   try{const result=await run({op:'driveSync',id});alert(result.fileId?'ซิงก์ใบรับรองแล้ว':'รอเชื่อม Drive')}catch(e){alert(e.message)}finally{busy=false}
+   return;
+  }
   if(k.startsWith('result'))return resultEditor(s.members[Number(k.slice(6))]);
   if(k==='outlook'){
    try{

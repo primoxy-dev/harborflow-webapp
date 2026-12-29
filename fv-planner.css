@@ -77,3 +77,10 @@
 #fvplanner .tp-result form,#fvplanner .tp-result fieldset:not([hidden]){display:grid;gap:12px}
 #fvplanner .tp-result fieldset{border:1px solid var(--line);border-radius:10px;padding:12px}
 #fvplanner .tp-result input[type=checkbox]{width:auto}
+
+#fvplanner .tp-import{width:min(740px,96vw)}
+#fvplanner .tp-import section{display:grid;max-height:42vh;overflow:auto}
+#fvplanner .tp-import section label{padding:8px;border-bottom:1px solid var(--line)}
+#fvplanner .tp-drop{padding:16px;border:1px dashed var(--sea);border-radius:10px;background:var(--foam);color:var(--sea);cursor:pointer}
+#fvplanner .tp .tp-cost .tp-past{max-height:none}
+#fvplanner .tp .tp-top a{color:var(--sea)}
