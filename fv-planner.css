@@ -65,3 +65,15 @@
 #fvplanner .tp .tp-history summary small{display:inline-block;margin-left:10px;color:var(--ochre)}
 #fvplanner .tp .tp-past{display:grid;gap:8px;padding:0 14px 14px;max-height:44vh;overflow:auto}
 #fvplanner .tp .tp-past .session small{display:block;margin:3px 0}
+
+#fvplanner .tp .tp-alert summary,#fvplanner .tp-result [role=alert]{color:var(--ochre)}
+#fvplanner .tp .tp-alert{background:var(--sand)}
+#fvplanner .tp-outcomes{padding:12px;border-radius:10px;background:var(--foam)}
+#fvplanner .tp-outcomes .tp-row{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+#fvplanner .tp-outcomes small{display:block}
+#fvplanner .tp-outcomes a{color:var(--sea)}
+#fvplanner .tp-result{width:min(440px,95vw);max-height:90dvh;overflow:auto;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);padding:20px}
+#fvplanner .tp-result::backdrop{background:#0e284966}
+#fvplanner .tp-result form,#fvplanner .tp-result fieldset:not([hidden]){display:grid;gap:12px}
+#fvplanner .tp-result fieldset{border:1px solid var(--line);border-radius:10px;padding:12px}
+#fvplanner .tp-result input[type=checkbox]{width:auto}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {regular,prepare,planCrew,conflict,catalog,trainingHistory} from '../lib/fv-plan.mjs';
+import {regular,prepare,planCrew,conflict,catalog,trainingHistory,recordResult,outcome,relatedTraining,clashes} from '../lib/fv-plan.mjs';
 import {openPlanner} from '../fv-planner.mjs';
 const row={personId:'a',name:'Test One',position:'Tester',entries:{'2027-01-28':'HI','2027-02-03':'HO','2027-02-04':2}};
 const state={schedule:{months:['2027-02'],people:[row],archivedMonths:{'2027-01':{people:[row]}}},people:[],rotations:[],movements:[]};
@@ -86,4 +86,47 @@ test('history displays the completed course, institute and participant',async t=
  await openPlanner({replaceChildren(){}});
  assert.match(root.innerHTML,/หลักสูตรที่ดำเนินการแล้ว · 1 รอบ/);
  assert.match(root.innerHTML,/historyhistory-test.*Rigging.*LS Engineering.*Test One/);
+});
+
+test('training results are individual and expiry changes only on verified certificate',()=>{
+ const rows=structuredClone([rec]), links=new Map();
+ planCrew(state,rows,[],links);
+ const plan={...s,id:'one',code:'rig',members:['a','b']};
+ const input={pid:'a',status:'certified',expiry:'2030-01-01',verified:true};
+ const save=(body,session=plan)=>recordResult(session,body,links,s.end,'doc');
+ assert.throws(()=>save({...input,verified:false}));
+ assert.throws(()=>save({...input,pid:'c'}));
+ assert.throws(()=>save({...input,expiry:'2027-01-01'}));
+ assert.throws(()=>recordResult(plan,input,links,s.start,'doc'));
+ assert.throws(()=>recordResult(plan,input,new Map(),s.end,'doc'));
+ const first=save({pid:'b',status:'absent'});
+ assert.equal(first.completed,false);
+ assert.equal(outcome(first,'b'),'ไม่ได้เข้าอบรม');
+ assert.equal(rows[0].cells.rig,rec.cells.rig);
+ const next=save(input,first);
+ assert.equal(rows[0].cells.rig,input.expiry);
+ assert.equal(next.completed,true);
+ assert.equal(outcome(next,'a'),'ได้รับใบรับรองแล้ว');
+ assert.throws(()=>save(input,next));
+ assert.throws(()=>prepare({...next,members:['a']},[next],crew,'new',s.end));
+});
+test('training stays between adjacent rotations and schedule changes flag affected members',()=>{
+ const plan={...s,id:'one'};
+ for(const [d,c] of [['2027-01-28','HI'],['2027-02-03','HO']])
+  assert.deepEqual(relatedTraining([plan],crew[0],d,c),[plan]);
+ assert.deepEqual(relatedTraining([plan],crew[0],'2027-03-01','HO'),[]);
+ assert.deepEqual(clashes([plan],crew,s.start),[]);
+ const changed=structuredClone(crew);
+ changed[0].days[s.end]='HO';
+ assert.equal(clashes([plan],changed,s.start)[0].reason,'วันขึ้นหรือลงเรือ');
+ assert.deepEqual(clashes([{...plan,completed:true}],changed,s.start),[]);
+ assert.deepEqual(clashes([plan],changed,'2027-02-02'),[]);
+});
+test('no record updates for failed or absent crew and result fields cannot be forged by plan save',()=>{
+ const input={...s,special:false,code:'rig',id:'p'};
+ const failed=recordResult(input,{pid:'a',status:'failed'},new Map(),s.end);
+ assert.equal(outcome(failed,'a'),'ไม่ผ่าน');
+ const fake={...input,results:{a:{docId:'bad'}}};
+ assert.equal(prepare(fake,[input],crew,'new',s.end).results,undefined);
+ assert.deepEqual(prepare(fake,[failed],crew,'new',s.end).results,failed.results);
 });

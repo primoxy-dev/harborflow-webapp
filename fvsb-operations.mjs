@@ -1,3 +1,4 @@
+import {relatedTraining,outcome,clashes,planCrew} from './lib/fv-plan.mjs';
 import {programs,hospital,reportStatus,medicalDate,expiryWarning} from './lib/fvsb-medical.mjs';
 import {adaptiveSync,batchMs,recentReads} from './lib/adaptive-sync.mjs';
 import {mergeChanges} from './lib/fvsb-sync.mjs';
@@ -319,6 +320,8 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       mountStayPlaces(f,f.dataset.stay);
       f.oninput=()=>stayDrafts.set(key,Object.fromEntries(new FormData(f)));
     }
+    const scheduleBox=find('[data-training-plans]');
+    if(scheduleBox)void fillPlanSessions(scheduleBox);
     const training=find('[data-training-summary]');
     if(training)void fillTraining(training,find('[data-training-items]'));
     else lookups.clear();
@@ -1181,6 +1184,21 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         '<div class="ft-path">'+route.map(format).join('<span>→</span>')+'</div></div>';
     }).join('');
   }
+  async function fillPlanSessions(box){
+    const m=movement(find('[data-training-summary]')?.dataset.trainingSummary),r=rotation();
+    if(!m||!r)return;
+    try{
+      const plan=await lookups.read('plans:'+record.scope,()=>api('fvsb.trainingPlan'));
+      if(!root.contains(box))return;
+      const p=plan.crew.find(x=>x.id===m.personId);
+      const items=relatedTraining(plan.plans,p,r.date,m.direction===state().policy.hoDirection?'HO':'HI');
+      const issues=clashes(items,plan.crew,today).filter(x=>x.id===m.personId);
+      box.innerHTML='<strong>Training Planner</strong>'+items.map(t=>{
+        const risk=issues.find(x=>x.plan===t.id);
+        return '<div class="fs-cert-row"><span>'+esc(t.course)+'<br><small>'+esc(t.provider)+' · '+esc(t.start)+(t.start!==t.end?' – '+esc(t.end):'')+'</small></span><div>'+esc(outcome(t,m.personId))+(risk?'<br><b data-kind="expired">'+esc(risk.reason)+'</b>':'')+'</div></div>';
+      }).join('')+(items.length?'':'<small> · ไม่มีรอบอบรมที่เกี่ยวข้อง</small>');
+    }catch{box.textContent='ตรวจ Training Planner ไม่ได้ · ตรวจสิทธิ์หรือโหลดใหม่'}
+  }
   async function fillTraining(summary,detail){
     const crew=person(movement(summary.dataset.trainingSummary)?.personId);
     const round=rotation();
@@ -1338,7 +1356,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       }).join('');
       const detail=i===3?'Training · '+state().policy.trainingReferenceContact:'Visa & Work Permit · ตรวจอายุเอกสาร ณ วันเดินทาง';
       return '<div class="ft-panel fs-content ft-compact ht-short'+(i>1?' ft-extra':'')+'">'+
-        (i===3?'<div class="fs-certs" data-training-items>กำลังตรวจ Training Record…</div>':'')+
+        (i===3?'<div class="fs-certs" data-training-plans>กำลังตรวจ Training Planner…</div><div class="fs-certs" data-training-items>กำลังตรวจ Training Record…</div>':'')+
         (s.applicable?'<div class="ft-route">'+esc(ticketDate(r.date)+' · '+detail)+'</div>':'<small>ยังไม่ได้ระบุบริการนี้สำหรับรอบงาน</small>')+
         main.map(t=>line(t,title(t))).join('')+'<div class="ht-grid">'+s.records.map(booking).join('')+'</div>'+validity+
         '<div class="fv-actions">'+s.types.filter(t=>t!=='Meals').map(editBooking).join('')+(canEdit&&i>1?button('แนบเอกสาร','fs-doc',s.types[0]):'')+actions+'</div></div>';
@@ -2552,7 +2570,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       say(failure||(savedStay?'บันทึกรายการแล้ว'+sheetMessage:'บันทึก Checklist แล้ว'),!!failure);
     }
   }
-  async function command(action,input) {
+  async function command(action,input,trainingWarning='') {
     if (saving||loading||record?.state.summary) return false;
     saving=true;
     const letter=body.querySelector('.fv-letter');
@@ -2584,6 +2602,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         const sync=value.medicalSync;
         say(sync.ok?'ซิงก์ Google Sheets แล้ว':'บันทึกใน HarborFlow แล้ว · '+sync.message,!sync.ok);
       }else say(action==='email-draft'?'':'Saved');
+      if(action==='import'&&trainingWarning)root.querySelector('[data-planner-drop]')?.insertAdjacentHTML('beforebegin',trainingWarning);
       if (view==='activity'||view==='access') await loadAux();
       return true;
     } catch(error) {
@@ -2656,15 +2675,22 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         const locked=state().rotations.filter(r=>r.date>=payload.from&&r.date<=payload.to&&(r.partial||['Executed','Reconciliation','Closed'].includes(r.phase)));
         const duplicates=kind==='import'?duplicateHO(after,{...after.schedule,from:payload.from,to:payload.to},Date.now()):[];
         const warning=duplicates.length?'<p>พบ HO ซ้ำ '+duplicates.length+' รายการ · คงวันที่ตาม Excel หากต้องการย้ายวัน ให้ใช้ “ตรวจ HO ซ้ำ” หลังนำเข้า</p>':'';
-        const preview='<div style="grid-column:1/-1">'+warning+(locked.length?'<p>ข้ามรอบที่ล็อก · '+esc(locked.map(r=>r.date).join(', '))+'</p>':'')+'<p>'+esc(payload.mode+' · '+payload.from+' – '+payload.to)+' · คงเดิม '+diff.unchanged+'</p>'+
+        let trainingWarning='';
+        try{
+          const {plans}=await api('fvsb.trainingPlan');
+          const affected=clashes(plans,planCrew(after,[]),today);
+          if(affected.length)trainingWarning='<section role="alert"><h3>ตรวจตารางอบรม · '+affected.length+' รายการ</h3>'+
+            grid(['ลูกเรือ','หลักสูตร','วันอบรม','เหตุผล'],affected.map(x=>[esc(x.name),esc(x.course),esc(x.start)+' – '+esc(x.end),esc(x.reason)]),'')+'</section>';
+        }catch{trainingWarning='<p role="alert">ยังตรวจตารางอบรมไม่ได้ · โปรดตรวจใน Training Planner</p>'}
+        const preview='<div style="grid-column:1/-1">'+trainingWarning+warning+(locked.length?'<p>ข้ามรอบที่ล็อก · '+esc(locked.map(r=>r.date).join(', '))+'</p>':'')+'<p>'+esc(payload.mode+' · '+payload.from+' – '+payload.to)+' · คงเดิม '+diff.unchanged+'</p>'+
           grid(['รายการ','ชื่อ','เดิม','ใหม่'],rows,'ไม่มีการเปลี่ยนรอบ')+'<h3>ตรวจสอบการจองเดิม · '+diff.affected.length+'</h3>'+
           grid(['Service','Reference','Status'],diff.affected.map(b=>[esc(b.type),esc(b.number||b.reference),esc(b.status)]))+
           '</div>';
-        return showForm('confirmImport',{payload,preview});
+        return showForm('confirmImport',{payload,preview,trainingWarning});
       }
       if(kind==='confirmImport'){
         if(!data.has('confirm'))throw Error('กรุณาตรวจรายการและยืนยัน');
-        return await command('import',item.payload);
+        return await command('import',item.payload,item.trainingWarning);
       }
       if(kind==='heli')input.passengers=data.getAll('passengers');
       if(kind==='review')input.zero=data.has('zero');

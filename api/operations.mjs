@@ -33,7 +33,7 @@ const parse = async request => {
     return input;
   }
   if (input?.action === 'fvsb.command') return input;
-  const limit=['saveProvisionItem','previewProvisionEmailFile','uploadJobFile','fvsb.ticketMail'].includes(input?.action)?4100000:['saveHotelEmailDraft','saveHotelEmailTemplate'].includes(input?.action)?60000:24000;
+  const limit=['saveProvisionItem','previewProvisionEmailFile','uploadJobFile','fvsb.saveTrainingResult','fvsb.ticketMail'].includes(input?.action)?4100000:['saveHotelEmailDraft','saveHotelEmailTemplate'].includes(input?.action)?60000:24000;
   if (raw.length > limit) throw Error('Request too large');
   return input;
 };
@@ -207,7 +207,7 @@ return async function route(request) {
   const jobFiles = async input => jobFilesRoute({job:await loadJob(sql,input.jobId),grant,login,input});
   if (request.method === 'GET') {
     const action = url.searchParams.get('action') || 'state';
-    if (action === 'fvsb.saveTrainingPlan') return error('POST required',405);
+    if (['fvsb.saveTrainingPlan','fvsb.saveTrainingResult'].includes(action)) return error('POST required',405);
     if (action.startsWith('fvsb.') && action !== 'fvsb.command') return fvsbRoute({sql,login,grant,input:{action,...(action==='fvsb.state'?{base:url.searchParams.get('base'),scope:url.searchParams.get('scope'),month:url.searchParams.get('month'),today:url.searchParams.get('today')}:{}),id:url.searchParams.get('id'),entityId:url.searchParams.get('entityId'),template:url.searchParams.get('template')??undefined}});
     if (action === 'handover') return handoverRoute({ sql, login, input: { action } });
     if (action === 'fvTraining') return trainingRecords({sql,login,grant,input:{action}});
@@ -279,7 +279,7 @@ return async function route(request) {
   let input;
   try { input = await parse(request); } catch { return error('Invalid or oversized JSON'); }
   const action = input.action;
-  if (['fvsb.command','fvsb.ticketMail','fvsb.flights','fvsb.saveTrainingPlan'].includes(action)) return fvsbRoute({sql,login,grant,input});
+  if (['fvsb.command','fvsb.ticketMail','fvsb.flights','fvsb.saveTrainingPlan','fvsb.saveTrainingResult'].includes(action)) return fvsbRoute({sql,login,grant,input});
   if (['importHandover','checkHandoverStep'].includes(action)) return handoverRoute({ sql, login, input });
   if (action === 'saveFvTraining') return trainingRecords({sql,login,grant,input});
   if (action === 'saveCrewDetails') return crewDetailsRoute({ sql, login, grant, input });
