@@ -1390,11 +1390,12 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       const locked=!canEdit||selected.m.executed||['Executed','Reconciliation'].includes(r.phase);
       const agent=s.mode==='agent';
       const control=' data-arrival="'+esc(mid)+'" '+(locked?'disabled':'');
-      const choices=selected.code==='HI'?
-        '<div class="ft-route ft-arrival"><label class="ft-check"><input type="checkbox" value="home" '+control+(s.mode==='home'?' checked':'')+'>เดินทางกลับบ้านเอง</label></div>':
+      const noFlight='<label class="ft-check"><input type="checkbox" value="none" '+control+(s.mode==='none'?' checked':'')+'>ไม่มีเที่ยวบิน</label>';
+      const choices=s.mode==='none'?'<div class="ft-route ft-arrival">'+noFlight+'</div>':selected.code==='HI'?
+        '<div class="ft-route ft-arrival"><label class="ft-check"><input type="checkbox" value="home" '+control+(s.mode==='home'?' checked':'')+'>เดินทางกลับบ้านเอง</label>'+(s.mode?'':noFlight)+'</div>':
         selected.code==='HO'?'<div class="ft-route ft-arrival">'+
         '<label class="ft-meet">การเดินทาง<select'+control+'>'+opts({'':agent?'ยังไม่ระบุจุดนัดพบ':'จองผ่าน Travel Cue',...arrivals},meeting)+'</select></label>'+
-        '<label class="ft-check"><input type="checkbox" value="agent" '+control+(agent?' checked':'')+'>เอเจนต์ต่างประเทศจองตั๋วแล้ว</label>'+
+        '<label class="ft-check"><input type="checkbox" value="agent" '+control+(agent?' checked':'')+'>เอเจนต์ต่างประเทศจองตั๋วแล้ว</label>'+(s.mode?'':noFlight)+
         (agent?'<label>รายละเอียดเที่ยวบิน<textarea data-agent-flight rows="2" maxlength="1000" placeholder="เช่น TG318 · 4 Jan 2027 · BOM → BKK · 23:20 – 05:05 (+1)" '+(locked?'readonly':'')+'>'+esc(selected.m.agentFlight||'')+'</textarea></label>'+
           (locked?'':'<div class="fv-actions">'+button('บันทึกรายละเอียดเที่ยวบิน','save-agent-flight',mid)+'</div>'):'')+'</div>':'';
       if(s.mode)return '<div class="ft-panel ft-compact">'+choices+(records.length?'<small>ยังมีรายการจองเดิม โปรดตรวจสอบแยกต่างหาก</small>'+cards:'')+'</div>';
@@ -1438,7 +1439,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     }
     function panel(s,i){
       const opened=index===i;
-      const summary=i===2&&!s.restricted?(opened?'':[medicalDate(medical.expiry),expiryWarning(medical),certificate.expiry&&expiryWarning(certificate)&&'คร.5 '+expiryWarning(certificate)].filter(Boolean).join(' · ')):s.mode==='home'?'✓ เดินทางกลับบ้านเอง':s.mode?(s.mode==='agent'?'✓ เอเจนต์จองแล้ว'+(meeting?' · '+(meeting==='hotel'?'ไปโรงแรมเอง':meeting):''):s.mode==='hotel'?'✓ ไปโรงแรมเอง':'✓ พบรถที่ '+s.mode):s.restricted?'จำกัดสิทธิ์':!s.applicable?(i===3?'ไม่มีงานจอง':'ไม่เกี่ยวข้อง'):s.finished?'✓ ครบแล้ว':s.total?s.complete+'/'+s.total+' · ค้าง':'ไม่มีรายการ';
+      const summary=i===2&&!s.restricted?(opened?'':[medicalDate(medical.expiry),expiryWarning(medical),certificate.expiry&&expiryWarning(certificate)&&'คร.5 '+expiryWarning(certificate)].filter(Boolean).join(' · ')):s.mode==='none'?'✓ ไม่มีเที่ยวบิน':s.mode==='home'?'✓ เดินทางกลับบ้านเอง':s.mode?(s.mode==='agent'?'✓ เอเจนต์จองแล้ว'+(meeting?' · '+(meeting==='hotel'?'ไปโรงแรมเอง':meeting):''):s.mode==='hotel'?'✓ ไปโรงแรมเอง':'✓ พบรถที่ '+s.mode):s.restricted?'จำกัดสิทธิ์':!s.applicable?(i===3?'ไม่มีงานจอง':'ไม่เกี่ยวข้อง'):s.finished?'✓ ครบแล้ว':s.total?s.complete+'/'+s.total+' · ค้าง':'ไม่มีรายการ';
       const header=`<button type="button" class="fs-head" data-fv="fs-service" data-id="${s.types[0]}" aria-expanded="${opened}"><span class="fs-icon">${flowIcon(i)}</span><strong>${s.title}${i===3?'<small class="fs-cert-alert" data-training-summary="'+esc(mid)+'" aria-live="polite">กำลังตรวจใบรับรอง…</small>':''}</strong>${summary?chip(summary,i===2&&!s.restricted?(expiryWarning(medical)||expiryWarning(certificate)?'wait':''):s.finished?'ready':s.total?'wait':''):''}<span class="fs-chevron"></span></button>`;
       if(!opened)return header;
       if(i===2&&!record.grant.medical)return header+'<p class="fs-box">ต้องมีสิทธิ์ Medical เพื่อดูรายละเอียด</p>';
@@ -3255,14 +3256,14 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     if(element.dataset.arrival){
       const m=movement(element.dataset.arrival);
       if(!m)return;
-      if(element.value==='home'){
-        const mode=element.checked?'home':'';
+      if(element.value==='home'||element.value==='none'){
+        const mode=element.checked?element.value:'';
         if(editable()&&m.id===timeline.person)queueTravel(m.id,'arrival',{flightMode:mode});
         return;
       }
       const panel=element.closest('.ft-arrival');
       const point=panel.querySelector('select[data-arrival]');
-      const agent=panel.querySelector('input[data-arrival]');
+      const agent=panel.querySelector('input[data-arrival][value="agent"]');
       const meeting=point.value;
       const booked=agent.checked;
       const details=panel.querySelector('[data-agent-flight]')?.value;

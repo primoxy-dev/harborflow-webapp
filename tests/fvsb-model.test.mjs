@@ -34,6 +34,9 @@ test('HI travel home skips only the selected passenger flight and can be undone'
   w.save('generate',{rotationId});
   const tasks=()=>w.state.tasks.filter(t=>t.movementId===id&&!t.withdrawn);
   const ticket=tasks().find(t=>t.key.endsWith('flight-step-ticket')).id;
+  w.save('movement',{...input,id,flightMode:'none'});
+  assert.equal(individualServices(w.state,{m:w.state.movements.find(m=>m.id===id)},()=>false)[0].mode,'none');
+  assert.ok(!tasks().some(t=>t.service==='Flight'||t.workflow==='Flight'));
   w.save('movement',{...input,id,flightMode:'home'});
   assert.equal(w.state.movements.find(m=>m.id===id).flightMode,'home');
   assert.ok(!tasks().some(t=>t.service==='Flight'||t.workflow==='Flight'||t.dependencies.includes(ticket)));
@@ -83,7 +86,7 @@ test('independent arrival is scoped to one HO, reversible and retains transport'
   const send=()=>tasks().find(t=>t.key.endsWith('Final Check-send'));
   assert.throws(()=>w.save('movement',{...input,id,flightMode:'unknown'}));
   assert.throws(()=>w.save('movement',{...w.state.movements.find(m=>m.id===other),flightMode:'DMK'}));
-  for(const flightMode of ['DMK','BKK','hotel','agent']){
+  for(const flightMode of ['DMK','BKK','hotel','agent','none']){
     w.save('movement',{...input,id,flightMode});
     const m=w.state.movements.find(m=>m.id===id);
     assert.equal(individualServices(w.state,{m},()=>false)[0].mode,flightMode);
