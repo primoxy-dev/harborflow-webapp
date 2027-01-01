@@ -20,6 +20,11 @@ const iso=time=>new Date(time).toISOString().slice(0,10);
 const plus=(date,n)=>iso(Date.parse(date)+n*dayMs);
 const shortDate=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
 const weekdayName=new Intl.DateTimeFormat('en-GB',{weekday:'short',timeZone:'UTC'});
+const importMonths='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+const importDate=value=>{
+  const parts=/^(\d{4})-(0[1-9]|1[0-2])-(\d{2})$/.exec(value);
+  return parts?parts[3]+'-'+importMonths[Number(parts[2])-1]+'-'+parts[1]:'—';
+};
 const showDate=value=>value?shortDate.format(new Date(value)):'—';
 const money=(value,currency)=>new Intl.NumberFormat('en-GB',{style:'currency',currency}).format(value/100);
 const currencyInput=value=>Number(value || 0).toFixed(2);
@@ -2669,9 +2674,9 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
           const move=moves.find(p=>p.personId===m.personId&&p.from===on(m)&&m.direction===after.policy.hoDirection);
           const i=rest.findIndex(x=>x.personId===m.personId&&x.direction===m.direction&&(!move||on(x)===move.to));
           const target=i>=0?on(rest.splice(i,1)[0]):move?.to;
-          rows.push([target?'ย้ายวัน':'ถอน',esc(person(m.personId)?.name),on(m),target||'—']);
+          rows.push([target?'ย้ายวัน':'ถอน',esc(person(m.personId)?.name),importDate(on(m)),importDate(target)]);
         }
-        for(const m of rest)rows.push(['เพิ่ม',esc(after.people.find(p=>p.id===m.personId)?.name),'—',on(m)]);
+        for(const m of rest)rows.push(['เพิ่ม',esc(after.people.find(p=>p.id===m.personId)?.name),'—',importDate(on(m))]);
         const locked=state().rotations.filter(r=>r.date>=payload.from&&r.date<=payload.to&&(r.partial||['Executed','Reconciliation','Closed'].includes(r.phase)));
         const duplicates=kind==='import'?duplicateHO(after,{...after.schedule,from:payload.from,to:payload.to},Date.now()):[];
         const warning=duplicates.length?'<p>พบ HO ซ้ำ '+duplicates.length+' รายการ · คงวันที่ตาม Excel หากต้องการย้ายวัน ให้ใช้ “ตรวจ HO ซ้ำ” หลังนำเข้า</p>':'';
@@ -2680,9 +2685,9 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
           const {plans}=await api('fvsb.trainingPlan');
           const affected=clashes(plans,planCrew(after,[]),today);
           if(affected.length)trainingWarning='<section role="alert"><h3>ตรวจตารางอบรม · '+affected.length+' รายการ</h3>'+
-            grid(['ลูกเรือ','หลักสูตร','วันอบรม','เหตุผล'],affected.map(x=>[esc(x.name),esc(x.course),esc(x.start)+' – '+esc(x.end),esc(x.reason)]),'')+'</section>';
+            grid(['ลูกเรือ','หลักสูตร','วันอบรม','เหตุผล'],affected.map(x=>[esc(x.name),esc(x.course),importDate(x.start)+' – '+importDate(x.end),esc(x.reason)]),'')+'</section>';
         }catch{trainingWarning='<p role="alert">ยังตรวจตารางอบรมไม่ได้ · โปรดตรวจใน Training Planner</p>'}
-        const preview='<div style="grid-column:1/-1">'+trainingWarning+warning+(locked.length?'<p>ข้ามรอบที่ล็อก · '+esc(locked.map(r=>r.date).join(', '))+'</p>':'')+'<p>'+esc(payload.mode+' · '+payload.from+' – '+payload.to)+' · คงเดิม '+diff.unchanged+'</p>'+
+        const preview='<div style="grid-column:1/-1">'+trainingWarning+warning+(locked.length?'<p>ข้ามรอบที่ล็อก · '+esc(locked.map(r=>importDate(r.date)).join(', '))+'</p>':'')+'<p>'+esc(payload.mode+' · '+importDate(payload.from)+' – '+importDate(payload.to))+' · คงเดิม '+diff.unchanged+'</p>'+
           grid(['รายการ','ชื่อ','เดิม','ใหม่'],rows,'ไม่มีการเปลี่ยนรอบ')+'<h3>ตรวจสอบการจองเดิม · '+diff.affected.length+'</h3>'+
           grid(['Service','Reference','Status'],diff.affected.map(b=>[esc(b.type),esc(b.number||b.reference),esc(b.status)]))+
           '</div>';
