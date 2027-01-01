@@ -2162,6 +2162,67 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     </form>`;
   }
   const mailMarkup=text=>composer?.template==='medical'?medicalHtml(text):formattedBody(text).split('<body>')[1].split('</body>')[0];
+  function smartMailLink({to='',cc='',subject=''}){
+    const list=value=>value.split(';').map(a=>encodeURIComponent(a).replace(/%40/g,'@')).join(',');
+    const query=[cc&&'cc='+list(cc),subject&&'subject='+encodeURIComponent(subject)].filter(Boolean);
+    const link='mailto:'+list(to)+(query.length?'?'+query.join('&'):'');
+    return link.length<=1800?link:'';
+  }
+  function smartPanel(fields,files){
+    const link=smartMailLink(fields);
+    const count=Object.keys(files).length;
+    return '<section style="padding:12px;border:1px solid #829ba866;border-radius:12px;display:grid;gap:8px">'+
+      '<b>Smart Share</b><span>ตั้ง Outlook เป็นแอปอีเมลเริ่มต้น แล้วกดเปิดร่างและวางเนื้อหาใน Outlook หนึ่งครั้ง</span>'+
+      (fields.bcc?'<strong>กรอก Bcc เองหลังวางเนื้อหา</strong>':'')+
+      (count?'<strong>แนบไฟล์เอง '+count+' รายการใน Outlook</strong>':'')+
+      (link?'<div class="fv-actions">'+button('Smart Share · เปิดแอปอีเมล','smart-share','',true)+
+        '<a class="fv-open-outlook" data-native-mail href="'+esc(link)+'" hidden>เปิดแอปอีเมลอีกครั้ง</a></div>':
+        '<strong>รายชื่อหรือหัวข้อยาวเกินไป กรุณาคัดลอกแต่ละช่อง หรือใช้ร่าง .eml</strong>')+
+      '<small data-smart-status role="status">ตรวจ To, Cc และหัวข้อในแอปก่อนส่ง</small></section>';
+  }
+  async function smartShare(target){
+    const link=dialog.querySelector('[data-native-mail]');
+    const status=dialog.querySelector('[data-smart-status]');
+    const body=dialog.querySelector('[data-web-body]');
+    if(!composer||!link||!status||!body||target.disabled)return;
+    target.disabled=true;
+    try{
+      const rich=!!(navigator.clipboard?.write&&window.ClipboardItem);
+      if(rich)await writeRichMail(body);
+      else await navigator.clipboard.writeText(body.innerText);
+      if(!dialog.open||!link.isConnected)return;
+      status.textContent=rich?'คัดลอกแล้ว • แตะวางในช่องข้อความ หากแอปไม่เปิด ให้กดลิงก์เปิดอีกครั้ง':'คัดลอกได้เฉพาะข้อความธรรมดา หากต้องการตาราง ให้ใช้ร่าง .eml';
+      link.hidden=false;
+      if(rich)link.click();
+    }catch{
+      if(!link.isConnected)return;
+      link.hidden=false;
+      const range=document.createRange();
+      range.selectNodeContents(body);
+      const selection=window.getSelection();
+      selection.removeAllRanges();selection.addRange(range);
+      status.textContent='กรุณาคัดลอกข้อความที่เลือกไว้ แล้วแตะเปิดแอปอีเมล';
+    }finally{target.disabled=false;}
+  }
+  function writeRichMail(body){
+    return navigator.clipboard.write([new ClipboardItem({
+      'text/html':new Blob([body.innerHTML],{type:'text/html'}),
+      'text/plain':new Blob([body.innerText],{type:'text/plain'})
+    })]);
+  }
+  async function shareMailFiles(){
+    if(!composer||!navigator.share)return;
+    const files=Object.values(mailFiles.get(draftKey(composer))||{});
+    const status=dialog.querySelector('[data-smart-status]');
+    const data={title:composer.draft.subject,text:dialog.querySelector('[data-web-body]').innerText};
+    if(files.length)data.files=files;
+    try{
+      if(navigator.canShare&&!navigator.canShare(data))throw Error();
+      await navigator.share(data);
+    }catch(error){
+      if(error.name!=='AbortError')status.textContent='อุปกรณ์แชร์ชุดนี้ไม่ได้ ลองใช้ Smart Share หรือดาวน์โหลด .eml';
+    }
+  }
   function showReview(d){
     let web;
     try {web=outlookWebDraft(composer.template,d);}
@@ -2171,20 +2232,22 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const row=(key,label,text)=>'<div class="fv-bar"><span><b>'+label+'</b>　'+esc(text)+'</span>'+
       (text?button(key==='cc'?'คัดลอก Cc':'คัดลอก','copy-web-mail',key):'')+'</div>';
     const hints=[
-      web.manualHeaders?'รายชื่อยาวเกินลิงก์ กรุณาคัดลอกผู้รับและหัวข้อไปวางเอง':'',
+      web.manualHeaders?'Outlook Web · รายชื่อยาวเกินลิงก์ กรุณาคัดลอกผู้รับและหัวข้อไปวางเอง':'',
       web.fields.bcc?'กรุณาคัดลอก Bcc ไปวางใน Outlook เอง':'',
-      web.paste?'กดคัดลอกเนื้อหา แล้ววางใน Outlook เพื่อคงรูปแบบและตาราง':'',
+      web.paste?'Outlook Web · กดคัดลอกเนื้อหา แล้ววางใน Outlook เพื่อคงรูปแบบและตาราง':'',
       missing.length?'ยังขาดไฟล์ '+missing.map(k=>medicalFiles[k]|| (k==='ticket'?'E-ticket':'Manifest')).join(', '):'',
       Object.keys(files).length?'แนบไฟล์ใน Outlook อีกครั้งก่อนส่ง • '+Object.values(files).map(f=>f.name).join(' · '):''
     ].filter(Boolean);
     mailDialog('ตรวจสอบอีเมล',row('to','To',d.to)+row('cc','Cc',web.fields.cc?.replaceAll(';','; ')||'')+
       (d.bcc?row('bcc','Bcc',d.bcc):'')+row('subject','Subject',d.subject)+
+      smartPanel(web.fields,files)+
       '<div class="fv-review" data-web-body>'+mailMarkup(d.body)+'</div>'+
       hints.map(h=>'<strong>'+esc(h)+'</strong>').join('')+
       '<small>ตรวจบัญชีผู้ส่งและผู้รับใน Outlook แล้วกดส่งที่นั่น การเปิดร่างจะไม่เปลี่ยนสถานะงาน</small>'+
       '<div class="fv-actions">'+button('คัดลอกเนื้อหา','copy-web-mail','body')+
       '<a class="fv-open-outlook" href="'+esc(web.url)+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">เปิด Outlook บนเว็บ ↗</a></div>'+
       '<details><summary>ตัวเลือกเพิ่มเติม</summary><p>ลิงก์อาจมีผู้รับ หัวข้อ และข้อความสั้นในประวัติเบราว์เซอร์</p>'+
+      (navigator.share?'<p>เมนูแชร์ของอุปกรณ์ส่งข้อความธรรมดาและไฟล์ที่เลือก โดยไม่กรอกผู้รับและไม่รักษาตาราง</p>'+button('แชร์ข้อความและไฟล์…','native-mail-share'):'')+
       '<a target="_blank" rel="noopener noreferrer" href="https://outlook.office.com/mail/deeplink/compose">เปิดร่างเปล่า</a> '+button('ดาวน์โหลดร่าง .eml','download-draft')+'</details>');
   }
   async function copyWebMail(target){
@@ -2195,10 +2258,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     const value=key==='body'?body.innerText:key==='cc'?target.previousElementSibling.lastChild.textContent.trim():composer.draft[key];
     try{
       if(key==='body'&&navigator.clipboard?.write&&window.ClipboardItem){
-        await navigator.clipboard.write([new ClipboardItem({
-          'text/html':new Blob([body.innerHTML],{type:'text/html'}),
-          'text/plain':new Blob([value],{type:'text/plain'})
-        })]);
+        await writeRichMail(body);
       }else await navigator.clipboard.writeText(value);
       notice.textContent='';
       target.textContent='คัดลอกแล้ว ✓';
@@ -2938,6 +2998,8 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         if(isCrewManifest(composer.template)&&!d.to){say(composer.lookup||'ตรวจสอบผู้รับ',true);break;}
         showReview(d);break;
       }
+      case 'smart-share':void smartShare(target);break;
+      case 'native-mail-share':void shareMailFiles();break;
       case 'copy-web-mail':void copyWebMail(target);break;
       case 'download-draft': {
         if (!composer || !editable()) break;
