@@ -2162,21 +2162,25 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     </form>`;
   }
   const mailMarkup=text=>composer?.template==='medical'?medicalHtml(text):formattedBody(text).split('<body>')[1].split('</body>')[0];
-  function smartMailLink({to='',cc='',subject=''}){
+  function smartMailLink({to='',cc='',subject=''},outlook=false){
     const list=value=>value.split(';').map(a=>encodeURIComponent(a).replace(/%40/g,'@')).join(',');
     const query=[cc&&'cc='+list(cc),subject&&'subject='+encodeURIComponent(subject)].filter(Boolean);
-    const link='mailto:'+list(to)+(query.length?'?'+query.join('&'):'');
+    if(outlook&&to)query.unshift('to='+list(to));
+    const link=(outlook?'ms-outlook://compose':'mailto:'+list(to))+(query.length?'?'+query.join('&'):'');
     return link.length<=1800?link:'';
   }
   function smartPanel(fields,files){
-    const link=smartMailLink(fields);
+    // iPadOS Safari can present a desktop Mac user agent.
+    const outlook=/iPad|iPhone|iPod/i.test(navigator.userAgent)||(/Macintosh|MacIntel/.test(navigator.userAgent+' '+navigator.platform)&&navigator.maxTouchPoints>1);
+    const link=smartMailLink(fields,outlook);
+    const app=outlook?'Outlook':'แอปอีเมล';
     const count=Object.keys(files).length;
     return '<section style="padding:12px;border:1px solid #829ba866;border-radius:12px;display:grid;gap:8px">'+
-      '<b>Smart Share</b><span>ตั้ง Outlook เป็นแอปอีเมลเริ่มต้น แล้วกดเปิดร่างและวางเนื้อหาใน Outlook หนึ่งครั้ง</span>'+
+      '<b>Smart Share</b><span>'+(outlook?'แตะเปิด Outlook แล้ววางเนื้อหาในร่างหนึ่งครั้ง หากแอปไม่เปิด ให้เลือกเปิด Outlook บนเว็บด้านล่าง':'ตั้ง Outlook เป็นแอปอีเมลเริ่มต้น แล้วกดเปิดร่างและวางเนื้อหาใน Outlook หนึ่งครั้ง')+'</span>'+
       (fields.bcc?'<strong>กรอก Bcc เองหลังวางเนื้อหา</strong>':'')+
       (count?'<strong>แนบไฟล์เอง '+count+' รายการใน Outlook</strong>':'')+
-      (link?'<div class="fv-actions">'+button('Smart Share · เปิดแอปอีเมล','smart-share','',true)+
-        '<a class="fv-open-outlook" data-native-mail href="'+esc(link)+'" hidden>เปิดแอปอีเมลอีกครั้ง</a></div>':
+      (link?'<div class="fv-actions">'+button('Smart Share · เปิด '+app,'smart-share','',true)+
+        '<a class="fv-open-outlook" data-native-mail href="'+esc(link)+'" hidden>เปิด '+app+' อีกครั้ง</a></div>':
         '<strong>รายชื่อหรือหัวข้อยาวเกินไป กรุณาคัดลอกแต่ละช่อง หรือใช้ร่าง .eml</strong>')+
       '<small data-smart-status role="status">ตรวจ To, Cc และหัวข้อในแอปก่อนส่ง</small></section>';
   }
@@ -2201,7 +2205,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       range.selectNodeContents(body);
       const selection=window.getSelection();
       selection.removeAllRanges();selection.addRange(range);
-      status.textContent='กรุณาคัดลอกข้อความที่เลือกไว้ แล้วแตะเปิดแอปอีเมล';
+      status.textContent='กรุณาคัดลอกข้อความที่เลือกไว้ แล้วแตะลิงก์เปิดร่างอีกครั้ง';
     }finally{target.disabled=false;}
   }
   function writeRichMail(body){
