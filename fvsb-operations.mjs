@@ -2162,33 +2162,43 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     </form>`;
   }
   const mailMarkup=text=>composer?.template==='medical'?medicalHtml(text):formattedBody(text).split('<body>')[1].split('</body>')[0];
-  function smartMailLink({to='',cc='',subject=''},outlook=false){
+  function smartMailLink({to='',cc='',subject=''},outlook=false,body=''){
     const list=value=>value.split(';').map(a=>encodeURIComponent(a).replace(/%40/g,'@')).join(',');
     const query=[cc&&'cc='+list(cc),subject&&'subject='+encodeURIComponent(subject)].filter(Boolean);
+    if(body)query.push('body='+encodeURIComponent(body.replace(/\r\n?|\n/g,'\r\n')));
     if(outlook&&to)query.unshift('to='+list(to));
     const link=(outlook?'ms-outlook://compose':'mailto:'+list(to))+(query.length?'?'+query.join('&'):'');
     return link.length<=1800?link:'';
   }
-  function smartPanel(fields,files){
+  function smartPanel(fields,files,template,body){
     // iPadOS Safari can present a desktop Mac user agent.
     const outlook=/iPad|iPhone|iPod/i.test(navigator.userAgent)||(/Macintosh|MacIntel/.test(navigator.userAgent+' '+navigator.platform)&&navigator.maxTouchPoints>1);
-    const link=smartMailLink(fields,outlook);
+    // Check the encoded app link independently of Outlook Web's nested URL.
+    const formatted=template==='medical'||isHotel(template)||isCrewManifest(template)||/\t|\*\*|__|~~/.test(body);
+    const autoLink=body&&!formatted?smartMailLink(fields,outlook,body):'';
+    const link=autoLink||smartMailLink(fields,outlook);
     const app=outlook?'Outlook':'แอปอีเมล';
     const count=Object.keys(files).length;
     return '<section style="padding:12px;border:1px solid #829ba866;border-radius:12px;display:grid;gap:8px">'+
-      '<b>Smart Share</b><span>'+(outlook?'แตะเปิด Outlook แล้ววางเนื้อหาในร่างหนึ่งครั้ง หากแอปไม่เปิด ให้เลือกเปิด Outlook บนเว็บด้านล่าง':'ตั้ง Outlook เป็นแอปอีเมลเริ่มต้น แล้วกดเปิดร่างและวางเนื้อหาใน Outlook หนึ่งครั้ง')+'</span>'+
-      (fields.bcc?'<strong>กรอก Bcc เองหลังวางเนื้อหา</strong>':'')+
+      '<b>Smart Share</b><span>'+(autoLink?'กรอกเนื้อหาอัตโนมัติ • ตรวจข้อความในร่างก่อนส่ง ไม่ต้องวางซ้ำ':outlook?'แตะเปิด Outlook แล้ววางเนื้อหาในร่างหนึ่งครั้ง หากแอปไม่เปิด ให้เลือกเปิด Outlook บนเว็บด้านล่าง':'ตั้ง Outlook เป็นแอปอีเมลเริ่มต้น แล้วกดเปิดร่างและวางเนื้อหาใน Outlook หนึ่งครั้ง')+'</span>'+
+      (fields.bcc?'<strong>กรอก Bcc เองในแอปก่อนส่ง</strong>':'')+
       (count?'<strong>แนบไฟล์เอง '+count+' รายการใน Outlook</strong>':'')+
       (link?'<div class="fv-actions">'+button('Smart Share · เปิด '+app,'smart-share','',true)+
-        '<a class="fv-open-outlook" data-native-mail href="'+esc(link)+'" hidden>เปิด '+app+' อีกครั้ง</a></div>':
+        '<a class="fv-open-outlook" data-native-mail '+(autoLink?'data-auto-body ':'')+'href="'+esc(link)+'" hidden>เปิด '+app+' อีกครั้ง</a></div>':
         '<strong>รายชื่อหรือหัวข้อยาวเกินไป กรุณาคัดลอกแต่ละช่อง หรือใช้ร่าง .eml</strong>')+
-      '<small data-smart-status role="status">ตรวจ To, Cc และหัวข้อในแอปก่อนส่ง</small></section>';
+      '<small data-smart-status role="status">ตรวจ To, Cc และหัวข้อก่อนส่ง'+(autoLink?' • ลิงก์เปิดร่างมีข้อความอีเมลด้วย':'')+'</small></section>';
   }
   async function smartShare(target){
     const link=dialog.querySelector('[data-native-mail]');
     const status=dialog.querySelector('[data-smart-status]');
     const body=dialog.querySelector('[data-web-body]');
     if(!composer||!link||!status||!body||target.disabled)return;
+    if(link.hasAttribute('data-auto-body')){
+      link.hidden=false;
+      status.textContent='หากเนื้อหาไม่ขึ้น ให้กดคัดลอกเนื้อหาด้านล่างแล้ววางในร่าง';
+      link.click();
+      return;
+    }
     target.disabled=true;
     try{
       const rich=!!(navigator.clipboard?.write&&window.ClipboardItem);
@@ -2244,7 +2254,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     ].filter(Boolean);
     mailDialog('ตรวจสอบอีเมล',row('to','To',d.to)+row('cc','Cc',web.fields.cc?.replaceAll(';','; ')||'')+
       (d.bcc?row('bcc','Bcc',d.bcc):'')+row('subject','Subject',d.subject)+
-      smartPanel(web.fields,files)+
+      smartPanel(web.fields,files,composer.template,d.body)+
       '<div class="fv-review" data-web-body>'+mailMarkup(d.body)+'</div>'+
       hints.map(h=>'<strong>'+esc(h)+'</strong>').join('')+
       '<small>ตรวจบัญชีผู้ส่งและผู้รับใน Outlook แล้วกดส่งที่นั่น การเปิดร่างจะไม่เปลี่ยนสถานะงาน</small>'+
