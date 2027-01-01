@@ -103,3 +103,28 @@ test('shared FVSB Cc preserves service contacts and avoids duplicate addresses a
   assert.equal(withDefaultCc(shared,merged),merged);
   assert.equal(withDefaultCc('',merged),merged);
 });
+
+test('Medical composes a single HI appointment with Thai dates and three PDF slots',async()=>{
+  const {medicalHtml,medicalFiles,outlookWebDraft}=await import('../lib/fvsb-mail.mjs');
+  const profile={to:'a@example.org;b@example.org;c@example.org;d@example.org;e@example.org',cc:'f@example.org;g@example.org;h@example.org',ar:'TEST-AR',company:'Test',invoice:['Test address']};
+  const create=(kor5,program)=>composeRotationEmail({template:'medical',mailSettings:{mailTemplates:[{template:'medical',body:JSON.stringify(profile)}]},person:{name:'Mr. Test Crew'},
+    flight:{date:'2027-01-12',time:'13:00',details:{kor5,program}}});
+  const d=create('yes','Medco 2 ≥ 40 years');
+  assert.equal(d.subject,'FPSO Ventures Sdn Bhd // นัดตรวจสุขภาพประจำปี_Mr. Test Crew วันที่ 12 มกราคม 2570 // RESEND - might be duplicated');
+  assert.match(d.body,/Tue 12 Jan’70 @ 1300 hrs\./);
+  assert.match(d.body,/คร 5/);
+  assert.doesNotMatch(create('no','Medco 1 < 40 years').body,/คร 5/);
+  const web=outlookWebDraft('medical',d);
+  assert.equal(web.fields.to.split(';').length,5);
+  assert.equal(web.fields.cc.split(';').length,3);
+  assert.ok(web.paste);
+  assert.doesNotMatch(medicalHtml('<img onerror=x>'),/<img/);
+  const files=Object.fromEntries(Object.keys(medicalFiles).map(key=>[key,new File(['%PDF-1.4'],key+'.pdf')]));
+  const eml=await exportRotationEmail('medical',d,files);
+  assert.equal(eml.match(/Content-Disposition: attachment/g).length,3);
+  const html=Buffer.from(eml.split('text/html;')[1].split('\r\n\r\n')[1].split('\r\n--')[0],'base64').toString();
+  assert.match(html,/<table /);
+  assert.match(html,/MEDCO 2 &gt; 40 years/);
+  assert.match(html,/TEST-AR/);
+  assert.match(html,/<strong>Name : Mr. Test Crew<\/strong>/);
+});
