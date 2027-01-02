@@ -14,6 +14,42 @@ const span=t=>fmt(t.start)+(t.start!==t.end?' – '+fmt(t.end):'');
 const ls=s=>key(s.provider)==='engineering ls';
 const minimum=s=>s.special&&ls(s)?key(s.course)===key(catalog[8][0])?3:5:s.minimum;
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Bangkok'}).format(new Date());
+const stages=['วางแผน','ยืนยันแล้ว','ดำเนินการแล้ว'];
+const stage=t=>t.completed?2:t.confirmed?1:0;
+const statusIcon=i=>'<svg class="tp-state" data-stage="'+i+'" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'+[
+ '<circle cx="8" cy="8" r="6.5"/><path d="M8 4v4l3 2"/>',
+ '<path d="M2 8l4 4L14 4"/>',
+ '<path d="M1 8l3 3 6-7M6 9l3 3 6-7"/>'
+][i]+'</svg>';
+function institute(name){
+ const n=name.trim();
+ if(/^MOG(?:IT|\b)/i.test(n))return ['MOGIT','teal'];
+ if(/^LS\b/i.test(n))return ['LS Engineering','blue'];
+ if(/^Relyon\b/i.test(n))return ['Relyon Thailand','purple'];
+ return [n,'other'];
+}
+export function calendarView(sessions){
+ const labels=new Map();
+ for(const t of sessions){
+  const [label,color]=institute(t.provider);
+  if(!labels.has(label))labels.set(label,color==='other'?'hsl('+([...label.toLowerCase()].reduce((h,c)=>(h*31+c.codePointAt(0))%360,0))+' 68% 36%)':({teal:'#00796c',blue:'#275fc5',purple:'#8243b4'})[color]);
+ }
+ const tone=t=>'style="--school:'+labels.get(institute(t.provider)[0])+'"';
+ const legend='<div class="legend tp-schools">'+[...labels].map(([label,color])=>'<span><i class="dot" style="background:'+color+'"></i>'+esc(label)+'</span>').join('')+'</div><div class="legend tp-stages">'+stages.map((label,i)=>'<span>'+statusIcon(i)+label+'</span>').join('')+'<span>★ รอบพิเศษ</span><span>วันเริ่มอบรม · '+sessions.length+' รอบ</span></div>';
+ function day(d,selected){
+  const rounds=sessions.filter(t=>t.start===d);
+  const text=rounds.map(t=>[t.provider,t.course,stages[stage(t)],t.special?'รอบพิเศษ':''].filter(Boolean).join(' ')).join(', ');
+  const same=rounds.length&&rounds.every(t=>institute(t.provider)[0]===institute(rounds[0].provider)[0]);
+  const icons=rounds.map(t=>{
+   const [label,kind]=institute(t.provider);
+   const short=kind==='blue'?'LS':kind==='purple'?'Relyon':label;
+   return '<i '+tone(t)+'>'+statusIcon(stage(t))+'<span>'+esc(short)+'</span></i>';
+  }).join('');
+  const body=Number(d.slice(-2))+(rounds.length?'<em>'+(rounds.some(t=>t.special)?'★ ':'')+rounds.length+' รอบ</em><span class="tp-marks">'+icons+'</span>':'');
+  return btn('day'+d,body,'tp-day '+(rounds.length?'has':''),'aria-pressed="'+selected+'" aria-label="'+esc(fmt(d)+' '+rounds.length+' รอบ '+text)+'" '+(same?tone(rounds[0]):''));
+ }
+ return {legend,day,tone};
+}
 async function request(body){
  const r=await fetch('/api/operations'+(body?'':'?action=fvsb.trainingPlan'),body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
  const data=await r.json();
@@ -157,15 +193,20 @@ export async function openPlanner(host){
    (completed.map(item).join('')||'<span>ยังไม่มีรอบที่บันทึกว่าดำเนินการแล้ว</span>')+
    (pending.length?'<b>ผ่านวันอบรมแล้ว · รอยืนยันผล</b>'+pending.map(item).join(''):'')+'</div></details>';
  }
+ let drawnSession;
  function draw(){
+  const retainedCost=s&&drawnSession===s&&dirty?root.querySelector('.tp-cost'):null;
+  drawnSession=s;
   const month=date.slice(0,7),first=month+'-01',sessions=sorted().filter(t=>t.start.startsWith(month)),dayList=sessions.filter(t=>t.start===date);
   const filter=(k,label,v)=>select(k,[['',label],...[...new Set(data.plans.map(t=>t[k]))].map(x=>[x,x])],v,label);
   let cal=['จ','อ','พ','พฤ','ศ','ส','อา'].map(x=>'<span>'+x+'</span>').join('')+'<div></div>'.repeat((new Date(first).getUTCDay()+6)%7);
-  for(let d=first;d.startsWith(month);d=addDays(d,1)){
-   const rounds=sessions.filter(t=>t.start===d),star=rounds.some(t=>t.special);
-   cal+=btn('day'+d,Number(d.slice(-2))+(rounds.length?'<em>'+(star?'★ ':'')+rounds.length+' รอบ</em>':''),'tp-day '+(star?'special':rounds.length?'has':''),'aria-pressed="'+(d===date)+'" aria-label="'+fmt(d)+' '+rounds.length+' รอบ"');
+  const calendar=calendarView(sessions);
+  for(let d=first;d.startsWith(month);d=addDays(d,1))cal+=calendar.day(d,d===date);
+  root.innerHTML='<div class="tp-top"><div><h2>Training Planner</h2><small>Planner '+esc(data.source||'ไม่มีข้อมูล')+' · '+data.crew.length+' คน · Training Record '+data.crew.filter(p=>p.cells).length+'/'+data.crew.length+' คน</small></div><div class="tp-tools">'+(data.drive?'<a target="_blank" rel="noopener" href="https://drive.google.com/drive/folders/'+esc(data.drive)+'">Certificates ↗</a>':'')+(data.editable?btn('upload','นำเข้าตาราง'):'')+btn('refresh','โหลดใหม่')+(data.editable?btn('standard','＋ รอบปกติ')+btn('new','＋ Special Training','go'):'')+'</div></div>'+alerts()+history()+'<div class="tp-layout"><div class="tp-main"><div class="tp-row"><h3>ปฏิทินหลักสูตร</h3><div class="tp-tools">'+btn('prev','‹','','aria-label="เดือนก่อน"')+input('month',month,'month','class="tp-month" min="2000-01" max="2099-12" aria-label="เดือน"')+btn('next','›','','aria-label="เดือนถัดไป"')+'</div></div><div class="tp-tools">'+filter('provider','ทุกสถาบัน',provider)+filter('course','ทุกหลักสูตร',course)+'</div>'+calendar.legend+'<div class="tp-cal">'+cal+'</div><div class="tp-row"><b>'+fmt(date)+' '+date.slice(0,4)+'</b><small>'+dayList.length+' รอบ</small></div>'+dayList.map(t=>btn('pick'+t.id,'<span>'+statusIcon(stage(t))+(t.special?'★ ':'')+esc(t.course)+'<small>'+esc(t.provider)+' · '+span(t)+' · '+(t.completed?'✓ ดำเนินการแล้ว':t.confirmed?'ยืนยันแล้ว':'วางแผน')+'</small></span><span>'+t.members.length+' คน</span>','session',calendar.tone(t)+' aria-pressed="'+(s?.id===t.id)+'"')).join('')+'</div><div class="tp-side">'+panel()+'</div></div><div class="tp-note">ตรวจวันว่างจาก Monthly crew planner · สถานะใบรับรองเทียบวันเริ่มอบรม · วันหมดอายุจะอัปเดตเมื่อยืนยันใบรับรองรายคน</div>';
+  if(retainedCost){
+   retainedCost.querySelectorAll('input,select').forEach(el=>el.disabled=busy);
+   root.querySelector('.tp-cost')?.replaceWith(retainedCost);
   }
-  root.innerHTML='<div class="tp-top"><div><h2>Training Planner</h2><small>Planner '+esc(data.source||'ไม่มีข้อมูล')+' · '+data.crew.length+' คน · Training Record '+data.crew.filter(p=>p.cells).length+'/'+data.crew.length+' คน</small></div><div class="tp-tools">'+(data.drive?'<a target="_blank" rel="noopener" href="https://drive.google.com/drive/folders/'+esc(data.drive)+'">Certificates ↗</a>':'')+(data.editable?btn('upload','นำเข้าตาราง'):'')+btn('refresh','โหลดใหม่')+(data.editable?btn('standard','＋ รอบปกติ')+btn('new','＋ Special Training','go'):'')+'</div></div>'+alerts()+history()+'<div class="tp-layout"><div class="tp-main"><div class="tp-row"><h3>ปฏิทินหลักสูตร</h3><div class="tp-tools">'+btn('prev','‹','','aria-label="เดือนก่อน"')+input('month',month,'month','class="tp-month" min="2000-01" max="2099-12" aria-label="เดือน"')+btn('next','›','','aria-label="เดือนถัดไป"')+'</div></div><div class="tp-tools">'+filter('provider','ทุกสถาบัน',provider)+filter('course','ทุกหลักสูตร',course)+'</div><div class="legend"><span><i class="dot"></i>รอบปกติ</span><span><i class="dot g"></i>★ รอบพิเศษ</span><span>วันเริ่มอบรม · '+sessions.length+' รอบ</span></div><div class="tp-cal">'+cal+'</div><div class="tp-row"><b>'+fmt(date)+' '+date.slice(0,4)+'</b><small>'+dayList.length+' รอบ</small></div>'+dayList.map(t=>btn('pick'+t.id,'<span>'+(t.special?'★ ':'')+esc(t.course)+'<small>'+esc(t.provider)+' · '+span(t)+' · '+(t.completed?'✓ ดำเนินการแล้ว':t.confirmed?'ยืนยันแล้ว':'วางแผน')+'</small></span><span>'+t.members.length+' คน</span>','session','aria-pressed="'+(s?.id===t.id)+'"')).join('')+'</div><div class="tp-side">'+panel()+'</div></div><div class="tp-note">ตรวจวันว่างจาก Monthly crew planner · สถานะใบรับรองเทียบวันเริ่มอบรม · วันหมดอายุจะอัปเดตเมื่อยืนยันใบรับรองรายคน</div>';
   const main=root.querySelector('.tp-main');
   main.onchange=e=>{
    const {value,dataset}=e.target;if(!value&&dataset.field==='month'||!e.target.validity.valid||!leave())return draw();
@@ -182,8 +223,15 @@ export async function openPlanner(host){
    const box=el.closest('.tp-cost');
    const items=[...box.querySelectorAll('[data-money]')].map(x=>x.validity.valid?Math.round(Number(x.value)*100):-1);
    const currency=box.querySelector('select').value,ref=box.querySelector('[data-field=ref]').value;
-   s.cost={items,currency,ref};dirty=true;
-   box.querySelector('summary').textContent=items.some(x=>x<0)?'ตรวจยอดเงิน':'ค่าใช้จ่ายทั้งรอบ · '+money(costs(s.cost).total,currency);
+   dirty=true;note='';
+   const status=root.querySelector('.tp-side [role=status]');
+   if(status)status.hidden=true;
+   if(items.some(x=>x<0)){
+    box.querySelector('summary').textContent='ตรวจยอดเงิน · กรอกจำนวนตั้งแต่ 0 และทศนิยมไม่เกิน 2 ตำแหน่ง';
+    return;
+   }
+   s.cost={items,currency,ref};
+   box.querySelector('summary').textContent='ค่าใช้จ่ายทั้งรอบ · '+money(costs(s.cost).total,currency);
    return;
   }
   if(e.target.hasAttribute('data-find'))root.querySelectorAll('.person').forEach(el=>el.style.display=el.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase())?'':'none');
@@ -248,6 +296,8 @@ export async function openPlanner(host){
    }catch(err){alert(err.message)}return;
   }
   if(k==='save'){
+   const invalid=root.querySelector('.tp-cost input:invalid');
+   if(invalid){invalid.closest('details').open=true;invalid.reportValidity();return}
    busy=true;note='';draw();
    try{
     const {scope,revision,plannerRevision}=data;

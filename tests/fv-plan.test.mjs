@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {regular,prepare,planCrew,conflict,catalog,trainingHistory,recordResult,outcome,relatedTraining,clashes} from '../lib/fv-plan.mjs';
-import {openPlanner} from '../fv-planner.mjs';
+import {openPlanner,calendarView} from '../fv-planner.mjs';
 const row={personId:'a',name:'Test One',position:'Tester',entries:{'2027-01-28':'HI','2027-02-03':'HO','2027-02-04':2}};
 const state={schedule:{months:['2027-02'],people:[row],archivedMonths:{'2027-01':{people:[row]}}},people:[],rotations:[],movements:[]};
 const rec={name:'One Test',cells:{rig:'2027-02-01'}};
@@ -129,4 +129,30 @@ test('no record updates for failed or absent crew and result fields cannot be fo
  const fake={...input,results:{a:{docId:'bad'}}};
  assert.equal(prepare(fake,[input],crew,'new',s.end).results,undefined);
  assert.deepEqual(prepare(fake,[failed],crew,'new',s.end).results,failed.results);
+});
+
+test('calendar ties status and institute to each session, even on mixed dates',()=>{
+ const d='2027-01-13';
+ const rounds=['MOG Industry Training · Songkhla','MOG Industry Training · Laem Chabang','LS Engineering','Relyon Thailand'].map((provider,i)=>({provider,start:d,course:'<Test>',confirmed:i===1||i===2,completed:i===2,special:i===3}));
+ const cal=calendarView(rounds),day=cal.day(d,true);
+ assert.match(day,/>MOGIT<.*>MOGIT<.*>LS<.*>Relyon</);
+ assert.equal(cal.tone(rounds[0]),cal.tone(rounds[1]));
+ assert.equal(new Set(rounds.map(cal.tone)).size,3);
+ assert.equal((day.match(/<svg/g)||[]).length,4);
+ assert.match(day,/วางแผน.*ยืนยันแล้ว.*ดำเนินการแล้ว.*รอบพิเศษ/);
+ assert.doesNotMatch(day,/<Test>/);
+ assert.doesNotMatch(cal.day('2027-01-14',false),/<svg/);
+ assert.equal(calendarView(rounds.slice(2)).tone(rounds[2]),cal.tone(rounds[2]));
+});
+test('invalid costs do not start saving or lock the editor',async t=>{
+ let reported=false,reads=0;
+ const invalid={closest:()=>({}),reportValidity(){reported=true}};
+ const root={querySelector:q=>q==='.tp-cost input:invalid'?invalid:{}};
+ global.document={getElementById:()=>true,createElement:()=>root};
+ t.after(()=>delete global.document);
+ t.mock.method(global,'fetch',async()=>{reads++;return Response.json({editable:true,plans:regular([[5,'2098-01-30',2]]),crew})});
+ await openPlanner({replaceChildren(){}});
+ await root.onclick({target:{closest:()=>({dataset:{do:'save'}})}});
+ assert.equal(reported,true);
+ assert.equal(reads,1);
 });
