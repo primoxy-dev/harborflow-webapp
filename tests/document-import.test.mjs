@@ -4,10 +4,12 @@ import test from 'node:test';
 import vm from 'node:vm';
 
 const source=await readFile(new URL('../document-import.js',import.meta.url),'utf8');
-const context={window:{},structuredClone,Date,console};
-vm.createContext(context);
-vm.runInContext(source,context);
-const reader=context.window.HarborFlowDocumentImport;
+function createReader(){
+  const context={window:{},structuredClone,Date,console};
+  vm.runInNewContext(source,context);
+  return context.window.HarborFlowDocumentImport;
+}
+const reader=createReader();
 
 test('mixed upload type detection uses document markers and leaves uncertain files for review',()=>{
   assert.equal(reader.detectDocumentType('PASSPORT / Surname / Given names / Date of birth'),'passport');
@@ -277,7 +279,9 @@ test('an unclear short printed name field is corrected from its matching MRZ fie
   assert.match(result.extractionWarnings.join(' '),/MRZ field was used to correct it/);
 });
 
-test('fills blank passport fields, warns on expiry, and never overwrites a conflict',()=>{
+test('fills blank passport fields, warns on expiry, and never overwrites a conflict',t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.UTC(2026,11,10)});
+  const reader=createReader();
   const result=reader.extractFromText('passport','Passport No: X1234567\nDate of Expiry: 01 JAN 2027',93);
   result.fileName='passport.jpg';
   const applied=reader.applyToPerson({passport:'KEEP-ME'},result);
@@ -286,6 +290,10 @@ test('fills blank passport fields, warns on expiry, and never overwrites a confl
   assert.match(applied.warnings.join('\n'),/ต่างจากไฟล์/);
   assert.match(applied.warnings.join('\n'),/ไม่เกิน 6 เดือน/);
   assert.equal(applied.person.documentChecks.passport.status,'warning');
+  t.mock.timers.setTime(Date.UTC(2027,0,2));
+  const expired=reader.applyToPerson({},result);
+  assert.match(expired.warnings.join('\n'),/Passport หมดอายุแล้ว/);
+  assert.doesNotMatch(expired.warnings.join('\n'),/ไม่เกิน 6 เดือน/);
 });
 
 test('reads a seaman book number and adds the missing expiry field',()=>{

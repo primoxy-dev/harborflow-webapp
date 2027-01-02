@@ -107,13 +107,14 @@ const schedule=(revision,people)=>({revision,source:'Development fixture.xlsx',m
 function workspace() {
   let state=emptyFvsb(), sequence=0;
   const context={actor:'fixture-owner',now:'2026-12-10T03:00:00.000Z',id:()=>String(++sequence)};
+  const simulate=(action,input,now=context.now)=>applyFvsb(state,{action,input},{...context,now});
   const save=(action,input)=>{
-    const change=applyFvsb(state,{action,input},context);
+    const change=simulate(action,input);
     state=change.state;
     return change.result.id;
   };
   return {
-    save,get state(){return state;},
+    save,simulate,get state(){return state;},
     person:(name,classification='Crew',nationality='Thai')=>save('person',{name,classification,nationality,company:'FVSB'}),
     round:()=>save('rotation',{date:travel}),
     task:(id,status,dependencies=[])=>save('task',{id,status,priority:'Normal',dependencies}),
@@ -394,7 +395,9 @@ test('saving an imported ticket links the booking and personal file to the same 
  assert.equal(w.state.financial[0].cue.flightDetails,'FD3523');
  assert.equal(file.file,true);
  assert.equal(file.personId,personId);
- const removed=applyFvsb(w.state,{action:'remove-invoice',input:{id:file.invoiceId}},{now:new Date().toISOString()}).state;
+ // Exercise the next year's automatic renewal without mutating the ticket fixture.
+ const removed=w.simulate('remove-invoice',{id:file.invoiceId},'2027-01-02T03:00:00.000Z').state;
+ assert.equal(removed.recurring.filter(r=>r.service==='TrueVisions'&&r.year===2028&&r.id).length,1);
  assert.equal(removed.financial.length,0);
  assert.deepEqual(removed.bookings,w.state.bookings);
  assert.equal(removed.documents[0].id,id);
