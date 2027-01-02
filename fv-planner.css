@@ -84,3 +84,30 @@
 #fvplanner .tp-drop{padding:16px;border:1px dashed var(--sea);border-radius:10px;background:var(--foam);color:var(--sea);cursor:pointer}
 #fvplanner .tp .tp-cost .tp-past{max-height:none}
 #fvplanner .tp .tp-top a{color:var(--sea)}
+
+#fvplanner .tp .tp-schools:empty{display:none}
+#fvplanner .tp .tp-stages{gap:6px 13px}
+#fvplanner .tp .tp-stages span{display:inline-flex;align-items:center;gap:4px}
+#fvplanner .tp .tp-state{width:16px;height:16px;padding:2px;border-radius:50%;flex:none;vertical-align:-3px;box-shadow:0 0 0 1px #ffffffc0}
+#fvplanner .tp .tp-state[data-stage="0"]{background:#ffe19a;color:#773900}
+#fvplanner .tp .tp-state[data-stage="1"]{background:#baf6d5;color:#005633}
+#fvplanner .tp .tp-state[data-stage="2"]{background:#d5e8ff;color:#123e94}
+#fvplanner .tp .tp-day.has{min-height:66px;color:var(--ink);background:color-mix(in srgb,var(--school,var(--sub)) 10%,var(--panel))}
+#fvplanner .tp .tp-day[aria-pressed=true]{background:light-dark(#163c54,#c5e8fa);color:var(--panel)}
+#fvplanner .tp .tp-day{container-type:inline-size;justify-content:flex-start;padding:5px 2px}
+#fvplanner .tp .tp-marks{display:grid;grid-template-columns:minmax(0,1fr);width:100%;gap:3px;padding:1px}
+#fvplanner .tp .tp-marks i{display:flex;align-items:center;justify-content:center;gap:4px;color:white;background:var(--school);border-radius:5px;font:600 11px/1.2 system-ui;padding:3px 2px;overflow-wrap:anywhere;white-space:normal}
+
+#fvplanner .tp [aria-pressed=true] .tp-marks i{box-shadow:0 0 0 1px #ffffffab}
+#fvplanner .tp .session[data-do^=pick]{border-left:4px solid var(--school)}
+#fvplanner .tp .session[data-do^=pick][aria-pressed=true]{border-color:var(--school);background:color-mix(in srgb,var(--school) 10%,var(--panel));color:var(--ink)}
+#fvplanner .tp .session[data-do^=pick] svg{margin-right:8px}
+@container(max-width:75px){
+ #fvplanner .tp .tp-marks i{font-size:10px;gap:3px}
+ #fvplanner .tp .tp-marks svg{width:14px;height:14px}
+}
+@container(max-width:58px){
+ #fvplanner .tp .tp-marks i{font-size:clamp(8px,23cqi,10px);flex-direction:column;gap:2px}
+
+ #fvplanner .tp .tp-marks{padding:0}
+}
