@@ -1303,7 +1303,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
         const pending=pendingStays.get(selected.m.id+':'+type);
         const saved=rows(type).map(b=>stayRow(b,canEdit)).join('')+(pending?stayRow(pending.input,false,true):'');
         const start=selected.code==='HO'?plus(r.date,-1):r.date;
-        const inputs=hotel?field('vendor','ชื่อโรงแรม','','text','required')+
+        const inputs=hotel?select('bookingType','Booking type',invoiceBookingTypes,'Crew change')+field('vendor','ชื่อโรงแรม','','text','required')+
           field('inTime','เวลาเข้า','','time')+field('outTime','เวลาออก','','time')+field('checkIn','Check-in',start,'date','required')+field('checkOut','Check-out',plus(start,1),'date','required'):
           field('time','เวลารับ','','time')+field('date','Date',r.date,'date','required')+field('pickup','From',ride.pickup,'text','required')+
           field('destination','To',ride.destination,'text','required')+
@@ -1679,11 +1679,11 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       const round=state().rotations.find(r=>r.id===b.rotationId);
       const status=b.status==='Cancelled'?'Cancelled':f?.status||'รอ Invoice';
       const details=hotel?[b.vendor||f?.vendor,names,stayDate(d.checkIn,d.inTime),stayDate(d.checkOut,d.outTime)]:[names,d.pickup,d.destination];
-      if(!applies([round?.date,b.date,...details,b.vendor,f?.vendor,f?.reference,f?.documentDate,f?.bookingType,status].join(' ')))continue;
+      if(!applies([round?.date,b.date,...details,b.vendor,f?.vendor,f?.reference,f?.documentDate,f?.bookingType||d.bookingType,status].join(' ')))continue;
       const writable=(editable()||financeEditor())&&round?.phase!=='Closed'&&status!=='Cancelled';
       const ref=writable?button(f?.reference||(f?'แก้ไข':'+ Invoice'),'stay-bill',b.id):esc(f?.reference||'—');
       const taxes=f?.serviceTaxes??0;
-      const values=[esc(f?.bookingType||'—'),ref,esc(ticketDate(f?.documentDate)),...details.map(v=>esc(v||'—')),esc(f?.currency||b.currency),
+      const values=[esc(f?.bookingType||d.bookingType||(hotel?'Crew change':'—')),ref,esc(ticketDate(f?.documentDate)),...details.map(v=>esc(v||'—')),esc(f?.currency||b.currency),
         invoiceNumber(f?f.amount-taxes:null),invoiceNumber(f?taxes:null),'<strong>'+invoiceNumber(f?.amount)+'</strong>',chip(status,status==='Reconciled'?'ready':'wait'),invoiceDelete(f,writable)];
       rows.push('<tr><th scope="row">'+(rows.length+1)+'</th>'+values.map(v=>'<td>'+v+'</td>').join('')+'</tr>');
     }
@@ -1701,7 +1701,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
       field('destination','To',ride.details.destination,'text','required'):'';
     form={kind:'financial',item:{id:f?.id,rotationId:b.rotationId,bookingId:id,serviceInvoice:true,rideMid:ride?.movementId}};
     dialog.innerHTML='<form class="fc-invoice"><div class="fv-bar"><h2 id="fv-dialog-title">'+b.type+' Invoice</h2>'+button('ปิด','close-dialog')+'</div><p>'+esc(ride?person(movement(ride.movementId).personId)?.name+' · บันทึกแล้วจะเพิ่มเที่ยวรถพร้อม Invoice':serviceInfo(b))+'</p>'+
-      '<fieldset class="fv-form">'+select('bookingType','Booking type',invoiceBookingTypes,f?.bookingType||'Crew change')+route+field('reference','Document No.',f?.reference||'','text','required')+field('documentDate','Document date',f?.documentDate||'','date','required')+
+      '<fieldset class="fv-form">'+select('bookingType','Booking type',invoiceBookingTypes,f?.bookingType||b.details?.bookingType||'Crew change')+route+field('reference','Document No.',f?.reference||'','text','required')+field('documentDate','Document date',f?.documentDate||'','date','required')+
       field('vendor','Vendor',f?.vendor||b.vendor||b.details?.provider||'','text','required')+
       select('currency','Currency',['THB','USD','SGD','EUR','GBP'],f?.currency||b.currency)+
       field('amount','Amount',f||b.cost?currencyInput(((f?.amount??b.cost)-(f?.serviceTaxes??0))/100):'','number','required min="0" step="0.01"')+
@@ -1761,7 +1761,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     if(!editable()||!f.isConnected)return;
     const type=f.dataset.stay,hotel=type==='Hotel';
     const v=Object.fromEntries(new FormData(f));
-    const details=hotel?{checkIn:v.checkIn,checkOut:v.checkOut,inTime:v.inTime,outTime:v.outTime,dayUse:v.checkIn===v.checkOut}:{pickup:v.pickup.trim(),destination:v.destination.trim(),provider:v.provider};
+    const details=hotel?{bookingType:v.bookingType,checkIn:v.checkIn,checkOut:v.checkOut,inTime:v.inTime,outTime:v.outTime,dayUse:v.checkIn===v.checkOut}:{pickup:v.pickup.trim(),destination:v.destination.trim(),provider:v.provider};
     if(hotel&&v.checkIn===v.checkOut&&(!v.inTime||!v.outTime||v.outTime<=v.inTime))return say('กรุณาเลือกเวลา Check-out หลัง Check-in',true);
     if(hotel?!v.vendor.trim():!details.pickup||!details.destination)return say('กรุณากรอกข้อมูลให้ครบ',true);
     if(hotel&&v.checkOut<v.checkIn)return say('กรุณาตรวจสอบวัน Check-out',true);
@@ -1880,7 +1880,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     if(type==='Flight')return field('travelCue','Travel Cue Ref',info.travelCue)+field('pnr','PNR',info.pnr)+
       field('airline','Airline',info.airline)+field('flightNo','Flight number',info.flightNo)+
       field('origin','From airport',info.origin)+field('destination','To airport',info.destination)+field('arrivalTime','Arrival time',info.arrivalTime,'time');
-    if(type==='Hotel')return field('checkIn','Check-in',info.checkIn,'date')+field('checkOut','Check-out',info.checkOut,'date')+
+    if(type==='Hotel')return select('bookingType','Booking type',invoiceBookingTypes,info.bookingType||state().financial.find(line=>item.id&&line.bookingId===item.id)?.bookingType||'Crew change')+field('checkIn','Check-in',info.checkIn,'date')+field('checkOut','Check-out',info.checkOut,'date')+
       field('inTime','Arrival',info.inTime,'time')+field('outTime','Departure',info.outTime,'time');
     if(type==='Training')return field('course','Course name',info.course);
     if(type==='Transportation')return select('provider','Provided by',['','GAC','Sub'],info.provider||'')+
@@ -2407,7 +2407,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
     f.querySelector('[data-book-person]').textContent=[name,m?(m.direction===state().policy.hoDirection?'HO':'HI'):'',round?.date].filter(Boolean).join(' · ');
     const fields={
       Flight:['flightNo','pnr','travelCue'],
-      Hotel:['vendor','checkIn','checkOut','reference'],
+      Hotel:['bookingType','vendor','checkIn','checkOut','reference'],
       Transportation:['time','pickup','destination','provider','driver'],
       Training:['course','vendor','reference','consolidated'],
       Medical:['vendor','time','reference']
@@ -2826,6 +2826,7 @@ export function openFvsbOperations(section,targetDate='',resume=null) {
           if(data.has(key))details[key]=input[key];
         }
         if(input.type==='Hotel'){
+          details.bookingType=input.bookingType;
           if(!item.id)details.payer=form.defaultPayer;
           if(input.checkIn&&input.checkOut)details.dayUse=input.checkIn===input.checkOut;
         }
